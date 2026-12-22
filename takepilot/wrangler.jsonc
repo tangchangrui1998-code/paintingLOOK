@@ -1,0 +1,11 @@
+{
+  "name": "reelpreflight",
+  "main": "app/worker.js",
+  "compatibility_date": "2026-05-01",
+  "assets": {"directory":"./public","run_worker_first":["/api/*"]},
+  "d1_databases": [{
+    "binding":"DB","database_name":"reelpreflight","database_id":"00000000-0000-0000-0000-000000000000"
+  }],
+  "ratelimits":[{"name":"LIMITER","namespace_id":"1001","simple":{"limit":30,"period":60}}],
+  "triggers":{"crons":["17 3 * * *"]}
+}

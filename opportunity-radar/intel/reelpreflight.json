@@ -1,0 +1,194 @@
+[
+  {
+    "date": "2026-12-20",
+    "url": "https://www.reddit.com/r/comfyui/comments/1ypj3jj/any_way_to_batch_processcreate_videos/",
+    "topic": "批量生成",
+    "note": "同一张参考图配 20 条提示词批量出片",
+    "question": "How do you check which prompts produced a usable clip once all 20 jobs finish?",
+    "focus": true
+  },
+  {
+    "date": "2026-08-08",
+    "url": "https://www.reddit.com/r/comfyui/comments/1vijjlf/how_do_i_stop_the_save_video_node_adding_a_number/",
+    "topic": "命名核对",
+    "note": "保存节点自动附加数字，预期名与实际文件名不同",
+    "question": "How do you tell an extra take from a missing shot when the save node adds a counter?",
+    "focus": true
+  },
+  {
+    "date": "2026-05-02",
+    "url": "https://www.reddit.com/r/comfyui/comments/1t1f4fa/how_to_run_a_wan_22_t2v_workflow_in_batch_using/",
+    "topic": "批量生成",
+    "note": "30 条提示词起初没有逐条存视频，逐行加载并独立入队后解决",
+    "question": "Does queuing each line separately also make it easy to match every output to its prompt?",
+    "focus": true
+  },
+  {
+    "date": "2025-10-10",
+    "url": "https://www.reddit.com/r/comfyui/comments/1o2rd8w",
+    "topic": "中断恢复",
+    "note": "多项目视频任务混排，崩溃后想还原提交记录",
+    "question": "What was the first thing you checked to find the unfinished clips after a crash?",
+    "focus": true
+  },
+  {
+    "date": "2025-11-25",
+    "url": "https://www.reddit.com/r/comfyui/comments/1p63yjt/output_filename_prefix/",
+    "topic": "命名核对",
+    "note": "不同节点的前缀规则和移走文件后的编号复用增加整理负担",
+    "question": "How often do you rename clips before moving them into the edit folder?",
+    "focus": true
+  },
+  {
+    "date": "2024-03-13",
+    "url": "https://www.reddit.com/r/comfyui/comments/1bdy95w",
+    "topic": "漏片核对",
+    "note": "历史案例，隔夜运行 VideoCombine 偶尔未保存长片段",
+    "question": "How did you tell which jobs had no saved video when you checked the batch?",
+    "focus": true
+  },
+  {
+    "topic": "尺寸预检",
+    "note": "LTX 自托管流程自动推导的分辨率到运行时才触发倍数限制",
+    "question": "How much work had run before the resolution error appeared?",
+    "url": "https://github.com/Lightricks/LTX-Video/issues/307",
+    "date": "2026-11-05",
+    "focus": false
+  },
+  {
+    "topic": "命名核对",
+    "note": "VideoHelperSuite 用户提出显式路径及帧率尺寸预览，已有本地补丁",
+    "question": "Does an explicit output path remove the need for a separate shot list?",
+    "url": "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/issues/744",
+    "date": "2026-11-04",
+    "focus": false
+  },
+  {
+    "topic": "尺寸预检",
+    "note": "H.264 重编码遇到奇数宽高，保存阶段失败",
+    "question": "Would you want a warning at queue time or a suggested resize at export?",
+    "url": "https://github.com/Comfy-Org/ComfyUI/issues/16544",
+    "date": "2026-09-25",
+    "focus": false
+  },
+  {
+    "date": "2026-11-18",
+    "url": "https://www.reddit.com/r/comfyui/comments/1xzs9ii/pretty_wild_that_comfyui_doesnt_auto_save_the/",
+    "topic": "替代方案",
+    "note": "用户自行写了队列备份与恢复，崩溃后可重新排队",
+    "question": "After restoring the queue, do you need to reconcile the files already saved?",
+    "focus": false
+  },
+  {
+    "date": "2026-10-12",
+    "url": "https://www.reddit.com/r/StableDiffusion/comments/1x47qzt/finally_a_fix_for_comfyui_crashes/",
+    "topic": "替代方案",
+    "note": "隔夜运行因内存问题丢任务，作者发布了持久队列节点",
+    "question": "Can the restored queue distinguish a completed job from a missing output?",
+    "focus": false
+  },
+  {
+    "date": "2026-07-29",
+    "url": "https://www.reddit.com/r/comfyui/comments/1va1e2l/queue_manager_extensionnodeaddon_that_doesnt_break/",
+    "topic": "中断恢复",
+    "note": "断电丢失大量任务，旧队列扩展又与新版有冲突",
+    "question": "What took longer after the outage, rebuilding the queue or checking the outputs?",
+    "focus": false
+  },
+  {
+    "date": "2026-03-23",
+    "url": "https://www.reddit.com/r/comfyui/comments/1s1sziw/is_there_a_function_for_saving_the_queued_jobs/",
+    "topic": "中断恢复",
+    "note": "八个任务中途需要关机，希望下次继续余下七个",
+    "question": "How do you decide which jobs to submit again after restarting?",
+    "focus": false
+  },
+  {
+    "date": "2026-04-13",
+    "url": "https://www.reddit.com/r/comfyui/comments/1sk6oh4/queue_limitations_is_there_a_hard_limit_of_200/",
+    "topic": "批量生成",
+    "note": "用户反馈夜间想排超过 200 个任务，超出部分未见错误提示",
+    "question": "How do you check that the number of accepted jobs matches your plan?",
+    "focus": false
+  },
+  {
+    "date": "2025-03-15",
+    "url": "https://www.reddit.com/r/comfyui/comments/1jbk406",
+    "topic": "批量生成",
+    "note": "音乐视频作者希望提前准备好所有图和提示词，减少逐条操作时间",
+    "question": "How do you keep a shot ID attached to each prompt and take?",
+    "focus": false
+  },
+  {
+    "date": "2025-08-27",
+    "url": "https://www.reddit.com/r/comfyui/comments/1n1cotf/how_to_save_video_with_orginalfile_name_suffix/",
+    "topic": "命名核对",
+    "note": "视频放大后希望保留原文件名并追加处理后缀",
+    "question": "Do you compare the two folders by hand after upscaling?",
+    "focus": false
+  },
+  {
+    "date": "2025-10-31",
+    "url": "https://www.reddit.com/r/comfyui/comments/1ol2cti",
+    "topic": "命名核对",
+    "note": "Wan 视频导出后难找回提示词和 LoRA 信息，想按日期组织",
+    "question": "What do you use to trace a saved MP4 back to its prompt?",
+    "focus": false
+  },
+  {
+    "date": "2026-09-12",
+    "url": "https://www.reddit.com/r/comfyui/comments/1weknf0/trouble_with_assets_in_comfy_cloud/",
+    "topic": "漏片核对",
+    "note": "云端任务完成后预览发黑，需区分播放故障与输出缺失",
+    "question": "Was the downloaded clip playable when the web preview failed?",
+    "focus": false
+  },
+  {
+    "topic": "替代方案",
+    "note": "咨询长时间无人值守生成和订阅，付费考虑限于整个平台",
+    "question": "Do your current tools show which clips are missing after a long run?",
+    "url": "https://www.reddit.com/r/comfyui/comments/1xlhaao/considering_a_comfyui_subscription_for_an/",
+    "date": "2026-11-01",
+    "focus": false
+  },
+  {
+    "topic": "尺寸预检",
+    "note": "希望在 MiniMax H3 工作流中预警超出模型画布的输入",
+    "question": "Which preset rules would you want to review before running a batch?",
+    "url": "https://github.com/Comfy-Org/ComfyUI/issues/16588",
+    "date": "2026-09-27",
+    "focus": false
+  },
+  {
+    "topic": "中断恢复",
+    "note": "视频生成进程异常退出，没有常规错误提示",
+    "question": "What records survived the crash and helped you choose a restart point?",
+    "url": "https://github.com/Comfy-Org/ComfyUI/issues/17606",
+    "date": "2026-11-08",
+    "focus": false
+  },
+  {
+    "topic": "替代方案",
+    "note": "团队对账时缺少完整任务明细，所需信息可能超出文件检查范围",
+    "question": "Which task fields do you actually need to reconcile completed clips?",
+    "url": "https://github.com/Comfy-Org/ComfyUI/issues/17291",
+    "date": "2026-10-22",
+    "focus": false
+  },
+  {
+    "date": "2026-12-17",
+    "url": "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/",
+    "topic": "命名核对",
+    "note": "项目、集、镜头和版本前缀能自动归组。创作者另记弃用原因以免后续误选。",
+    "question": "On your last batch, how did you tell a missing shot from one where every take was rejected?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-16",
+    "url": "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/",
+    "topic": "漏片核对",
+    "note": "先验收 480p 试片再放大。即使文件齐全，也可能没有可交付的版本。",
+    "question": "How did you keep track of the previews that passed review but still needed an upscale?",
+    "focus": false
+  }
+]

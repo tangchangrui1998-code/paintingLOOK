@@ -1,0 +1,71 @@
+{
+  "initial": [
+    {
+      "shot": "7",
+      "state": "shot",
+      "takes": 1,
+      "rated": 0,
+      "selected": 0
+    },
+    {
+      "shot": "14",
+      "state": "shot",
+      "takes": 1,
+      "rated": 0,
+      "selected": 0
+    },
+    {
+      "shot": "20",
+      "state": "missing",
+      "takes": 0,
+      "rated": 0,
+      "selected": 0
+    }
+  ],
+  "decisions": [
+    {
+      "shot": "7",
+      "state": "selected",
+      "takes": 1,
+      "rated": 1,
+      "selected": 1
+    },
+    {
+      "shot": "14",
+      "state": "reviewed",
+      "takes": 1,
+      "rated": 1,
+      "selected": 0
+    },
+    {
+      "shot": "20",
+      "state": "missing",
+      "takes": 0,
+      "rated": 0,
+      "selected": 0
+    }
+  ],
+  "afterNewTake": [
+    {
+      "shot": "7",
+      "state": "selected",
+      "takes": 2,
+      "rated": 1,
+      "selected": 1
+    },
+    {
+      "shot": "14",
+      "state": "reviewed",
+      "takes": 2,
+      "rated": 1,
+      "selected": 0
+    },
+    {
+      "shot": "20",
+      "state": "shot",
+      "takes": 1,
+      "rated": 0,
+      "selected": 0
+    }
+  ]
+}

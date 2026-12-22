@@ -1,0 +1,26 @@
+Shot,Shot Order,File,Media Path,Generator,Model,Seed,Duration (s),In (s),Out (s),Window (s),FPS,Resolution,Gate Status,Overall,Identity,Temporal,Anatomy,Continuity,Conformance,Cost,Circled,Rating
+01,0,s01_t01_final_00001.mp4,/DEMO/s01_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+02,1,s02_t01_final_00001.mp4,/DEMO/s02_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+03,2,door_t01_final_00001.mp4,/DEMO/door_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+04,3,s04_t01_final_00001.mp4,/DEMO/s04_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+05,4,s05_t01_final_00001.mp4,/DEMO/s05_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+05,4,s05_t02_final_00001.mp4,/DEMO/s05_t02_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+06,5,s06_t01_final_00001.mp4,/DEMO/s06_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+07,6,s07_t01_final_00001.mp4,/DEMO/s07_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+07,6,s07_t02_final_00001.mp4,/DEMO/s07_t02_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+08,7,s08_t01_final_00001.mp4,/DEMO/s08_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+09,8,s09_t01_preview_00001.mp4,/DEMO/s09_t01_preview_00001.mp4,,,,3.000,,,,12,320x180,,,,,,,,,no,3
+10,9,s10_t01_final_00001.mp4,/DEMO/s10_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+11,10,s11_t01_final_00001.mp4,/DEMO/s11_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+11,10,s11_t01_final_00002.mp4,/DEMO/s11_t01_final_00002.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+12,11,s12_t01_final_00001.mp4,/DEMO/s12_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+12,11,s12_t02_final_00001.mp4,/DEMO/s12_t02_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+13,12,s13_t01_final_00001.mp4,/DEMO/s13_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+14,13,s14_t01_final_00001.mp4,/DEMO/s14_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,1
+14,13,s14_t02_final_00001.mp4,/DEMO/s14_t02_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,0
+15,14,s15_t01_final_00001.mp4,/DEMO/s15_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+16,15,s16_t01_final_00001.mp4,/DEMO/s16_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+17,16,s17_t01_final_00001.mp4,/DEMO/s17_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+18,17,s18_t01_final_00001.mp4,/DEMO/s18_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+19,18,s19_t01_final_00001.mp4,/DEMO/s19_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,yes,3
+UNASSIGNED,,s200_t01_final_00001.mp4,/DEMO/s200_t01_final_00001.mp4,,,,3.000,,,,12,640x360,,,,,,,,,no,0

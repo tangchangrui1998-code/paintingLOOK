@@ -1,0 +1,42 @@
+{
+  "decision": "先验证通宵出片前的检查清单，暂缓开发排队工具。",
+  "coverage": "90 天专项回溯收录 237 条问题，223 条来自 GitHub。有人考虑购买平台订阅，独立工具的付费意愿仍待验证。点击「产品机会」查看 5 个实验。",
+  "items": [
+    {
+      "topic": "同一参考图，批量生成 20 段视频",
+      "verdict": "观察",
+      "problem": "ComfyUI 用户想把 20 条提示词排队执行。另开本地语言模型会占掉视频模型所需的显存，用户也不熟悉脚本。5 月有类似求助。",
+      "alternative": "评论给出了脚本方案。开源 TXT Prompt Picker 也能逐条排队，尚未实测它与该视频工作流的兼容性。",
+      "payment": "没有直接付费表达。用户表示愿意尝试脚本。",
+      "next": "找独立案例，核实批量任务失败后如何补跑、如何把输出对应到分镜。",
+      "links": [
+        [
+          "12 月 20 日 · 求助与回复",
+          "https://www.reddit.com/r/comfyui/comments/1ypj3jj/any_way_to_batch_processcreate_videos/"
+        ],
+        [
+          "5 月 2 日 · 历史求助",
+          "https://www.reddit.com/r/comfyui/comments/1t1f4fa/how_to_run_a_wan_22_t2v_workflow_in_batch_using/"
+        ],
+        [
+          "开源替代",
+          "https://github.com/NevskiyArt/ComfyUI-TXT-Prompt-Picker"
+        ]
+      ]
+    },
+    {
+      "topic": "素材库有 5,000 个文件，找旧素材变慢",
+      "verdict": "放弃",
+      "problem": "一名用户报告 ComfyUI 更新后，搜索旧素材时缩略图要等很久。相同问题在两台电脑上复现，仍只算一名用户。",
+      "alternative": "用户称旧版搜索很快。这更像版本回归，软件本身修复后需求可能消失。",
+      "payment": "没有购买第三方工具的证据。",
+      "next": "从产品候选中排除这次故障。仅在其他软件也出现跨项目查找需求时再评估。",
+      "links": [
+        [
+          "12 月 17 日（北京时间）· GitHub #25649",
+          "https://github.com/Comfy-Org/ComfyUI_frontend/issues/25649"
+        ]
+      ]
+    }
+  ]
+}

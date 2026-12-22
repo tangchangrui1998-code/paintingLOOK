@@ -1,0 +1,36 @@
+const {electron,snap,full,out,data,fs,sleep}=require('./helper.cjs')
+electron('swarm',async(p,app)=>{
+await snap(p,'vs-first')
+await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[path]})},full('raw'))
+await p.getByRole('button',{name:'Open',exact:true}).click()
+await p.getByRole('menuitem',{name:/Open folder/}).click()
+await p.locator('.video-item').first().waitFor({timeout:15000})
+const proc=p.getByRole('button',{name:'Process results'})
+console.log('scope',await proc.isEnabled())
+await p.locator('select.topbar__scope').selectOption({label:'Current folder'});await sleep(900)
+const m=p.locator('.fullscreen-modal')
+await p.locator('.video-item').first().dblclick()
+await m.waitFor()
+const a=[]
+for(let i=0;i<25;i++){
+ const title=m.locator('.fullscreen-review__title')
+ const cur=await title.innerText()
+ const f=data.find(f=>f.name.toUpperCase()===cur.toUpperCase())
+ if(!f||a.some(x=>x.file===f.name))throw Error('unexpected file '+cur)
+ const cmd=f.decision==='approved'?(f.stage==='final'?'a':'s'):f.decision==='rejected'?'d':''
+ if(cmd)await p.keyboard.press(cmd)
+ await sleep(170)
+ a.push({file:f.name,key:cmd,status:await m.locator('.fullscreen-review-panel__state').innerText()})
+ if(i!==24){await p.keyboard.press('e');await sleep(130)}
+}
+out('swarm-batch',a);await p.keyboard.press('Escape')
+await sleep(700)
+console.log('scope2',await proc.isEnabled())
+await proc.click()
+const box=p.locator('.review-results-dialog')
+await box.waitFor()
+console.log((await box.innerText()).replaceAll(full('raw'),'raw'))
+await snap(p,'vs-results')
+await p.getByRole('button',{name:'Close review results'}).click()
+await snap(p,'vs-marked')
+}).catch(e=>{console.error(e);process.exitCode=1})

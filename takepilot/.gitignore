@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.env*
+.dev.vars*
+private/
+test-results/
+wrangler.deploy.jsonc

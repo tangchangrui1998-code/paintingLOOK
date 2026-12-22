@@ -1,0 +1,20 @@
+const {App}=require('./letz/server/app.js')
+const {fs,full,data,out,sleep}=require('./helper.cjs')
+;(async()=>{
+ const root=fs.mkdtempSync(full('tmp/flow-')),dir=root+'/videos'
+ fs.mkdirSync(dir)
+ for (let m of data)if(m.shot===14&&m.take===1||m.shot===7&&m.take===1)fs.copyFileSync(full('media/'+m.name),dir+'/'+m.mapped)
+ const app=new App()
+ const proj=await app.createProject({root,name:'Test',prefix:'Dawn',folders:[dir]})
+ await proj.setShotListText('Scene 1 - Dawn\n1.7\n1.14\n1.20')
+ const status=()=>proj.snapshot().coverage.scenes[0].shots.map(t=>({shot:t.id,state:t.status,takes:t.takes.length,rated:t.rated,selected:t.printed}))
+ const log={initial:status()}
+ for (const c of proj.snapshot().clips)await proj.setMeta(c.key,c.shot=='7'?{rating:'good',print:true}:{rating:'void',print:false})
+ log.decisions=status()
+ for(let m of data)if([14,7].includes(m.shot)&&m.take===2)fs.copyFileSync(full('media/'+m.name),dir+'/'+m.mapped)
+ fs.copyFileSync(full('media/S02_T01_final_00001.mp4'),dir+'/Dawn-scene1-shot20-take1.mp4')
+ await proj.scan()
+ log.afterNewTake=status()
+ console.log(log);out('letz-new',log)
+ await app.closeProject()
+})().then(()=>process.exit(0)).catch(e=>{console.log(e.message);process.exit(1)})

@@ -1,0 +1,9 @@
+# 本机 / 工具产物
+.DS_Store
+.workbuddy/
+output/
+__pycache__/
+*.pyc
+node_modules/
+
+# 各子项目另有自己的 .gitignore，按目录生效

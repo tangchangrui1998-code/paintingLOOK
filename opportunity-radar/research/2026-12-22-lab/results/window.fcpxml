@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.11">
+  <resources>
+    <format id="r0" name="FFVideoFormat1920x1080p24" frameDuration="1/24s" width="1920" height="1080" colorSpace="1-1-1 (Rec. 709)"/>
+    <asset id="r1" name="01 — s01_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s01_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r2" name="02 — s02_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s02_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r3" name="03 — door_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/door_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r4" name="04 — s04_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s04_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r5" name="06 — s06_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s06_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r6" name="07 — s07_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s07_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r7" name="08 — s08_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s08_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r8" name="10 — s10_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s10_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r9" name="11 — s11_t01_final_00002.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s11_t01_final_00002.mp4"/>
+    </asset>
+    <asset id="r10" name="13 — s13_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s13_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r11" name="15 — s15_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s15_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r12" name="16 — s16_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s16_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r13" name="17 — s17_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s17_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r14" name="18 — s18_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s18_t01_final_00001.mp4"/>
+    </asset>
+    <asset id="r15" name="19 — s19_t01_final_00001.mp4" start="0s" duration="3/1s" hasVideo="1" videoSources="1" format="r0">
+      <media-rep kind="original-media" src="file:///DEMO/s19_t01_final_00001.mp4"/>
+    </asset>
+  </resources>
+  <library>
+    <event name="Dawn">
+      <project name="Dawn SELECTS">
+        <sequence format="r0" duration="87/2s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+            <asset-clip ref="r1" name="01 — s01_t01_final_00001.mp4" offset="0s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r2" name="02 — s02_t01_final_00001.mp4" offset="3/1s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r3" name="03 — door_t01_final_00001.mp4" offset="6/1s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r4" name="04 — s04_t01_final_00001.mp4" offset="9/1s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r5" name="06 — s06_t01_final_00001.mp4" offset="12/1s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r6" name="07 — s07_t01_final_00001.mp4" offset="15/1s" duration="3/2s" start="1/2s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r7" name="08 — s08_t01_final_00001.mp4" offset="33/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r8" name="10 — s10_t01_final_00001.mp4" offset="39/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r9" name="11 — s11_t01_final_00002.mp4" offset="45/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r10" name="13 — s13_t01_final_00001.mp4" offset="51/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r11" name="15 — s15_t01_final_00001.mp4" offset="57/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r12" name="16 — s16_t01_final_00001.mp4" offset="63/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r13" name="17 — s17_t01_final_00001.mp4" offset="69/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r14" name="18 — s18_t01_final_00001.mp4" offset="75/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+            <asset-clip ref="r15" name="19 — s19_t01_final_00001.mp4" offset="81/2s" duration="3/1s" start="0s" format="r0" tcFormat="NDF"/>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>

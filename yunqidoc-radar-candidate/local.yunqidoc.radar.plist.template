@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.yunqidoc.radar</string>
+  <key>Disabled</key><true/>
+  <key>ProgramArguments</key><array>
+    <string>/usr/bin/python3</string>
+    <string>-B</string>
+    <string>/Users/tangchangrui/paintingPC/yunqidoc-radar-candidate/publish.py</string>
+    <string>sync</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/tangchangrui/paintingPC/yunqidoc-radar-candidate</string>
+  <key>RunAtLoad</key><false/>
+  <key>StartInterval</key><integer>300</integer>
+  <key>WatchPaths</key><array>
+    <string>/Users/tangchangrui/paintingPC/opportunity-radar/reports/aliyun/index.html</string>
+  </array>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

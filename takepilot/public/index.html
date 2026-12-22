@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c0c0d">
+<title>ReelPreflight — Batch checks for ComfyUI video</title>
+<meta name="description" content="Try a 20-shot ComfyUI video batch. Catch naming collisions and size errors, then find missing clips. Interactive preview, no GPU required.">
+<link rel="icon" href="/mark.svg">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/art/eclipse.webp" as="image">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/site.js"></script>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2.5 8M3 4v6h6"/></symbol>
+ <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 3v18M17 3v18M3 9h4M3 15h4M17 9h4M17 15h4M7 12h10"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 11h18"/></symbol>
+ <symbol id="warn" viewBox="0 0 24 24"><path d="M10.3 4.5a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18zM12 10v4m0 3h.01"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<div class="hero">
+ <header class="wrap">
+  <a href="#" class="brand"><img src="/mark.svg" alt="" width="33" height="30">ReelPreflight</a>
+  <nav aria-label="Main"><a href="#demo">Demo</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+  <button class="navbtn" data-join>Get early access <svg><use href="#arrow"/></svg></button>
+ </header>
+ <div class="wrap intro">
+  <div class="tag">ComfyUI video workflows</div>
+  <h1>Check your batch.<br>Sleep easy<span>.</span></h1>
+  <p>Catch duplicate filenames and wrong dimensions before you render. Find missing shots in the morning.</p>
+  <div class="actions"><a href="#demo" class="primary"><svg class="play" viewBox="0 0 18 18"><path d="M4 2.5v13L15 9Z"/></svg>Try the demo</a>
+  <button data-join class="secondary">Get early access <svg><use href="#arrow"/></svg></button></div>
+  <small>Interactive preview <b>·</b> $19 planned, one time <b>·</b> No payment today</small>
+ </div>
+</div>
+<main class="wrap">
+ <section id="demo" aria-label="Interactive demo">
+  <div class="appbar"><div class="project"><svg><use href="#film"/></svg>Eclipse <span>/</span> <em>Batch 01</em></div>
+   <div class="demo-label"><i></i> Interactive demo</div>
+   <button id="reset"><svg><use href="#refresh"/></svg>Reset</button>
+  </div>
+  <div class="workspace">
+   <div class="summary"><div><div id="phase">01 / PREFLIGHT</div>
+     <h2 id="headline" aria-live="polite">20 shots ready to check</h2>
+   </div><button class="primary" id="advance">Run preflight <svg><use href="#arrow"/></svg></button></div>
+   <div class="meter" hidden><div></div></div>
+   <div id="tiles"></div>
+   <div id="fixes"></div>
+   <div id="invite" hidden>
+    <span>Would this save you time on your next batch?</span>
+    <button data-join>Get early access <svg><use href="#arrow"/></svg></button>
+   </div>
+   <div class="details">
+    <div id="context">Sample shot list · 1920 × 1088 · MP4</div>
+    <button id="expand" aria-expanded="false" aria-controls="tiles">Show all 20 shots ↓</button>
+   </div>
+  </div>
+ </section>
+ <section id="how" class="block">
+  <div class="tag">How it works</div><h2>From shot list to handoff.</h2>
+  <div class="steps">
+   <div><span>01</span><h3>Check the plan</h3><p>Look for two shots targeting the same filename or a frame size that breaks your preset.</p></div>
+   <div><span>02</span><h3>Match the outputs</h3><p>Compare the filenames on your list with the clips in the output folder. See what’s missing at a glance.</p></div>
+   <div><span>03</span><h3>Review the exceptions</h3><p>Export the short list as a CSV. Check for renamed files before spending GPU time on another run.</p></div>
+  </div>
+ </section>
+ <section id="pricing" class="block">
+  <div><div class="tag">Planned pricing</div><h2>One license. <br>Yours to keep.</h2></div>
+  <div class="offer"><div><strong>$19</strong> USD · one time</div>
+   <p>Proposed price for the local desktop tool. Join the list for a test invite and tell us what your batch needs.</p>
+   <button class="primary" data-join>Get early access <svg><use href="#arrow"/></svg></button><small>No card or purchase required.</small>
+  </div>
+ </section>
+ <section id="faq" class="block">
+  <div class="tag">FAQ</div><h2>Before you queue.</h2>
+  <details><summary>Can I use this with my own workflow today?</summary><p>This is an interactive concept preview. The demo uses 20 sample shots. It doesn’t read your files, connect to ComfyUI or spend any credits.</p></details>
+  <details><summary>Does this replace ComfyUI’s queue?</summary><p>No. The planned tool checks a shot list before rendering and reconciles the folder afterward. ComfyUI still handles rendering and scheduling.</p></details>
+  <details><summary>What does a missing shot mean?</summary><p>We couldn’t match an expected filename. A renamed file or a different folder could explain it. No jobs are retried automatically.</p></details>
+  <details><summary>Will my video files leave my computer?</summary><p>The planned desktop checks will run locally. The demo uses sample data only. Please leave client names, file paths and API keys out of the feedback form.</p></details>
+  <details><summary>What happens when I sign up?</summary><p>You can volunteer to test a future version. We’ll use your email for early access only. There’s no charge, guaranteed launch date or obligation to buy.</p></details>
+ </section>
+</main>
+<footer class="wrap"><a href="#" class="brand"><img src="/mark.svg" width="27" height="26" alt="">ReelPreflight</a><span>Independent project · Not affiliated with ComfyUI</span><button data-privacy>Privacy &amp; data</button></footer>
+<dialog id="access" aria-labelledby="join-title">
+ <button class="exit" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <div class="tag">Early access</div><h2 id="join-title">Join the test list</h2>
+ <p id="mode">Planned price: $19 once. No payment today.</p>
+ <form id="signup" method="post" action="/api/signup">
+  <label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@studio.com"></label>
+  <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <label class="opt"><input type="checkbox" name="consent" required> Email me about testing ReelPreflight.</label>
+  <details id="questions"><summary>Tell us about your workflow (optional)</summary>
+   <label>Shots in your last batch<select name="size"><option value="">Select a range</option><option>1–10</option><option>11–50</option><option>51–200</option><option>201+</option></select></label>
+   <label>What went wrong? How did you handle it?<textarea name="problem" maxlength="600" rows="3" placeholder="Please omit client details and credentials."></textarea></label>
+   <label>Would you pay $19 once if it worked for you?<select name="intent"><option value="">Choose an answer</option><option>Yes</option><option>Maybe</option><option>No</option></select></label>
+   <label class="opt"><input type="checkbox" name="trial"> I can test with a redacted shot list.</label>
+  </details>
+  <button type="submit" class="primary wide">Request early access <svg><use href="#arrow"/></svg></button>
+  <div role="alert" id="failure"></div>
+  <small>Requests expire after 90 days. <button type="button" data-privacy>Privacy &amp; removal</button></small>
+ </form>
+ <div id="joined" hidden><p id="saved"></p><button class="secondary" id="done">Back to the preview</button></div>
+</dialog>
+<dialog id="privacy" aria-labelledby="privacy-title">
+ <button class="exit" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <h2 id="privacy-title">Privacy &amp; data</h2>
+ <p>We use your email and optional answers to invite testers and assess interest. We keep one request per address. Requests expire after 90 days and expired records are cleared daily. Duplicate requests do not replace the original.</p>
+ <p>We measure page visits, demo progress and signups by channel. We count one visit per browser tab session using a random ID. Event records expire after 30 days. We don’t ask for your footage or use advertising trackers.</p>
+ <p id="hosting"></p>
+ <p>This browser stores a random key for each request. Remove all requests linked to these keys below. If you’ve cleared browser storage or signed up elsewhere, contact the project operator.</p>
+ <button class="secondary" id="remove">Remove my requests</button><p role="status" id="removed"></p>
+ <p id="contact"></p>
+</dialog>
+</body></html>

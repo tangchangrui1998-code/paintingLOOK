@@ -1,0 +1,72 @@
+{
+  "decision": "先用去敏文件名验证“缺片”和“全是废片”能否分清，暂缓开发自动重跑。",
+  "coverage": "北京时间 12 月 22 日 09:03 采集，上一份日报为 12 月 21 日。近 7 天三个接口均成功，GitHub 16 条、Hacker News 33 条、Product Hunt 1 条。仅 HN 新增 7 条，未筛出新购买线索。24 小时 21 条、收件箱 188 条有重叠，已与 SQLite 和近 14 天内唯一一份日报核对。检索 r/aifilmmaking、r/comfyui、r/GoogleFlow、r/runwayml、r/VideoEditing 和 ComfyUI 论坛。部分 Reddit 直连返回 403，网页索引存在延迟，按来源标注的日期补录，无法把同日帖认定为上次报告后新增。三项均为首次纳入的七日补录。复查 Runway、Krea、Pika，三档公开价格未见变化，补充前两款用户反馈，Pika 未核实新投诉。Product Hunt 的 Lomra 只作竞品背景。09:05 正式库只读同步，近 30 天 5 次直接访问、1 次启动、0 次完成、0 条预约，可能包含自测。尚无可核实成交。 英文讨论草稿（未发布） “In your last ComfyUI batch, how did you tell which shots had no file, which had only rejected takes, and which were ready to edit?”",
+  "items": [
+    {
+      "topic": "镜头文件齐全，仍可能没有可用版本",
+      "verdict": "验证",
+      "problem": "12 月 17 日，一名创作者说，按镜头编号排序就能归组，但要另记废片和原因，避免下周误用。另一位用户有上万张待整理旧图，改新文件前缀帮不上忙。两个场景分开计，旧图整理不计为视频漏片。",
+      "alternative": "分项目建目录、给每次生成编号，再用文本标注废片，已能解决部分问题。旧图还可尝试读取嵌入的工作流信息。没有证据说明他们需要一套新素材库。",
+      "payment": "两条来源均无独立付费意愿。只采用创作者的具体评论，未把工具作者的推广当需求。",
+      "next": "先给访谈对象一份去敏列表，含自动后缀、重复版本和全被弃用的镜头。对比人工核对与分组报告的耗时和误报，检查能否识别“文件在、没有可用版本”。",
+      "links": [
+        [
+          "12 月 17 日补录 · 视频用户评论",
+          "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/"
+        ],
+        [
+          "12 月 16 日补录 · 旧文件夹求助",
+          "https://www.reddit.com/r/comfyui/comments/1ymndd6/anyone_use_any_of_the_output_folder_autoorganizers/"
+        ]
+      ]
+    },
+    {
+      "topic": "渲染完成后才发现画面错误，先试低清能省下部分返工",
+      "verdict": "观察",
+      "problem": "12 月 21 日一名 Windows 用户自报，生成 15 秒视频用了 28 分 53 秒，角色约每 56 帧变形一次。另一名创作者花 40 分钟渲染后才在第 60 帧发现问题。两例都涉及成片复查，不能据此认定故障同源。",
+      "alternative": "后一人已改用 480p 检查动作和面孔，合格后再放大。前一例没有已验证的修复，低清试片也未必暴露高分辨率特有的问题。",
+      "payment": "没有工具报价或购买承诺。渲染时间属于个案自报。",
+      "next": "访谈时问清试片通过后如何追踪最终输出。暂缓显卡调优和自动画质检测，避免承担跨硬件和模型版本的支持成本。",
+      "links": [
+        [
+          "12 月 21 日补录 · LTX 实测",
+          "https://www.reddit.com/r/comfyui/comments/1yqjff9/amd_rx_7800_xt_ltx_23_on_windows_11_15s_video_in/"
+        ],
+        [
+          "12 月 16 日补录 · 480p 试片评论",
+          "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/"
+        ]
+      ]
+    },
+    {
+      "topic": "生成额度用完，交付仍需重做",
+      "verdict": "观察",
+      "problem": "Runway 的旧讨论中，12 月 17 日一名 Pro 用户称，第一条 15 秒片段反复返修，第二条耗尽剩余额度，视频可导出却有一幕不理想。另有 Krea 用户反馈首个项目耗尽赠送及当月额度，作为竞品背景。",
+      "alternative": "Krea 用户考虑回到逐段生成、手工拼接。先用表格按镜头记录采用与废弃成本，检验是否比平台账单更有用。",
+      "payment": "只确认 Runway 评论者自述购买平台会员。Krea 案例早于七天补录期，不计入新增需求。两者都没有承诺购买对账软件。",
+      "next": "先问工作室是否能导出任务与镜头的对应关系，以及知道单个可用片段成本后会改变什么决策。继续搁置自动对账开发。",
+      "links": [
+        [
+          "12 月 17 日补录 · Runway 旧帖中的 Pro 评论，按评论日期查找",
+          "https://www.reddit.com/r/runwayml/comments/1hjuqft/is_runway_ai_worth_it/"
+        ],
+        [
+          "12 月 11 日 · Krea 竞品背景",
+          "https://www.reddit.com/r/krea/comments/1yi6uq8/using_krea_bots_cool_but_seems_expensive/"
+        ],
+        [
+          "Runway 官方价格",
+          "https://runwayml.com/pricing"
+        ],
+        [
+          "Krea 官方价格",
+          "https://www.krea.ai/pricing"
+        ],
+        [
+          "Pika 官方价格",
+          "https://pika.art/pricing"
+        ]
+      ]
+    }
+  ]
+}

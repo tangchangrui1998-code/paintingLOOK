@@ -1,0 +1,61 @@
+{
+  "reload": 15,
+  "start": [
+    {
+      "time": 0,
+      "loaded": 4,
+      "size": 640
+    },
+    {
+      "time": 0,
+      "loaded": 4,
+      "size": 640
+    }
+  ],
+  "stop": [
+    {
+      "time": 0.866728,
+      "loaded": 4,
+      "size": 640
+    },
+    {
+      "time": 0.866692,
+      "loaded": 4,
+      "size": 640
+    }
+  ],
+  "bind": [
+    [
+      "S01_T01_final_00001.mp4",
+      false
+    ],
+    [
+      "s01_T01_final_00001.mp4",
+      true
+    ],
+    [
+      "01_T01_final_00001.mp4",
+      true
+    ],
+    [
+      "SH01_T01_final_00001.mp4",
+      false
+    ],
+    [
+      "sh01_T01_final_00001.mp4",
+      true
+    ],
+    [
+      "S01_t01_final_00001.mp4",
+      false
+    ],
+    [
+      "shot-01_T01_final_00001.mp4",
+      true
+    ],
+    [
+      "s01_t01_final_00001.mp4",
+      true
+    ]
+  ]
+}

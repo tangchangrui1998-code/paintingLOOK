@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "ssh_alias": "codex-ecs-chengdu",
+  "restricted_user": "radar-sync",
+  "identity_file": "",
+  "profile": "dashboard",
+  "automatic_dashboard": false,
+  "approved_sha256": ""
+}

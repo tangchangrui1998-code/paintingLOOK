@@ -1,0 +1,6 @@
+destination.json
+state/
+__pycache__/
+preview.html
+destination.*.json
+!destination.example.json

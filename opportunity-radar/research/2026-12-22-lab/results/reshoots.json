@@ -1,0 +1,56 @@
+{
+  "project": "Dawn",
+  "generatedAt": "2026-12-22T06:30:17.059Z",
+  "shotsTotal": 20,
+  "shotsNeedingReshoot": 5,
+  "entries": [
+    {
+      "shotId": "1mae72ztsvb8jj",
+      "shotName": "05",
+      "takesTried": 2,
+      "reasons": [],
+      "evidence": [],
+      "description": "Dawn 05",
+      "bestTakeId": "1mae72zw1grt30",
+      "bestTakeFile": "s05_t01_final_00001.mp4"
+    },
+    {
+      "shotId": "1mae72ztzyg6wc",
+      "shotName": "09",
+      "takesTried": 1,
+      "reasons": [],
+      "evidence": [],
+      "description": "Dawn 09",
+      "bestTakeId": "1mae72zw41ntvc",
+      "bestTakeFile": "s09_t01_preview_00001.mp4"
+    },
+    {
+      "shotId": "1mae72zv7pjr71",
+      "shotName": "12",
+      "takesTried": 2,
+      "reasons": [],
+      "evidence": [],
+      "description": "Dawn 12",
+      "bestTakeId": "1mae72zw5p1ftt",
+      "bestTakeFile": "s12_t01_final_00001.mp4"
+    },
+    {
+      "shotId": "1mae72zvchswwt",
+      "shotName": "14",
+      "takesTried": 2,
+      "reasons": [],
+      "evidence": [],
+      "description": "Dawn 14",
+      "bestTakeId": "1mae72zw5j357r",
+      "bestTakeFile": "s14_t01_final_00001.mp4"
+    },
+    {
+      "shotId": "1mae72zvsx5nf6",
+      "shotName": "20",
+      "takesTried": 0,
+      "reasons": [],
+      "evidence": [],
+      "description": "Dawn 20"
+    }
+  ]
+}

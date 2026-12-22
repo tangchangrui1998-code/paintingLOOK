@@ -1,0 +1,54 @@
+{
+  "raw": {
+    "total": 25,
+    "assigned": 0,
+    "probed": 25,
+    "circled": 0,
+    "unassigned": [
+      "DOOR_T01_final_00001.mp4",
+      "S01_T01_final_00001.mp4",
+      "S02_T01_final_00001.mp4",
+      "S04_T01_final_00001.mp4",
+      "S05_T01_final_00001.mp4",
+      "S05_T02_final_00001.mp4",
+      "S06_T01_final_00001.mp4",
+      "S07_T01_final_00001.mp4",
+      "S07_T02_final_00001.mp4",
+      "S08_T01_final_00001.mp4",
+      "S09_T01_preview_00001.mp4",
+      "S10_T01_final_00001.mp4",
+      "S11_T01_final_00001.mp4",
+      "S11_T01_final_00002.mp4",
+      "S12_T01_final_00001.mp4",
+      "S12_T02_final_00001.mp4",
+      "S13_T01_final_00001.mp4",
+      "S14_T01_final_00001.mp4",
+      "S14_T02_final_00001.mp4",
+      "S15_T01_final_00001.mp4",
+      "S16_T01_final_00001.mp4",
+      "S17_T01_final_00001.mp4",
+      "S18_T01_final_00001.mp4",
+      "S19_T01_final_00001.mp4",
+      "S200_T01_final_00001.mp4"
+    ]
+  },
+  "lower": {
+    "total": 25,
+    "assigned": 23,
+    "probed": 25,
+    "circled": 0,
+    "unassigned": [
+      "door_t01_final_00001.mp4",
+      "s200_t01_final_00001.mp4"
+    ]
+  },
+  "adjusted": {
+    "total": 25,
+    "assigned": 24,
+    "probed": 25,
+    "circled": 15,
+    "unassigned": [
+      "s200_t01_final_00001.mp4"
+    ]
+  }
+}

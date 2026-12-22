@@ -1,0 +1,25 @@
+# Review fragment for an isolated HTTPS vhost. Never include in the old project.
+# Replace old app routes in the candidate copy. Preserve TLS, ACME and security headers.
+# Default closed. Administrator must approve a private access policy before cutover.
+root /srv/yunqidoc-radar/www;
+autoindex off;
+open_file_cache off;
+etag off;
+if_modified_since off;
+
+location = / {
+    # Place approved allow rules ABOVE deny all, after reviewing proxy/client IP handling.
+    deny all;
+    default_type text/html;
+    try_files /index.html =404;
+}
+location = /index.html {
+    deny all;
+    default_type text/html;
+    try_files /index.html =404;
+}
+location / { return 404; }
+# At server level preserve existing security headers, and add
+# add_header Cache-Control "private, no-store" always;
+# add_header X-Robots-Tag "noindex, nofollow" always;
+# add_header X-Frame-Options DENY always;

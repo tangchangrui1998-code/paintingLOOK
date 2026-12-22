@@ -1,0 +1,23 @@
+const {electron,snap,full,out,data,fs,sleep}=require('./helper.cjs')
+electron('circle',async(p,app)=>{
+const api=(op,...args)=>p.evaluate(([k,args])=>window.circletake[k](...args),[op,args])
+let pro=await api('openProject',full('ct/Dawn.ctake'))
+const main=pro.takes.find(t=>t.fileName.startsWith('s07_t01')),alternate=pro.takes.find(t=>t.fileName.startsWith('s07_t02'))
+await api('circleTake',alternate.id,false)
+await api('setTakeWindow',main.id,null,null)
+await sleep(1400)
+await api('exportCsv',full('exports/approved.csv'))
+await api('exportFcpxml',full('exports/base.fcpxml'))
+await p.locator('.shot-card').nth(6).click()
+await sleep(650)
+await p.keyboard.press('k')
+for(let i=0;i<6;i++){await p.keyboard.press('ArrowRight');await sleep(110)}
+await p.keyboard.press('i');await sleep(190)
+for(let i=0;i<18;i++){await p.keyboard.press('ArrowRight');await sleep(110)}
+await p.keyboard.press('o');await sleep(750)
+await snap(p,'ct-trim')
+await api('exportFcpxml',full('exports/window.fcpxml'))
+await api('setTakeWindow',main.id,null,null)
+await sleep(1250)
+const x=await api('openProject',full('ct/Dawn.ctake'));console.log('reloaded',x.takes.filter(t=>t.circled).length,x.takes.find(t=>t.id===main.id).inSec)
+}).catch(e=>{console.error(e);process.exitCode=1})

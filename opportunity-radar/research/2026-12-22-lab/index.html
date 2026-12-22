@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>选片工具里的交付盲点 · ReelPreflight 实测</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#182925;font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif}main,header>div,nav>div{max-width:1220px;margin:auto;padding:0 30px}header{background:#102e29;color:#f2f4ee}header>div{padding-top:32px;padding-bottom:36px}header p{color:#c4d5ce;max-width:750px;margin:10px 0 24px}.eyebrow,small{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em;color:#176756}.eyebrow{color:#98e0bc}time{float:right}h1,h2,h3{line-height:1.28;letter-spacing:-.025em;margin:10px 0 14px}h1{font-size:clamp(28px,4.7vw,53px);margin:28px 0 10px}h2{font-size:clamp(24px,3vw,34px)}h3{font-size:22px}p{margin:8px 0 16px}a{color:#0d6651;text-underline-offset:4px;overflow-wrap:anywhere}nav{background:#fffefa;border-bottom:1px solid #dbdfd9;position:sticky;top:0;z-index:3}nav>div{display:flex;gap:28px;padding-top:12px;padding-bottom:12px}nav a{text-decoration:none;font-size:15px;font-weight:600}nav a:last-child{margin-left:auto}button{background:#fffefa;cursor:pointer;font:inherit;color:inherit;border:1px solid #ccd5d0;border-radius:8px;padding:7px 15px}button:hover,button:focus-visible{border-color:#168267;background:#e4f2e8}button[aria-pressed=true]{background:#164d3e;color:white;border-color:#164d3e}.row,.choices{display:flex;gap:8px;flex-wrap:wrap}.chips{display:flex;gap:18px;flex-wrap:wrap}.chips b{color:#a5e7bd}.muted,figcaption{font-size:14px;color:#50645d}section{padding:42px 0;border-bottom:1px solid #cbd6cc;scroll-margin-top:45px}.album{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(290px,1fr);background:white;overflow:hidden;border:1px solid #dde1d9;border-radius:16px;margin-top:16px}.viewer{min-width:0;background:#141a20;display:flex;flex-direction:column;justify-content:center}.viewer img{display:block;width:100%;height:auto;cursor:zoom-in}.viewer a{display:block}.notes{padding:24px;align-self:center}.notes p{font-size:15px}.learn{border-left:3px solid #138262;padding-left:13px;color:#185346}.choices{margin-top:12px}.choices button{font-size:14px;padding:6px 10px}.steps{margin:5px 0 14px}.products button{font-weight:650}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:18px 0}.card,details,.trial{border:1px solid #d9e1da;background:#fffefa;padding:21px;border-radius:13px}.card p{font-size:15px}.card h3{font-size:20px}.card a{font-size:14px}.trial{margin:20px 0;padding:24px}.trial h3{margin-top:0}.compare{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}.compare>div{background:#f1f4ee;border-radius:10px;padding:16px}.compare p{margin:3px 0;font-size:15px}.call{padding:15px 18px;background:#ddefe2;border-radius:8px;color:#164835}.money{font-size:17px;font-weight:650}.raw{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px}.raw a{font-size:14px}summary{cursor:pointer;font-weight:650}details{margin-top:14px}li{margin:8px 0}ol,ul{padding-left:22px}footer{padding:28px 0 45px;font-size:14px}dialog{padding:0;border:none;background:#12181c;color:#fff;max-width:96vw;max-height:97vh;overflow:auto;border-radius:10px}dialog img{display:block;max-width:95vw;max-height:81vh}dialog::backdrop{background:#101b1aeb}dialog form{display:flex;align-items:center;justify-content:space-between;padding:9px 18px;gap:18px}dialog button{background:#24423e;font-size:14px;padding:4px 10px;white-space:nowrap}dialog button:hover{color:#102e29}.displays{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}#page{font-variant-numeric:tabular-nums}.casechoices button{font-size:14px}.compare b{color:#0c5748}.trial .row{margin-bottom:16px}code{font:14px ui-monospace,monospace;overflow-wrap:anywhere}.mark{color:#af541f;font-weight:650}#tour{padding-top:32px}
+@media(max-width:930px){.album{display:block}.cols,.compare{grid-template-columns:1fr;gap:10px}.card p{margin-bottom:6px}.notes{padding:18px}.card,.trial{padding:18px}section{padding:28px 0}.compare{margin:16px 0}.products button{font-size:15px}.chips{gap:10px}}
+@media(max-width:620px){main,header>div,nav>div{padding-left:15px;padding-right:15px}header>div{padding-top:22px;padding-bottom:22px}time{float:none;display:block}nav>div{justify-content:space-between;gap:6px}nav a{font-size:13px}nav a:last-child{margin:0}.products button{padding:7px 9px;font-size:14px}.chips{font-size:14px}button{padding:6px 10px}.choices{gap:6px}.choices button{padding:4px 8px;font-size:13px}.trial{padding:14px}.compare>div{padding:12px}.notes h3{font-size:20px}dialog form{padding:6px;font-size:13px}.row{gap:6px}.casechoices button{padding:5px 8px}.eyebrow{font-size:12px}}</style></head>
+<body><header id="top"><div><div class="eyebrow">REELPREFLIGHT　/　产品研究 02 <time>2026.12.22　·　macOS / ARM64</time></div>
+<h1>第 14 镜，真的看完了吗？</h1>
+<p>第一版已弃用，第二版还没看。三款工具分别告诉你「已审核」「需要补拍」或「有一个未审核文件」。同一批素材，为什么会有三个答案？</p>
+<div class="chips"><span><b>20</b> 个计划镜头</span><span><b>25</b> 段虚构视频</span><span><b>15</b> 镜可交付</span><span><b>5</b> 镜仍需处理</span></div></div></header>
+<nav><div><a href="#tour">界面实测</a><a href="#cases">同镜对照</a><a href="#design">产品取舍</a><a href="#proof">实测记录</a></div></nav>
+<main><section id="tour"><small>01　/　界面走查</small><h2>三个工具，三种组织方式</h2>
+<p class="muted">点产品和步骤看实测截图，点图片放大。说明中把操作结果和我们可以借鉴的设计分开了。</p>
+<div id="products" class="row products"></div>
+<div class="album"><div class="viewer"><a id="zoom" href="shots/le-mapped.jpg" title="查看大图"><img id="screen" src="shots/le-mapped.jpg" alt="LetzAI 进度看板"></a></div>
+<div class="notes" aria-live="polite"><small id="page"></small><h3 id="title"></h3><p id="desc"></p><p class="learn" id="lesson"></p>
+<div class="displays"><button id="prev" aria-label="上一步">← 上一步</button><button id="next" aria-label="下一步">下一步 →</button></div></div></div>
+<div class="choices steps" id="steps"></div><div class="muted" id="about"></div>
+<div class="cols">
+<article class="card"><small>LETZAI　/　计划</small><h3>从空镜头开始</h3><p>计划先占位，文件再填进去。只要计划里有 20，就算磁盘上只有 1 到 19，也能看到末尾缺口。</p><a href="results/letz-missing.csv">核对缺片 CSV ↗</a></article>
+<article class="card"><small>CIRCLE TAKE　/　选择</small><h3>让一个圈选贯穿剪辑</h3><p>同一标记从镜头卡片出现到导出。连只保留 1.5 秒的决定也进入时间线，减少重复挑选。</p><a href="results/reshoots.md">核对补拍清单 ↗</a></article>
+<article class="card"><small>VIDEO SWARM　/　文件</small><h3>把判断与文件操作分开</h3><p>连续标记时可撤销，审核结束再集中复制。实测 15 个副本逐字节一致，25 个源文件仍在。</p><a href="results/swarm-copy.json">核对复制结果 ↗</a></article></div>
+<div class="call">三款工具最后都保留了同样的 15 个可交付版本。我们预先准备了人工判断，再按各产品的方式录入。这个结果验证了选择能否传递到导出，未衡量自动选片能力。</div>
+</section>
+<section id="cases"><small>02　/　同一批素材</small><h2>哪些状态会让人误解？</h2><p>本轮约定每镜至少有一版人工确认的最终文件才可交付。计划外的 S200 单独放置，避免填进 S20。点击下方条目逐一对照。</p>
+<div class="trial"><div class="row casechoices" id="casechoices"></div><div id="current" aria-live="polite"></div></div>
+<h3>再测一次，把新版本放回旧项目</h3><p>在 LetzAI 单独建了三镜项目。先选用第 7 镜，弃用第 14 镜唯一的版本，保留空白的第 20 镜。随后各补一段新素材，重新扫描，保留原有审核记录。</p>
+<div class="cols"><div class="card"><small>S07　已选用 → 已选用</small><p>已有选择保留。新版到来没有推翻旧版的决定，这一点值得保留。</p></div><div class="card"><small>S14　已审核 → 已审核</small><p>新版没有评分，旧版评价仍在，镜头级标签没有变化。单看 To review 会错过它。</p></div><div class="card"><small>S20　缺失 → 待审核</small><p>第一份文件抵达后正常进入待审。这正是把计划和文件分开的价值。</p></div></div>
+<a href="results/letz-new.json">查看三次扫描记录 ↗</a>
+</section>
+<section id="design"><small>03　/　给 REELPREFLIGHT 的设计建议</small><h2>先回答这次多了什么、还欠什么</h2>
+<p class="money">最值得验证的场景是创作者第二天补跑了一批镜头，打开旧项目，希望保住昨天选好的版本，快速看完新来的片段。</p>
+<div class="trial"><small>交互草图　/　虚构数据，仅在当前页面演示</small>
+<div class="displays"><h3>第 14 镜 · 补拍后复查</h3><button id="reset">重新演示</button></div>
+<div id="demo" aria-live="polite"></div></div>
+<ol><li><b>导入时先确认规则。</b> 同屏列出 3 个真实样例，展示文件名、拟匹配镜头、理由。大小写按当前项目配置，支持别名和保存计数器。冲突时让人确认，保持原文件名。</li>
+<li><b>按镜头和按版本分别计数。</b> 第一行显示「可交付 15 / 20」。另一行显示未审版本、计划外文件、待确认的别名。允许已有主版本和有新版本同时成立。</li>
+<li><b>只对变化负责。</b> 首次读入利用现有审批记录。下一次只看新增、替换和丢失的文件。相同文件名下的内容变了，要重新确认，不能沿用旧文件的通过记录。</li>
+<li><b>给每个例外一个具体动作。</b> 先看新增版本，再决定是否补跑。预览通过就找最终版，缺文件先查路径，整镜全废才讨论重做。导出带原因的 CSV，默认不移动、不删除、不发起生成。</li></ol>
+<div class="call"><b>下一次访谈先拿这份样例测。</b> 请对方用自己的原方法找出需要处理的镜头，再用难度相近的另一批试核对单。记下设置、重复标注、纠错和复查的总时间。若现有筛选或表格同样快，暂停这一方向。现阶段没有为此付费或节省时间的实测证据。</div>
+<p class="muted">暂缓完整播放器、模型质检和自动重跑。先确认用户手头有没有可复用的镜头表和决策记录，是否真的经常跨天补片。只有文件名时，只能提示匹配关系，不能判断画面质量或断言全废。</p>
+</section>
+<section id="proof"><small>04　/　证据与边界</small><h2>怎样复核这轮实测</h2>
+<p>本次从三个公开仓库固定版本运行。Circle Take 和 Video Swarm 在本机运行 Electron 应用，LetzAI 使用本地 Node 服务和 Chrome。25 段静音 MP4 各 3 秒、每秒 12 帧，最终版为 640 × 360，预览版为 320 × 180。画面为程序生成的测试图。截图中的路径按需遮挡，导出样本中的本机路径替换为 /DEMO，时间线仅供检查字段。</p>
+<details open><summary>三条路径如何对齐</summary><ul>
+<li><b>Circle Take</b>　通过应用的本地接口创建 01 至 20、导入、分配、评分、圈选并导出。按真实 UI 完成双画面播放、W 切换与 I/O 标记。原文件名失败后对照小写副本，手动规则映射 DOOR 至 03。以 3 星和 1 星模拟通过与拒绝，仅圈选已通过的最终版。星级并无必然的拒绝含义。未运行 AI 质检。首次缩略图未全部出现，重开后 19 张有素材的卡片正常显示。</li>
+<li><b>LetzAI</b>　用其项目接口建计划、写入评分和选用标记，浏览器实际切换筛选、对比并读取三份报告。原名与标准命名副本分开测试。标准副本如 Dawn-scene1-shot7-take2.mp4，已事先解析别名和计数器。没有把映射成本算进工具成绩。预览评分 good 但未标 print，重复试验中手动标 print 后会进入 selected。</li>
+<li><b>Video Swarm</b>　模拟文件选择框返回测试目录，真实键盘完成逐条审核。将通过的最终版记为 A，预览版记为 S，拒绝记为 D，未决保留。选择当前目录，从结果页复制到新的空目录。未测试删除、移动或链接。</li>
+<li>只验证本轮路径和选定版本，没有为全产品做功能穷举、测速、模型效果评估或用户访谈。不是三款产品自动导入原始审核表的测试。未连接生成服务或上传任何用户视频。</li></ul></details>
+<details><summary>版本、源代码与复核文件</summary>
+<div class="raw"><a href="https://github.com/wassermanproductions/circle-take/tree/45c0a46b51cc82cb91d0d2910c6c38e4e48a3996">Circle Take 45c0a46 ↗</a><a href="https://github.com/Letz-AI/letzai-hybrid-filmmaker-toolkit/tree/a1cc969a2fd75b6257cceabc16bd7d82a0478cce">LetzAI a1cc969 ↗</a><a href="https://github.com/Cerzi/videoswarm/tree/eb70851be194a15f1faeb9b46a066b74c3c7a664">Video Swarm eb70851 ↗</a></div>
+<div class="raw"><a href="results/plan.csv">计划表</a><a href="results/outputs.csv">原文件名</a><a href="results/reviews.csv">预设审核</a><a href="results/expected.csv">独立答案</a><a href="results/files.json">文件映射</a></div>
+<div class="raw"><a href="results/circle-controls.json">命名对照与同步回放</a><a href="results/circle-takes.csv">Circle Take 文件清单</a><a href="results/base.fcpxml">基准 XML</a><a href="results/window.fcpxml">截段 XML</a><a href="results/double.fcpxml">双选 XML</a></div>
+<div class="raw"><a href="results/letz-filters.json">LetzAI 筛选</a><a href="results/letz-continuity.csv">拍摄日志</a><a href="results/letz-prints.csv">选用清单</a><a href="results/swarm.json">快捷键与撤销</a><a href="results/swarm-batch.json">逐条标记</a><a href="audit.py">离线核对脚本</a></div>
+<p class="muted">在报告目录运行 <code>python3 audit.py</code> 可对照标准答案复核已保存记录。脚本不重新启动竞品。界面截图归各自产品所有，仅供本地分析。</p></details>
+</section><footer><a href="#top">回到顶部 ↑</a>　·　ReelPreflight 产品研究　/　仅本地</footer></main>
+<dialog id="large"><form method="dialog"><span id="caption"></span><a id="original" style="color:#fff" target="_blank" rel="noopener">原图 ↗</a><button>关闭 ×</button></form><img id="detail" alt=""></dialog><script>const groups=[{"product":"LetzAI","ver":"Hybrid Filmmaker Toolkit · 0.1.0","unit":"从镜头计划出发","note":"最适合借鉴首页。先让人看到哪些镜头还空着，再进入具体版本。","steps":[["le-mapped","全片进度","一张卡代表一个镜头","计划、缩略图和审核状态放在同一个网格里。右上角的 Printed 表示已选用，卡片底部的小圆点能追到每一次尝试。第 7 镜保留了旧版，后来的废片没有把它顶掉。","把最希望用户完成的动作放到右上角。这里显示 Review 1 shot，值得追问这一个究竟是谁。"],["le-raw","原名导入","先解决归组，再谈漏片","镜头表写入 Scene 1 和 1.1-20。程序读到 25 段，但都列为 unnamed，20 个计划项全部显示 Missing。文件可见和计划匹配是两个步骤。","大量文件未归组时，优先引导用户看命名样例。此时显示「生成失败 20 个」会误导用户。"],["le-reviewed","筛选已审核","同一个标签，三种不同处境","切到 Reviewed，出现 5、9、12、14。第 5 和 12 镜的所有版本都被拒，第 9 镜只有通过的预览版，第 14 镜还有一个没看过的版本。切到 To review 时只有计划外的 200。","保留总体进度，同时增加「还有新版本」筛选。审核过一个版本和审核完全部版本是两件事。"],["le-compare","比较版本","把决定放在画面旁边","点击第 7 镜，按 C 打开两版。两段 640 像素宽的视频都已加载。左侧切镜头，底部切版本，右侧保留评分、选用、备注和剪辑工具。","对比时保留镜头和版本编号。进入下一镜不用反复回到首页，也不用记住文件名。"]]},{"product":"Circle Take","ver":"1.0.0 · Electron 33.4.11","unit":"从导演的选择出发","note":"最适合借鉴对比与交付。圈选动作贯穿网格、监看和导出。","steps":[["ct-reopened","重开项目","用同一个视觉标记贯穿全流程","重新打开项目后，15 个圈选仍在，19 个有素材的镜头卡片加载出缩略图。紫色圈直接画在画面上，未采用和没有素材的镜头仍有可见位置。","圈选很醒目，但放在画面中心可能挡住需要比较的细节。可把状态放在画面边缘，或在播放时隐藏。"],["ct-raw","原名导入","先让用户看见未绑定的文件","预建 01 到 20 后，25 个原名文件都读到了时长，但全部留在 Unassigned。未绑定区在镜头卡片上方，提供拖动提示。首次截图有部分缩略图未显示，重开后恢复。","给出一条失败原因和可预览的规则，例如 S01 → 01。用户确认之前不动磁盘上的文件。"],["ct-lower","修改前缀","改小写，归组从 0 变 23","用小写副本重试后只剩 door 和 s200。另做了八个同内容、不同文件名的小实验，确认仅改 S01 的首字母即可使该样例匹配。我们另把 door 指给 03，保留计划外的 200。","把识别出的数字和原始文件名并排展示。只允许完整编号匹配，避免 S200 混入 S20。"],["ct-pair","并排回放","两版共享一条播放时间线","在第 7 镜选择另一版为 B，按 L 播放，再按 K 暂停。两个视频读数都约 0.867 秒。左侧是版本，中心是画面，右侧留给质检。该次同步观察不代表逐帧性能测试。","同一动作的两版用同步回放更容易找差异。只有遇到选择困难时才需要这个界面。"],["ct-wipe","滑动分界","按 W，保留位置再换比较方式","同一对画面由并排切换到滑动分界。并排适合看整体构图，分界线适合看同机位、同位置的细小变化。","切换比较方法时保留当前版本、播放点和选用标记，减少用户重新定位的成本。"],["ct-trim","保留一段","一个版本可以只有中间能用","用方向键定位，再按 I 和 O。3 秒素材截取 0.5 至 2 秒，导出时间线中的起点为 1/2 秒，时长为 3/2 秒。核对过 XML，未在剪辑软件中回读。","有可用片段不一定满足交付时长。首版可先接受已有入出点，没必要开发剪辑器。"],["ct-print","交付清单","左边拿去剪，右边继续处理","已圈选的 15 个版本合计 45 秒。另一栏列出第 05、09、12、14、20 镜。没有运行 AI 质检，清单将这些未圈选项放在一起，不知道预览版和待审版的业务区别。","最值得借鉴的是让采用清单和未完成清单同时可见。一个列表交给剪辑，另一个给创作者自己。"],["ct-double","双选对照","16 段入选，仍只覆盖 15 镜","另外圈选第 7 镜的第二版后，时间线增加为 16 段、48 秒，覆盖的镜头仍是 15 个。多选对于备选剪辑很合理。","如果订单要求每镜只交一版，就单列「需要指定主版本」。不要拿采用片段总数当完成率。"]]},{"product":"Video Swarm","ver":"0.6.0-rc.6 · Electron 43.0.0","unit":"从连续筛片出发","note":"最适合借鉴键盘操作和可撤销决策。先做标记，最后集中处理文件。","steps":[["vs-grid","文件网格","打开文件夹即可开始判断","25 个原名视频直接进入网格，无需先创建镜头计划。顶部可看已审数量、切换范围和寻找未审项。测试没有测量并发解码能力。","可以让第一次使用的人先看素材，但在没有计划时不能判断从未生成过的镜头。"],["vs-focus","单片审核","重复动作尽量留给一只手","双击进入单片。实测 A 采用、D 拒绝、Z 撤销，两次都能退回未审。按 4 评分时保留采用状态。开启 Advance after marking 后，标记完直接到下一段。","默认允许停留，新手先熟悉，熟练后开启自动前进。按键提示就放在对应动作旁边。"],["vs-marked","进度反馈","23 个已处理，还剩 2 个未审","按样例逐个标记。15 个采用、7 个拒绝、1 个仅看过、2 个未审。右侧的反馈在连续操作时会叠放，进度条持续显示全局状态。","保留撤销和进度，连续标记时只更新一条提示，避免提示挡住接下来的画面。"],["vs-results","确认范围","执行前显示会影响多少个文件","测试环境默认 All descendants 下处理按钮不可用，换到 Current folder 后出现可执行的结果页。页面说明操作按目录范围执行，先于搜索和筛选。","把处理范围写成明确数字，尤其是筛选后的可见数量不同于将要处理的总数时。"],["vs-copied","完成复制","标记不会立刻改动素材","选择 Copy，向空的实验目录复制 15 个采用文件，逐个字节一致，原目录保留 25 个视频。没有执行移动或删除。","首版只导出只读核对单。未来若需要整理文件，先做复制和确认结果，把破坏性操作隔离。"]]}]
+const $=s=>document.getElementById(s)
+let g=0,s=0
+function buttons(id,arr,i,fn){
+ const root=$(id);root.replaceChildren()
+ arr.forEach((name,j)=>{const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===j);b.onclick=()=>fn(j);root.append(b)})
+}
+function show(group,step){
+ g=group;const obj=groups[g];s=(step+obj.steps.length)%obj.steps.length
+ const a=obj.steps[s]
+ buttons('products',groups.map(x=>x.product),g,k=>show(k,0))
+ buttons('steps',obj.steps.map(x=>x[1]),s,k=>show(g,k))
+ $('page').textContent=obj.product+'　/　0'+(s+1)+' — 0'+obj.steps.length
+ $('screen').alt=obj.product+' · '+a[1];$('screen').src='shots/'+a[0]+'.jpg';$('zoom').href=$('screen').src
+ $('title').textContent=a[2];$('desc').textContent=a[3];$('lesson').textContent='设计启发　'+a[4]
+ $('about').textContent=obj.ver+'　·　'+obj.unit+'。'+obj.note
+}
+$('prev').onclick=()=>show(g,s-1);$('next').onclick=()=>show(g,s+1)
+$('zoom').onclick=e=>{e.preventDefault();$('detail').src=$('screen').src;$('detail').alt=$('screen').alt;$('caption').textContent=$('screen').alt;$('original').href=$('screen').src;$('large').showModal()}
+$('large').onclick=e=>{if(e.target===$('large'))$('large').close()}
+show(0,0)
+const cases=[
+['S14','旧版弃用，新版没看','两个版本均未圈选，进入补拍单。','镜头在 Reviewed，日志中 T1 为 void，T2 仍空白。','T1 已拒绝，T2 未审。单个文件的状态最清楚。','先审 T2，避免直接再跑一次。'],
+['S05 / S12','每个版本都已被拒绝','两镜都在补拍单中。低分来自我们录入的评分。','两镜都在 Reviewed，明细显示每版都是 void。','共 4 个文件被标记为 Reject。','按镜头合并显示拒绝原因，再考虑返工。'],
+['S09','预览通过，尚无最终版','未圈选，在补拍单中。文件名仍保留 preview。','评分 good，未标选用，列在 Reviewed。改成选用时也允许进入 selected。','我们把预览版记为 Reviewed，未复制到输出目录。','确认交付规格，提示需要正式渲染。通过预览不等于交付完成。'],
+['S20 / S200','计划最后一镜缺失，目录中有计划外文件','20 没有素材，单列补拍。200 仍在未分配区。','20 是唯一缺片。计划外的 200 出现在待审队列，仪表盘合计 21 镜。','S200 作为未审文件存在。文件列表里没有 S20 的占位卡。','分别列出缺失和多余项。先检查别名或移动路径，再判断是否生成失败。'],
+['S07','旧版已选用，更新的版本被拒绝','保留旧版。另做双选试验时，两版都能进时间线。','旧版为 Printed，新版为 void，镜头仍归为已选。','旧版 Accept、新版 Reject，复制目录只有旧版。','保留人的选择。计划只允许一版时，多选要提醒确定主版。'],
+['S11','同一版本号，两次保存','两个文件归到同一镜头，只圈选计数器 00002 的一份。','使用标准化副本，提前把两次保存映射为 take1 和 take2。','00001 被拒，00002 被采用。复制后完整保留原名。','状态绑定到具体文件。不能只按镜头或版本号记录决定。']]
+function select(i){buttons('casechoices',cases.map(v=>v[0]),i,select)
+let a=cases[i]
+$('current').innerHTML='<h3>'+a[1]+'</h3><div class="compare">'+['Circle Take','LetzAI','Video Swarm'].map((name,j)=>'<div><b>'+name+'</b><p>'+a[j+2]+'</p></div>').join('')+'</div><div class="call"><b>建议操作　</b>'+a[5]+'</div>'}
+select(0)
+const states=[
+ ['待审核','T1 已拒绝　·　T2 新到，待审核','先看新版本，再决定是否需要返工。',15,[['采用 T2',1],['拒绝 T2',2]]],
+ ['已有可交付版','T1 已拒绝　·　T2 已采用','将 T2 加入交付清单。可以再模拟一份后来到达的 T3。',16,[['模拟 T3 到达',3],['撤销',0]]],
+ ['全部弃用','T1 已拒绝　·　T2 已拒绝','检查拒绝原因，再决定是否安排补拍。不会自动消耗生成额度。',15,[['撤销',0]]],
+ ['可交付，另有新版待看','T2 仍是主版本　·　T3 新到，待审核','T3 的出现不取消 T2 的采用决定。可以稍后再看新版。',16,[['保留 T2，拒绝 T3',4],['改用 T3',5],['撤销',1]]],
+ ['已有可交付版','T2 仍是主版本　·　T3 已拒绝','采用清单不变，未审提醒消失。',16,[['撤销',3]]],
+ ['已有可交付版','T2 转为备选　·　T3 已采用','更新交付清单中的主版本，覆盖镜头数保持不变。',16,[['撤销',3]]]]
+function demo(i){const a=states[i];$('demo').innerHTML='<p><b class="mark">'+a[0]+'</b>　/　全片可交付 '+a[3]+'  /  20 镜</p><p>'+a[1]+'</p><div class="row" id="actions"></div><div class="call">'+a[2]+'</div>';buttons('actions',a[4].map(x=>x[0]),-1,k=>demo(a[4][k][1]))}
+$('reset').onclick=()=>demo(0);demo(0)</script></body></html>

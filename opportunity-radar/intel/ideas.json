@@ -1,0 +1,79 @@
+[
+  {
+    "name": "无人值守出片前检查",
+    "topic": "运行与恢复",
+    "target": "给需要通宵生成几十段视频的 ComfyUI 用户。先验尺寸、输出重名与任务清单，再列失败项供手动补跑。",
+    "test": "先访谈 5 位近期跑批的创作者，拿去敏清单区分未匹配、多版本和全部弃用，记录节省时间及误报。看过报告后再试价 $19 买断。",
+    "risk": "项目编号和废片清单可能已足够。自动后缀会导致误报，文件存在也不保证可用。QueueControl 可恢复队列，自动重试可能重复计费。",
+    "stop": "5 次有效访谈中，至少 3 人有近期具体损失、2 人愿用自己的清单测试、1 人看过结果后接受 $19 试价，才考虑开发。",
+    "stage": "值得验证",
+    "links": [
+      "https://www.reddit.com/r/comfyui/comments/1xlhaao/considering_a_comfyui_subscription_for_an/",
+      "https://github.com/Lightricks/LTX-Video/issues/307",
+      "https://github.com/Comfy-Org/ComfyUI/issues/16588",
+      "https://github.com/seeker-ktf/ComfyUI-QueueControl",
+      "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/",
+      "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/"
+    ]
+  },
+  {
+    "name": "剪完视频同步外置字幕",
+    "topic": "分段与导出",
+    "target": "给处理访谈、课程与译制片的剪辑师。根据保留片段时间表同步 SRT，输出跨切点字幕清单。",
+    "test": "用脱敏 SRT 与剪辑点 CSV 演示三处裁剪。给 5 位剪辑师试，试报 $9 买断。",
+    "risk": "只确认一条直接诉求。不同剪辑软件的时间表和边界行为差异大。",
+    "stop": "若 5 人中不足 2 人每月遇到，或内置导出已解决，就不扩展格式。",
+    "stage": "值得验证",
+    "links": [
+      "https://github.com/mifi/lossless-cut/issues/3209",
+      "https://github.com/SubtitleEdit/subtitleedit/issues/17244",
+      "https://github.com/SubtitleEdit/subtitleedit/issues/17121"
+    ]
+  },
+  {
+    "name": "按镜头对账",
+    "topic": "成本与计费",
+    "target": "面向按项目交付的 AI 小团队。把用量导出与采用镜头关联，区分成功生成和最终可用秒数。",
+    "test": "先拿脱敏导出做一张表，向 3 家工作室试报 $19/项目。验证是否愿意为交付清单付费。",
+    "risk": "账号可能没有镜头 ID。先查采用、重试和废片能否分摊，订阅支出及额度不足都不能推断对账工具的购买意愿。",
+    "stop": "若 3 组记录中有 2 组无法稳定关联任务与账单，停止做自动对账。",
+    "stage": "待调查",
+    "links": [
+      "https://github.com/Comfy-Org/ComfyUI/issues/17291",
+      "https://www.reddit.com/r/generativeAI/comments/1ypfeps/can_we_talk_about_higgsfields_absolutely/",
+      "https://www.reddit.com/r/runwayml/comments/1hjuqft/is_runway_ai_worth_it/"
+    ]
+  },
+  {
+    "name": "多语字幕交付核验",
+    "topic": "字幕排版与交付",
+    "target": "检查原文、译文与交付目录，标记漏译、标签损坏及缺失语种。保留人名等例外。",
+    "test": "让 3 个译者对照免费工具跑同一批文件，只计免费工具漏掉的真实错误。试报 $9/批。",
+    "risk": "Weydub 已免费批检，Scanfile 可比对两份字幕。相同文本不一定是漏译。",
+    "stop": "若未发现额外错误或误报复核超过原手工时间，放弃。",
+    "stage": "待调查",
+    "links": [
+      "https://github.com/SubtitleEdit/subtitleedit/issues/17349",
+      "https://github.com/SubtitleEdit/subtitleedit/issues/17639",
+      "https://github.com/SubtitleEdit/subtitleedit/issues/17224",
+      "https://weydub.com/tools/batch-subtitle-quality-checker/",
+      "https://scanfile.online/tools/compare-subtitle-timing"
+    ]
+  },
+  {
+    "name": "分镜候选片对比交付",
+    "topic": "素材检索",
+    "target": "剪辑人员从同一镜头的多个视频中挑选一条，交付剪辑所需原文件及选片表。",
+    "test": "用 30 段授权素材比较手工整理与同步预览。只测试选片到导出能否省时，试报 $19 买断。",
+    "risk": "文件名前缀和弃用清单已可低成本归组。要验证用户是否仍反复误用旧版本，以及比现有审片工具多省多少时间。",
+    "stop": "若 5 人中不足 2 人每周重复此操作，或节省不到 10 分钟，归档。",
+    "stage": "待调查",
+    "links": [
+      "https://github.com/mifi/lossless-cut/issues/3091",
+      "https://github.com/Comfy-Org/ComfyUI_frontend/issues/21431",
+      "https://github.com/Comfy-Org/ComfyUI/issues/17061",
+      "https://github.com/Rogala/MediaSyncView",
+      "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/"
+    ]
+  }
+]

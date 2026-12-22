@@ -1,0 +1,218 @@
+{
+  "raw": {
+    "total": 25,
+    "tagged": 0,
+    "coverage": {
+      "scenes": 1,
+      "scenesDone": 0,
+      "shots": 20,
+      "covered": 0,
+      "missing": 20,
+      "selected": 0,
+      "toReview": 0,
+      "takes": 0,
+      "runtime": 0,
+      "printedRuntime": 0
+    }
+  },
+  "mapped": {
+    "total": 25,
+    "tagged": 25,
+    "coverage": {
+      "scenes": 1,
+      "scenesDone": 0,
+      "shots": 21,
+      "covered": 20,
+      "missing": 1,
+      "selected": 0,
+      "toReview": 20,
+      "takes": 25,
+      "runtime": 0,
+      "printedRuntime": 0
+    }
+  },
+  "adjusted": {
+    "totals": {
+      "scenes": 1,
+      "scenesDone": 0,
+      "shots": 21,
+      "covered": 20,
+      "missing": 1,
+      "selected": 15,
+      "toReview": 1,
+      "takes": 25,
+      "runtime": 75,
+      "printedRuntime": 45
+    },
+    "shots": [
+      {
+        "id": "1",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "2",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "3",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "4",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "5",
+        "status": "reviewed",
+        "printed": 0,
+        "rated": 2,
+        "extra": false,
+        "takes": 2
+      },
+      {
+        "id": "6",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "7",
+        "status": "selected",
+        "printed": 1,
+        "rated": 2,
+        "extra": false,
+        "takes": 2
+      },
+      {
+        "id": "8",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "9",
+        "status": "reviewed",
+        "printed": 0,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "10",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "11",
+        "status": "selected",
+        "printed": 1,
+        "rated": 2,
+        "extra": false,
+        "takes": 2
+      },
+      {
+        "id": "12",
+        "status": "reviewed",
+        "printed": 0,
+        "rated": 2,
+        "extra": false,
+        "takes": 2
+      },
+      {
+        "id": "13",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "14",
+        "status": "reviewed",
+        "printed": 0,
+        "rated": 1,
+        "extra": false,
+        "takes": 2
+      },
+      {
+        "id": "15",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "16",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "17",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "18",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "19",
+        "status": "selected",
+        "printed": 1,
+        "rated": 1,
+        "extra": false,
+        "takes": 1
+      },
+      {
+        "id": "20",
+        "status": "missing",
+        "printed": 0,
+        "rated": 0,
+        "extra": false,
+        "takes": 0
+      },
+      {
+        "id": "200",
+        "status": "shot",
+        "printed": 0,
+        "rated": 0,
+        "extra": true,
+        "takes": 1
+      }
+    ]
+  }
+}
