@@ -22,9 +22,10 @@ def refresh():
         try:
             before = db.execute('SELECT coalesce(max(id),0) FROM runs').fetchone()[0]
             radar.collect(db,radar.datetime.now(radar.UTC),7)
+            discovery=radar.refresh_scout(radar.datetime.now(radar.UTC))
             radar.render(db,radar.datetime.now(radar.UTC))
             rows = db.execute("SELECT source,ok,added FROM runs WHERE id>?",(before,)).fetchall()
-            return dict(added=sum(r["added"] for r in rows),
+            return dict(added=sum(r["added"] for r in rows), discovery=discovery,
                         failed=[r["source"] for r in rows if not r["ok"]])
         finally:
             db.close()

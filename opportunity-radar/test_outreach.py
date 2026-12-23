@@ -75,7 +75,7 @@ class QueueTest(unittest.TestCase):
     def test_local_only(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
-            for name in ['market.js','validation.js','outreach.js','outreach.css','dashboard.html']:
+            for name in ['market.js','validation.js','outreach.js','outreach.css','scout.js','scout.css','dashboard.html.in']:
                 (root/name).write_bytes((radar.ROOT/name).read_bytes())
             radar.write(root/'reviews/2026-12-22.json',json.dumps(dict(decision='ok',coverage='check',items=[])))
             radar.write(root/'intel/reelpreflight.json',json.dumps([case()]))
@@ -84,8 +84,10 @@ class QueueTest(unittest.TestCase):
             radar.render(db,datetime(2026,12,22,9,tzinfo=radar.UTC),root,finalize=True)
             page=(root/'reports/index.html').read_text()
             mirror=(root/'reports/aliyun/index.html').read_text()
-            for token in ('id="outreach"','function outreach()', '"outreach":', 'radar.reelpreflight.outreach.v1'):
+            for token in ('id="outreach"','function outreach()', '"outreach":', 'radar.reelpreflight.outreach.v1',
+                          'function setupRadar()', '"discovery":', 'radar.v1.experiments'):
                 self.assertIn(token,page)
                 self.assertNotIn(token,mirror)
             for body in (page,mirror):
                 self.assertNotIn('__OUTREACH_',body)
+                self.assertNotIn('__SCOUT_',body)

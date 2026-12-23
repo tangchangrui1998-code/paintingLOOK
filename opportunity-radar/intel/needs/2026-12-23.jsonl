@@ -1,0 +1,6 @@
+["2026-12-22", "Reddit", "素材检索", "未核实付费", "补录 · Flow 用户称角色朝向偏差导致一段 10–15 秒的素材仅有 6–7 秒能用，反复生成消耗额度。未提到如何管理片段。", "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/"]
+["2026-12-22", "Reddit", "运行与恢复", "未核实付费", "补录 · Flow 图生视频用户反复遇到音频生成失败，即使在提示中指定时长也未解决。评论建议接收无声版，未见提问者确认。", "https://www.reddit.com/r/generativeAI/comments/1yr6vjh/google_flow_constant_audio_generation_failed/"]
+["2026-12-21", "Reddit", "画面与参考一致性", "未核实付费", "补录 · MiniMax H3 用上段末帧续接，用户称到第四或第五次时画面回到起点。12 月 22 日有人建议明确结束动作或换续接方法，效果未定。", "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/"]
+["2026-12-20", "GitHub", "安装与平台", "未核实付费", "补录 · learn-mcp 的两项课程自测在 Windows 11 上出错，报告者提出路径与编码等修复。与 #45 同一问题。", "https://github.com/panaversity/learn-mcp/issues/42"]
+["2026-12-21", "GitHub", "安装与平台", "未核实付费", "补录 · 另一名 Windows 学员报告自测只过 35/38 项，卡在开课前的检查清单。与 #42 合并研判。", "https://github.com/panaversity/learn-mcp/issues/45"]
+["2026-12-22", "GitHub", "安装与平台", "未核实付费", "12 月 22 日 18:10 北京时间新回复 · 第三个账号在 Python 3.14 上复现同一课程自测故障，称 Linux 环境两项均通过。", "https://github.com/panaversity/learn-mcp/issues/42#issuecomment-7946652287"]

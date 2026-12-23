@@ -19,7 +19,8 @@ const {pathToFileURL}=require('node:url')
    await page.goto(url)
    const fit=async()=>assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'overflow '+width)
    await fit()
-   assert.equal(await page.locator('.tabs button').count(),9)
+   assert.equal(await page.locator('.hubnav button').count(),5)
+   assert.equal(await page.locator('.tabs button').count(),14)
    assert.equal(await page.locator('.ac-item').count(),await page.evaluate(()=>data.outreach.filter(x=>Date.parse(data.today)-Date.parse(x.date)<7*86400000).length))
    if(process.env.RADAR_SCREENSHOTS && [390,1280].includes(width)){
     await page.evaluate(()=>document.activeElement.blur())
@@ -77,9 +78,15 @@ const {pathToFileURL}=require('node:url')
    await fit()
    await page.evaluate(()=>{data.validation.synced='2099-02-02T10:00:00+08:00';show('outreach')})
    assert.match(await page.locator('.ac-results').innerText(),/尚无覆盖/)
-   for(const name of ['brief','needs','rank','products','ideas','validation','weekly','raw','outreach']){
-    await page.locator('#'+name).click()
-    assert.equal(await page.locator('#'+name).getAttribute('aria-selected'),'true')
+   const groups=[['brief','weekly','raw'],['income','products'],['repos','signals','trends'],['ideas','needs','rank'],['validation','outreach','experiments']]
+   for(const [i,names] of groups.entries()){
+    await page.locator('.hubnav button').nth(i).click()
+    assert.deepEqual(await page.locator('.tabs button:visible').evaluateAll(bs=>bs.map(b=>b.id)),names)
+    for(const name of names){
+     await page.locator('#'+name).click()
+     assert.equal(await page.locator('#'+name).getAttribute('aria-selected'),'true')
+     await fit()
+    }
    }
    await page.close()
    console.log('PASS',width)

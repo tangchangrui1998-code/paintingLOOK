@@ -1,0 +1,183 @@
+{
+  "observed": "2026-12-22",
+  "source": "https://api.github.com/search/repositories?q=created%3A2026-11-23..2026-12-22%20stars%3A%3E%3D500%20fork%3Afalse%20archived%3Afalse%20is%3Apublic&sort=stars&order=desc&per_page=25",
+  "total_count": 365,
+  "incomplete_results": false,
+  "items": [
+    {
+      "name": "walidboulanouar/freefall",
+      "created": "2026-12-15",
+      "stars": 39109,
+      "license": "MIT",
+      "url": "https://github.com/walidboulanouar/freefall"
+    },
+    {
+      "name": "wrong-nebula/sculta",
+      "created": "2026-12-02",
+      "stars": 35529,
+      "license": "GPL-3.0",
+      "url": "https://github.com/wrong-nebula/sculta"
+    },
+    {
+      "name": "anthropics/rattle",
+      "created": "2026-12-17",
+      "stars": 30489,
+      "license": "Apache-2.0",
+      "url": "https://github.com/anthropics/rattle"
+    },
+    {
+      "name": "the-shop/mitnc",
+      "created": "2026-12-19",
+      "stars": 20544,
+      "license": "NOASSERTION",
+      "url": "https://github.com/the-shop/mitnc"
+    },
+    {
+      "name": "tiann/iDroid",
+      "created": "2026-12-09",
+      "stars": 18435,
+      "license": "GPL-3.0",
+      "url": "https://github.com/tiann/iDroid"
+    },
+    {
+      "name": "skuza-oss/vodka",
+      "created": "2026-12-06",
+      "stars": 17481,
+      "license": "GPL-3.0",
+      "url": "https://github.com/skuza-oss/vodka"
+    },
+    {
+      "name": "rokartur/rscode",
+      "created": "2026-11-25",
+      "stars": 14637,
+      "license": "Apache-2.0",
+      "url": "https://github.com/rokartur/rscode"
+    },
+    {
+      "name": "LewisOrton/tailremote",
+      "created": "2026-12-02",
+      "stars": 13169,
+      "license": "AGPL-3.0",
+      "url": "https://github.com/LewisOrton/tailremote"
+    },
+    {
+      "name": "gary23w/f-ck_data_brokers",
+      "created": "2026-11-26",
+      "stars": 11262,
+      "license": "MIT",
+      "url": "https://github.com/gary23w/f-ck_data_brokers"
+    },
+    {
+      "name": "jonathanmuller/NoModem",
+      "created": "2026-12-17",
+      "stars": 9984,
+      "license": "AGPL-3.0",
+      "url": "https://github.com/jonathanmuller/NoModem"
+    },
+    {
+      "name": "nvdriver/nvdriver",
+      "created": "2026-11-27",
+      "stars": 9900,
+      "license": "MIT",
+      "url": "https://github.com/nvdriver/nvdriver"
+    },
+    {
+      "name": "alesha-pro/llm.asm",
+      "created": "2026-11-25",
+      "stars": 9361,
+      "license": "NOASSERTION",
+      "url": "https://github.com/alesha-pro/llm.asm"
+    },
+    {
+      "name": "HKUDS/Game-Anything",
+      "created": "2026-12-06",
+      "stars": 8943,
+      "license": "MIT",
+      "url": "https://github.com/HKUDS/Game-Anything"
+    },
+    {
+      "name": "DeadInternetStudios/100x-engineer-skill",
+      "created": "2026-11-23",
+      "stars": 8890,
+      "license": "MIT",
+      "url": "https://github.com/DeadInternetStudios/100x-engineer-skill"
+    },
+    {
+      "name": "51bodila/all-uncensored-ai",
+      "created": "2026-12-10",
+      "stars": 8365,
+      "license": "MIT",
+      "url": "https://github.com/51bodila/all-uncensored-ai"
+    },
+    {
+      "name": "mxhm11cr/WSM",
+      "created": "2026-12-02",
+      "stars": 8188,
+      "license": "Apache-2.0",
+      "url": "https://github.com/mxhm11cr/WSM"
+    },
+    {
+      "name": "ACE-Music/ACE-Music-V1-Flash",
+      "created": "2026-12-11",
+      "stars": 7576,
+      "license": "Apache-2.0",
+      "url": "https://github.com/ACE-Music/ACE-Music-V1-Flash"
+    },
+    {
+      "name": "nexu-io/opengame",
+      "created": "2026-11-25",
+      "stars": 7435,
+      "license": "Apache-2.0",
+      "url": "https://github.com/nexu-io/opengame"
+    },
+    {
+      "name": "saadkamal/opensky",
+      "created": "2026-12-14",
+      "stars": 7193,
+      "license": "MIT",
+      "url": "https://github.com/saadkamal/opensky"
+    },
+    {
+      "name": "azakhary/humanoit",
+      "created": "2026-12-15",
+      "stars": 6443,
+      "license": "MIT",
+      "url": "https://github.com/azakhary/humanoit"
+    },
+    {
+      "name": "baidu/Unlimited-SVG",
+      "created": "2026-11-25",
+      "stars": 5950,
+      "license": "MIT",
+      "url": "https://github.com/baidu/Unlimited-SVG"
+    },
+    {
+      "name": "Reukix/Reloc",
+      "created": "2026-11-25",
+      "stars": 5703,
+      "license": "AGPL-3.0",
+      "url": "https://github.com/Reukix/Reloc"
+    },
+    {
+      "name": "doorlessai/explainer-video",
+      "created": "2026-12-06",
+      "stars": 5184,
+      "license": "MIT",
+      "url": "https://github.com/doorlessai/explainer-video"
+    },
+    {
+      "name": "Nwflower/Reims-Go",
+      "created": "2026-11-28",
+      "stars": 5144,
+      "license": "Apache-2.0",
+      "url": "https://github.com/Nwflower/Reims-Go"
+    },
+    {
+      "name": "lymvista/DeskDive",
+      "created": "2026-12-15",
+      "stars": 5063,
+      "license": "Apache-2.0",
+      "url": "https://github.com/lymvista/DeskDive"
+    }
+  ]
+}

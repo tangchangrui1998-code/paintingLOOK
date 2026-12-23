@@ -1,0 +1,179 @@
+[
+  {
+    "name": "Buffer",
+    "area": "社交媒体排程",
+    "title": "先试价格，再用真实订单检验意向",
+    "amount": "首笔 5 美元",
+    "basis": "2010 年 12 月 · 团队自报，产品上线后第 4 天，非月收入",
+    "design": "将排程工具的介绍和留邮箱做成两页。收过反馈后，在两页之间加了价格选项，观察访客选哪一档。",
+    "path": "创始人先在 Twitter 分享链接征求反馈，再用晚间和周末开发七周，11 月 30 日在 Hacker News 展示上线版本。",
+    "limits": "没有证据证明首个付费客户来自 Hacker News。查看价格、点选方案和付款要分别统计。",
+    "test": "ReelPreflight 先让受访者用去敏清单测试，再问是否接受 19 美元。把看到价格、明确接受和真实成交分开。",
+    "urls": [
+      "https://buffer.com/resources/idea-to-paying-customers-in-7-weeks-how-we-did-it/",
+      "https://buffer.com/resources/from-0-to-1000000-users-the-journey-and-statistics-of-buffer/",
+      "https://news.ycombinator.com/item?id=1956119"
+    ]
+  },
+  {
+    "name": "CutConvert",
+    "area": "剪辑转换",
+    "title": "把具体格式做成可搜索的入口",
+    "amount": "$400",
+    "basis": "近 30 天收入 · TrustMRR 标注 Stripe 核验，2026-12-23 更新 · MRR $234 · 资料页标 1 人",
+    "design": "免费小文件，大文件 $2/份、项目 $5 起。页面先让人选格式，再解释限制。CSV 转 SRT 在浏览器处理。",
+    "path": "自报 SEO、内容营销。可复查独立的 CSV 转 SRT 页面，访客直接选文件，下方才是操作教程和相关格式。",
+    "limits": "维护负担估计中高。多款剪辑软件版本会变。收入覆盖整套工具，无法证明剪后字幕单项有订单。",
+    "test": "只做一张剪前和剪后对照表，问剪辑师愿否用自己的切点核验。",
+    "urls": [
+      "https://trustmrr.com/startup/cut-convert",
+      "https://cutconvert.com/",
+      "https://cutconvert.com/csv/srt"
+    ]
+  },
+  {
+    "name": "Subtitle Downloader",
+    "area": "字幕扩展",
+    "title": "把原来多步查找变成一个按钮",
+    "amount": "$1,089",
+    "basis": "近 30 天收入 · TrustMRR 标注 Stripe 核验，2026-12-22 更新 · MRR $705 · 资料页标 1 人",
+    "design": "在现有播放器旁提取和转换字幕，提供批量选项。资料页列 $4.99/月或 $74.99 买断。",
+    "path": "自报 Reddit、SEO、联盟和商店搜索。商店标题直接列出平台，官网按站点解释支持范围并链接扩展商店。",
+    "limits": "维护负担估计高。网站播放器变化快，内容授权与平台条款需要逐项确认。只借鉴分发和交互。",
+    "test": "把入口文案写成具体输入和输出，例如把已授权的 SRT 与剪辑清单变成一份复核表。",
+    "urls": [
+      "https://trustmrr.com/startup/subtitle-downloader",
+      "https://subtiltee.com/subtitle-downloader",
+      "https://chromewebstore.google.com/detail/download-subtitles-youtub/flnhbocnpgofdjnmhogoanlilfmeneph"
+    ]
+  },
+  {
+    "name": "Clamshell",
+    "area": "Mac 工具",
+    "title": "用一个能立刻观察到的结果收费",
+    "amount": "$1,464",
+    "basis": "近 30 天收入 · TrustMRR 标注 LemonSqueezy 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "让合盖的 Apple 芯片 MacBook 继续运行任务。7 天试用，单机 $9.99、三台 $19.99 买断。",
+    "path": "自报 SEO 和博客。另查到 Product Hunt 发布页，首句直接说明合盖后任务继续运行，官网给下载和单机报价。",
+    "limits": "维护负担估计中高。涉及系统电源行为、机器兼容和系统升级。另有 Setapp 分发，未核实收入是否全部计入。",
+    "test": "把演示浓缩成一张前后对照图，让人一眼看出哪两条镜头要复核。",
+    "urls": [
+      "https://trustmrr.com/startup/clamshell",
+      "https://clamshell.dev/",
+      "https://www.producthunt.com/products/clamshell"
+    ]
+  },
+  {
+    "name": "Orchard",
+    "area": "Mac 集成",
+    "title": "让用户在常用软件里完成第一步",
+    "amount": "$1,429",
+    "basis": "近 30 天收入 · TrustMRR 标注 Stripe 核验，2026-12-22 更新 · MRR $92 · 资料页标 1 人",
+    "design": "让 AI 助手调用本机日历、提醒等 Apple 应用。免费起用，资料页列 Pro $2.99/月起或 $39.99 买断。",
+    "path": "自报 SEO、内容、简报和 X。文档按 MCP 客户端给接入步骤，免费功能能完成一次真实操作。",
+    "limits": "维护负担估计高。多个客户端、系统权限和 Apple 应用带来持续适配成本。",
+    "test": "提供一个可直接打开的脱敏 CSV，优先兼容已有表格习惯。",
+    "urls": [
+      "https://trustmrr.com/startup/orchard",
+      "https://orchard.5km.tech/",
+      "https://orchard.5km.tech/docs/connect/mcp"
+    ]
+  },
+  {
+    "name": "PeakPad",
+    "area": "Mac 工具",
+    "title": "观察多功能产品怎样让用户快速看懂",
+    "amount": "$301",
+    "basis": "近 30 天收入 · TrustMRR 标注 DodoPayment 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "把文件暂存、剪贴板和计时等 29 个功能放进屏幕顶部。官网节日价 $4.99，资料页早期价格不同。",
+    "path": "自报 X。可核对的是官网的一分钟演示、按功能拆分的设置指南和对比入口。未找到首单帖子。",
+    "limits": "维护负担估计高。功能多、低价买断，单次售后容易吃掉一单收入。作为范围控制的反例。",
+    "test": "只演示一个核对动作，记录用户能否在一分钟内说出这次需要检查什么。",
+    "urls": [
+      "https://trustmrr.com/startup/peakpad",
+      "https://peakpad.app/",
+      "https://peakpad.app/guides/"
+    ]
+  },
+  {
+    "name": "focusmode",
+    "area": "浏览器扩展",
+    "title": "让访客安装前就能试一次",
+    "amount": "$105",
+    "basis": "近 30 天收入 · TrustMRR 标注 Stripe 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "分心网站打开前先暂停，让人选择是否继续。基础版免费，资料页个人版标价 $20 买断，有折扣。",
+    "path": "自报商店搜索和 SEO。官网提供模拟网站按钮，用户亲自体验停顿流程，再决定是否安装。",
+    "limits": "维护负担估计中。浏览器权限和规则更新增加维护；免费替代多，毛收入接近样本下限。",
+    "test": "把示例输入、操作和结果放在同一屏，访客完成一次真实选择后再问价格。",
+    "urls": [
+      "https://trustmrr.com/startup/focusmode",
+      "https://focusmode.app/",
+      "https://chromewebstore.google.com/detail/focus-mode-stay-focused-b/ollmdedpknmlcdmpehclmgbogpifahdc"
+    ]
+  },
+  {
+    "name": "TapNoise",
+    "area": "Mac 工具",
+    "title": "把需要亲自感受的功能放到购买前",
+    "amount": "$463",
+    "basis": "近 30 天收入 · TrustMRR 标注 DodoPayment 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "按键音效配合桌面反馈。官网当前单机活动价 $7.99，页面提供试听。",
+    "path": "自报博客、SEO 和 X。另找到开发者在 r/SideProject 复盘先收费的阻力，展示效果后只追问用户是否想长期保留。",
+    "limits": "维护负担估计中。历史帖提到三天试用，当前官网写明应用内无试用。无法把现在的销售归因于当时的调整。",
+    "test": "让体验者指出哪一次提示有用、哪一次多余，少问泛泛的购买兴趣。",
+    "urls": [
+      "https://trustmrr.com/startup/tapnoise",
+      "https://tapnoise.com/",
+      "https://www.reddit.com/r/SideProject/comments/1x2db64/i_made_a_mac_desktop_pet_that_reacts_to_every_key/"
+    ]
+  },
+  {
+    "name": "Scribbble",
+    "area": "屏幕标注",
+    "title": "同一个动作按具体职业解释",
+    "amount": "$284",
+    "basis": "近 30 天收入 · TrustMRR 标注 LemonSqueezy 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "用快捷键在任意 Mac 窗口上标注。免费试用，一次付费解锁，未在已读官网页核实金额。",
+    "path": "自报 SEO 和内容营销。官网为教师、视频作者等分设落地页，另有竞品比较。发布记录显示作者从授课时讲解不便讲起。",
+    "limits": "维护负担估计中。录屏权限、多显示器和快捷键冲突要维护。职业页面数量并不表示各页有成交。",
+    "test": "先只给通宵生成视频的创作者做一份示例，标明它与现有命名方法各自能解决什么。",
+    "urls": [
+      "https://trustmrr.com/startup/scribbble",
+      "https://www.scribbble.app/",
+      "https://www.scribbble.app/for/youtubers",
+      "https://www.hunted.space/dashboard/scribbble"
+    ]
+  },
+  {
+    "name": "Illos",
+    "area": "设计素材",
+    "title": "让免费样品能直接进入项目",
+    "amount": "$1,101",
+    "basis": "近 30 天收入 · TrustMRR 标注 DodoPayment 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "提供同风格动画插画和组件。87 个免费素材无需账号，可直接试用。官网当期个人终身价 $69。",
+    "path": "自报 X、Threads 和 Pinterest。官网把免费素材、使用指南、真实站点案例放在一起，引导用户按风格挑选。",
+    "limits": "维护负担估计中。素材库依赖持续设计投入，属于数字商品。不能用这笔收入推算软件订阅留存。",
+    "test": "提供能直接用的核对表，观察是否有人真的拿去跑第二批。",
+    "urls": [
+      "https://trustmrr.com/startup/illos",
+      "https://illos.dev/",
+      "https://illos.dev/about"
+    ]
+  },
+  {
+    "name": "Illustro",
+    "area": "设计工具",
+    "title": "按一次交付消耗的资源收费",
+    "amount": "$144",
+    "basis": "近 30 天收入 · TrustMRR 标注 Stripe 核验，2026-12-22 更新 · MRR 未列金额 · 资料页标 1 人",
+    "design": "生成矢量插画并接入 Figma。资料页列 3 个免费积分，100 积分 $7，非订阅。",
+    "path": "自报 SEO。官网画廊展示结果，Figma 插件教程从原有设计任务出发，把用户带回编辑器。",
+    "limits": "维护负担估计中高。涉及生成成本和插件适配。积分收入不能推算实际利润或单次成本。",
+    "test": "仅在用户低频处理项目时，测试按项目报价与买断的偏好。ReelPreflight 首轮继续统一 $19 试价。",
+    "urls": [
+      "https://trustmrr.com/startup/illustro",
+      "https://illustro.app/",
+      "https://illustro.app/blog/from-prompt-to-figma"
+    ]
+  }
+]

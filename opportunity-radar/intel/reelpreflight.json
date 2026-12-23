@@ -190,5 +190,23 @@
     "note": "先验收 480p 试片再放大。即使文件齐全，也可能没有可交付的版本。",
     "question": "How did you keep track of the previews that passed review but still needed an upscale?",
     "focus": false
+  },
+  {
+    "date": "2026-12-22",
+    "recorded": "2026-12-23",
+    "url": "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/",
+    "topic": "废片与版本",
+    "note": "一段生成素材只有部分可用。核实创作者如何记录可用区间，以及何时决定舍弃这个版本。",
+    "question": "On your last project, how did you mark which part of a take was usable and decide if the shot still needed another render?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-21",
+    "recorded": "2026-12-23",
+    "url": "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/",
+    "topic": "预览验收",
+    "note": "末帧接力到第四或第五段时画面回到起点。先了解怎样识别第一段异常和保留之前通过的版本。",
+    "question": "When the sequence snapped back, how did you decide which clip to restart from and which earlier takes to keep?",
+    "focus": false
   }
 ]

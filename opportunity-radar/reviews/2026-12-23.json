@@ -1,0 +1,84 @@
+{
+  "decision": "先问清一条片子只用一半时，创作者怎么决定是否补跑。维持 $19 试价，暂缓自动重跑和画质判断。",
+  "coverage": "北京时间 12 月 23 日 09:04。GitHub Issues、HN、Product Hunt 分别命中 15、26、1 条，新增 0、6、1 条。24 小时 6 条包含在收件箱 14 条内，SQLite 与近 14 天的两份日报核对后未发现漏跑。Suno Studio 2.1 仅作发布参考。检索 r/aifilmmaking、r/comfyui、r/GoogleFlow、r/runwayml、r/VideoEditing 和 ComfyUI 论坛，后两社区与论坛未找到窗口内可核实的新需求。索引时间不一，12 月 22 日仅有日期的帖子均按补录处理。GitHub 新仓库 50 个，今天抽样 6 个，47 个有昨日基线，间隔约 13 小时。Freefall 的 Linux 重写自述未核实对应代码，另一个 PR #2850 仍开放，不能据此推断需求量。复查 LTX Studio、Katalist、Boords，原记录价格未见变化。补充 LTX 和 Boords 历史反馈及 Boords 12 月 18 日的 TypingMind 集成，Katalist 未核实近期一手抱怨。收入案例新增 Buffer 首笔 5 美元的团队复盘。09:04 正式库只读汇总，昨日直接访问 1、带渠道标记 0、未归因 0，演示启动、完成及预约均为 0。可能包含自测，无成交证据。英文讨论草稿（未发布） “On your last project, how did you mark which part of a take was usable and decide if the shot still needed another render?”",
+  "items": [
+    {
+      "topic": "只用了几秒，整条镜头算完成吗？",
+      "verdict": "验证",
+      "problem": "12 月 22 日一名 Flow 用户说，因人物朝向出错，10–15 秒的片段里只能用 6–7 秒。另一条 ComfyUI 求助中，创作者用末帧接下一段，第四或第五段又回到了起点。两者都有文件，但能否剪进成片要由人判断。",
+      "alternative": "H3 评论建议给出明确结束动作、每次补原始角色参考，或一次生成多个短镜头。也有人称换续接节点后仍不连贯。图像工具 ImageSequencer 已支持断点恢复和取舍标记，未验证视频兼容性。",
+      "payment": "未看到独立工具的付费承诺。两人都没有说管理文件本身耗时。",
+      "next": "请对方回看上次真实项目，演示如何标记可用区间、怎样定位第一条需补拍的镜头。若现有时间线已够用，就停止扩展标记功能。5 人中至少 3 人有近期具体损失、2 人愿带清单实测、1 人看过结果后接受 $19 试价，再决定是否开发。",
+      "links": [
+        [
+          "12 月 22 日补录 · Flow 用户评论",
+          "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/"
+        ],
+        [
+          "12 月 21 日补录 · H3 求助及 22 日回复",
+          "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/"
+        ],
+        [
+          "12 月 21 日 · 图像工具发布，作为反证",
+          "https://www.reddit.com/r/comfyui/comments/1yq7ves/update_imagesequencer_v103_checkpoint_resume_so_a/"
+        ],
+        [
+          "ImageSequencer 仓库",
+          "https://github.com/hermankwan/ComfyUI-ImageSequencer"
+        ]
+      ]
+    },
+    {
+      "topic": "生成失败与收到无声片，费用可能不同",
+      "verdict": "观察",
+      "problem": "12 月 22 日一名 Flow 用户称图生视频反复遇到音频失败，指定时长也没有解决。评论建议保留无声画面，未见当事人反馈结果。",
+      "alternative": "Google 帮助页说明，Veo 因音频质量失败时会退还额度。若开启 Return silent videos，系统可以返回无声视频并正常扣费。允许后期配音的项目可以利用这个设置。",
+      "payment": "用户没有提供扣费记录。仅按失败次数推算损失会高估成本。",
+      "next": "用一张表核对实际扣费、退款和最终采用情况。若工作室无法关联镜头与账单，沿用原停止条件，不做自动对账。",
+      "links": [
+        [
+          "12 月 22 日补录 · 图生视频求助",
+          "https://www.reddit.com/r/generativeAI/comments/1yr6vjh/google_flow_constant_audio_generation_failed/"
+        ],
+        [
+          "Google Flow 帮助 · 音频失败处理",
+          "https://support.google.com/flow/answer/16353333?hl=en-0"
+        ]
+      ]
+    },
+    {
+      "topic": "小众仓库里，三个账号复现同一个 Windows 障碍",
+      "verdict": "放弃",
+      "problem": "learn-mcp 的 Windows 学员遇到课程自测失败。12 月 22 日 18:10 又有一个账号用 Python 3.14 复现，称 Linux 下两项通过。两个 Issue 和一条回复合并为一项兼容性问题。",
+      "alternative": "报告者给出修复建议。来自 Fork 的 PR #43 已针对路径和 UTF-8 提出修改，核查时仍开放，尚未确认覆盖全部错误。",
+      "payment": "未见付费意愿。仓库采样间隔约 13 小时，Star 持平，Fork 增加 9，不能推断有 9 个独立开发需求。",
+      "next": "不立项。等上游处理，除非在其他课程反复看到相同阻塞并有人愿意为跨项目支持付费。",
+      "links": [
+        [
+          "12 月 20 日补录 · 首次报告",
+          "https://github.com/panaversity/learn-mcp/issues/42"
+        ],
+        [
+          "12 月 21 日补录 · 第二份报告",
+          "https://github.com/panaversity/learn-mcp/issues/45"
+        ],
+        [
+          "12 月 22 日 · 新复现",
+          "https://github.com/panaversity/learn-mcp/issues/42#issuecomment-7946652287"
+        ],
+        [
+          "修复提案 · 尚未合并",
+          "https://github.com/panaversity/learn-mcp/pull/43"
+        ],
+        [
+          "另查 · Freefall Linux 用户自述",
+          "https://github.com/walidboulanouar/freefall/issues/2892"
+        ],
+        [
+          "独立 Linux PR，未确认关联",
+          "https://github.com/walidboulanouar/freefall/pull/2850"
+        ]
+      ]
+    }
+  ]
+}

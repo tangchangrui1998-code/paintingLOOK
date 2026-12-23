@@ -3,8 +3,8 @@
     "name": "无人值守出片前检查",
     "topic": "运行与恢复",
     "target": "给需要通宵生成几十段视频的 ComfyUI 用户。先验尺寸、输出重名与任务清单，再列失败项供手动补跑。",
-    "test": "先访谈 5 位近期跑批的创作者，拿去敏清单区分未匹配、多版本和全部弃用，记录节省时间及误报。看过报告后再试价 $19 买断。",
-    "risk": "项目编号和废片清单可能已足够。自动后缀会导致误报，文件存在也不保证可用。QueueControl 可恢复队列，自动重试可能重复计费。",
+    "test": "访谈 5 位近期跑批的创作者。用去敏清单区分未匹配、多版本、全部弃用，再问部分可用或无声的片段如何标记。比较原有办法的耗时和误报，看过报告后再试价 $19 买断。",
+    "risk": "编号和废片清单可能够用。文件名无法判断可用秒数或声音是否必需。QueueControl 可恢复队列，ImageSequencer 已提供图像断点和取舍标记。自动补跑可能重复计费。",
     "stop": "5 次有效访谈中，至少 3 人有近期具体损失、2 人愿用自己的清单测试、1 人看过结果后接受 $19 试价，才考虑开发。",
     "stage": "值得验证",
     "links": [
@@ -13,7 +13,10 @@
       "https://github.com/Comfy-Org/ComfyUI/issues/16588",
       "https://github.com/seeker-ktf/ComfyUI-QueueControl",
       "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/",
-      "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/"
+      "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/",
+      "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/",
+      "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/",
+      "https://github.com/hermankwan/ComfyUI-ImageSequencer"
     ]
   },
   {
@@ -34,14 +37,17 @@
     "name": "按镜头对账",
     "topic": "成本与计费",
     "target": "面向按项目交付的 AI 小团队。把用量导出与采用镜头关联，区分成功生成和最终可用秒数。",
-    "test": "先拿脱敏导出做一张表，向 3 家工作室试报 $19/项目。验证是否愿意为交付清单付费。",
-    "risk": "账号可能没有镜头 ID。先查采用、重试和废片能否分摊，订阅支出及额度不足都不能推断对账工具的购买意愿。",
+    "test": "向 3 家工作室各取一份去敏记录，分别列出退款失败项、收费无声片和实际采用秒数。先查能否关联到镜头，再试报 $19/项目。",
+    "risk": "平台的失败记录可能已退款。账单里未必有镜头 ID，部分采用要人工标记。若记录成本高于决策收益，表格就够用。平台消费不代表愿意购买对账工具。",
     "stop": "若 3 组记录中有 2 组无法稳定关联任务与账单，停止做自动对账。",
     "stage": "待调查",
     "links": [
       "https://github.com/Comfy-Org/ComfyUI/issues/17291",
       "https://www.reddit.com/r/generativeAI/comments/1ypfeps/can_we_talk_about_higgsfields_absolutely/",
-      "https://www.reddit.com/r/runwayml/comments/1hjuqft/is_runway_ai_worth_it/"
+      "https://www.reddit.com/r/runwayml/comments/1hjuqft/is_runway_ai_worth_it/",
+      "https://www.reddit.com/r/generativeAI/comments/1yr6vjh/google_flow_constant_audio_generation_failed/",
+      "https://support.google.com/flow/answer/16353333?hl=en-0",
+      "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/"
     ]
   },
   {

@@ -17,6 +17,7 @@ from sources import SOURCES
 import intel
 import outreach
 import validation
+import scout
 
 ROOT = Path(__file__).resolve().parent
 TZ = timezone(timedelta(hours=8))
@@ -92,6 +93,16 @@ def collect(db, now, days):
     return failures
 
 
+def refresh_scout(now):
+    try:
+        result = scout.capture(ROOT, now, write)
+    except Exception as exc:
+        print("GitHub discovery:", type(exc).__name__, file=sys.stderr)
+        return dict(problems=["开源观察未更新"], sampled=0, checked=0)
+    print("GitHub discovery:", result)
+    return result
+
+
 def load_reviews(folder):
     reviews = []
     for path in sorted(folder.glob("????-??-??.json"), reverse=True):
@@ -157,7 +168,7 @@ def render(db, now, root=ROOT, *, finalize=False):
     data['validation']=validation.cached(root/'data/validation.json')
     write(reports/"weekly.md", intel.week(ledger))
     write(reports/"research.json", json.dumps(ledger,ensure_ascii=False,indent=2))
-    template = (root/"dashboard.html").read_text(encoding="utf8")
+    template = (root/"dashboard.html.in").read_text(encoding="utf8")
     if (root/"market.js").exists():
         template=template.replace("__MARKET__", (root/"market.js").read_text())
     if (root/"validation.js").exists():
@@ -169,7 +180,14 @@ def render(db, now, root=ROOT, *, finalize=False):
         for ext in ('css','js'):
             local = local.replace('__OUTREACH_'+ext.upper()+'__',(root/('outreach.'+ext)).read_text(encoding='utf8'))
         template = template.replace('__OUTREACH_TAB__','').replace('__OUTREACH_CSS__','').replace('__OUTREACH_JS__','')
-    payload = json.dumps(dict(data,outreach=outreach.queue(data)), ensure_ascii=False).replace("<", "\\u003c")
+    discovery = scout.load(root,now.astimezone(TZ).date(),check_url)
+    for ext in ('css','js'):
+        tag = '__SCOUT_'+ext.upper()+'__'
+        path = root/('scout.'+ext)
+        local = local.replace(tag,path.read_text(encoding='utf8') if path.exists() else '')
+        template = template.replace(tag,'')
+    write(reports/'discovery.json',json.dumps(discovery,ensure_ascii=False,indent=2))
+    payload = json.dumps(dict(data,outreach=outreach.queue(data),discovery=discovery), ensure_ascii=False).replace("<", "\\u003c")
     write(reports/"index.html", local.replace("__DATA__", payload))
     daily = [x for x in leads if x["published"] >= stamp(now-timedelta(hours=24))]
     write(reports/"last24h.json", json.dumps(daily, ensure_ascii=False, indent=2))
@@ -211,7 +229,10 @@ def main():
     (ROOT/"data").mkdir(exist_ok=True)
     db = connect(ROOT/"data"/"radar.sqlite")
     try:
-        failures = collect(db, datetime.now(UTC), args.days) if args.action=="collect" else 0
+        failures = 0
+        if args.action=="collect":
+            failures = collect(db, datetime.now(UTC), args.days)
+            failures += bool(refresh_scout(datetime.now(UTC))['problems'])
         render(db, datetime.now(UTC), finalize=args.action=="render")
         return 2 if failures else 0
     finally:

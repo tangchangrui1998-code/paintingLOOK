@@ -1,0 +1,23 @@
+1
+00:00:00,500 --> 00:00:02,000
+The doors open.
+
+2
+00:00:03,700 --> 00:00:05,000
+Follow the red sign.
+
+3
+00:00:05,200 --> 00:00:06,600
+There is a second exit.
+
+4
+00:00:06,800 --> 00:00:08,500
+Wait for the signal.
+
+5
+00:00:10,900 --> 00:00:14,200
+Then turn left at the gate.
+
+6
+00:00:15,000 --> 00:00:16,000
+You have arrived.

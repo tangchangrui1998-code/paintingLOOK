@@ -1,130 +1,18 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Opportunity Radar · AI 视频需求观察</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#182d32;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}main,header{width:min(1100px,93%);margin:auto}header,.row,.tabs,.brand,.filters,.sources,.metrics,.heading{display:flex;align-items:center;gap:14px}header,.row,.heading{justify-content:space-between}header{height:80px}.brand{font-size:19px;font-weight:680;letter-spacing:-.6px;gap:10px}.brand svg{width:32px}small,.meta{font-size:13px;color:#52676c}select,input,button{color:inherit;font:inherit}select,input{padding:8px 12px;border:1px solid #d5e1e1;border-radius:8px;background:white;font-size:14px}button{background:none;border:0;cursor:pointer;padding:0}.hero{background:linear-gradient(110deg,#0b2e36,#0a4449);position:relative;border-radius:19px;color:white;padding:30px 36px;overflow:hidden}.hero svg{position:absolute;right:0;top:50%;transform:translateY(-50%);opacity:.67}.intro{position:relative;width:78%}.eyebrow{color:#86e4c2;letter-spacing:2px;font:600 12px/1.5 ui-monospace,monospace}.hero h1{font-size:26px;line-height:1.5;letter-spacing:-.55px;margin:10px 0 12px}.hero p{font-size:14px;color:#c0d7db;margin:0;max-width:710px}.metrics{margin-top:22px;gap:30px}.metrics div{display:flex;align-items:center;gap:8px;color:#c0d7db;font-size:13px}.metrics b{color:white;font-size:25px;line-height:1;font-variant-numeric:tabular-nums}.row{border-bottom:1px solid #d3dfdf;margin:17px 0 18px}.row select{margin-bottom:6px}.tabs{gap:28px}.tabs button{padding:13px 0;color:#64777b;font-size:16px;font-weight:550;border-bottom:3px solid transparent}.tabs [aria-selected=true]{color:#00755f;border-color:#00896d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:18px}.panel,article,details{border-radius:14px;background:white;border:1px solid #dee7e7;padding:22px 24px}article{display:flex;flex-direction:column}h2{font-size:19px;line-height:1.45;letter-spacing:-.2px;margin:0}.badge{font-size:12px;padding:3px 11px;background:#e6f1ff;color:#185da5;font-weight:600;border-radius:6px;white-space:nowrap}.skip{background:#edf0f2;color:#5d6975}.good{background:#dff7ef;color:#007153}article p{margin:14px 0;color:#3b5155}dl{display:grid;grid-template-columns:4.8em 1fr;align-items:start;gap:10px 4px;font-size:14px;margin:0 0 20px}dt{color:#62787d}dd{margin:0}.links{margin-top:auto;border-top:1px solid #edf1f1;padding-top:14px;display:flex;gap:5px 18px;flex-wrap:wrap}a{color:#00725c;text-decoration:none;font-size:13px;font-weight:500}a:hover{text-decoration:underline}a:after{content:' ↗'}.sources{flex-wrap:wrap;gap:12px 24px;margin:12px 0}.sources span{font-size:13px;font-weight:500}.sources span:before{content:"";display:inline-block;background:#22a288;width:7px;height:7px;border-radius:50%;margin-right:6px}.sources .err:before{background:#d54a34}.err{color:#aa3927}footer{margin:18px 0 42px;font-size:13px;color:#62777a;padding:0 2px}details{padding:13px 18px;margin-bottom:8px;font-size:14px;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:500}summary span{color:#4c696d;margin-right:14px;font-size:12px;font-variant-numeric:tabular-nums}details p{white-space:pre-wrap}.filters{flex-wrap:wrap;margin-bottom:14px}input{flex:1;min-width:120px}[hidden]{display:none!important}
-@media(max-width:760px){header{height:62px}.brand{font-size:16px}.brand svg{width:26px}header small{font-size:11px;max-width:113px;text-align:right}.hero{padding:21px}.intro{width:100%}.hero svg{opacity:.13}.hero h1{font-size:21px}.metrics{gap:16px;align-items:start}.metrics div{flex-direction:column;gap:5px;align-items:start;font-size:12px}.metrics b{font-size:22px}.tabs{gap:14px}.tabs button{font-size:14px}.filters{gap:7px}.row{flex-wrap:wrap;gap:4px}.row select{padding:5px;font-size:12px}article{padding:18px}h2{font-size:17px}summary span{display:block}}
-.tabs{flex-wrap:wrap;gap:0 22px}.row{flex-wrap:wrap;gap:6px}input,select,textarea{max-width:100%}
-#market .panel{margin-bottom:16px}#market p{color:#475b61;margin:8px 0 15px}.chart{display:grid;gap:10px;margin:20px 0}
-.bar{display:grid;grid-template-columns:132px 1fr 48px;align-items:center;gap:15px;text-align:left;font-size:14px}
-.bar i{height:12px;border-radius:4px;background:#e8efef;overflow:hidden}.bar em{background:#128671;display:block;height:100%}.bar:hover em{background:#09594a}.bar strong{text-align:right}
-.action{padding:6px 13px;background:#0a6d5c;color:white;border-radius:7px;font-size:14px}
-#market h2{overflow-wrap:anywhere}#market article{min-width:0;overflow-wrap:anywhere}
-#market details .links{border:none;padding:0}#market .grid{margin-bottom:18px}
-#market textarea{display:block;width:100%;font:inherit;padding:8px 10px;resize:vertical;border:1px solid #d5e1e1;border-radius:7px;margin:13px 0}
-#market .weekly{white-space:pre-wrap;overflow-wrap:anywhere}.heading{flex-wrap:wrap}
-@media(max-width:760px){.tabs{gap:0 14px}.tabs button{padding:8px 0}.bar{gap:8px;grid-template-columns:114px 1fr 32px}.panel{padding:15px}.heading{gap:8px}.filters input{min-width:135px}}
-#pull[disabled]{opacity:.55;cursor:wait}#banner{background:#e3f4ef;color:#15594a;margin-bottom:14px;padding:10px 16px;border-radius:10px;font-size:14px}
-#banner a{text-decoration:underline}#pull{white-space:nowrap}header .tools{display:flex;align-items:center;gap:16px}
-@media(max-width:680px){header small{display:none}.metrics{flex-wrap:wrap}header .tools{gap:5px}.brand{gap:4px}.action{font-size:13px;padding:6px 9px}}
-.validation-active .hero{display:none}
-#market .v-head{background:linear-gradient(110deg,#0b2e36,#0a494a);color:white;border:0;padding:24px 28px}
-#market .v-head h2{font-size:26px;letter-spacing:-.7px;margin-top:2px}
-#market .v-head small,#market .v-head p{color:#c0d7db}
-.v-head .action{background:#93edd0;color:#103e39;font-weight:600}
-.v-head select{color:#133e39}
-.v-head .action:hover{background:#c2f7e3}
-#market .v-head .heading{gap:14px}
-.v-head button:disabled{opacity:.62}
-.v-head .filters{margin:0}
-#market .v-track{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin:20px 0}
-.v-track div{border-left:1px solid #ffffff30;padding-left:18px}
-.v-track div:first-child{border:0;padding:0}
-.v-track b{font-size:29px;line-height:1.4;font-variant-numeric:tabular-nums;display:block}
-.v-track small{display:block}
-#market .v-head a{color:#98f4d6}
-.v-table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
-td,th{text-align:right;white-space:nowrap;padding:10px 12px;border-bottom:1px solid #e4ebeb}
-th{color:#51656b;font-weight:500;background:#f5f9f9}
-td:first-child,th:first-child{text-align:left}
-#market .v-leads p{margin:8px 0}
-.v-sub{padding:14px 0 0;border-top:1px solid #dee7e7;margin-top:15px}
-.v-copy{font-size:13px;color:#006c59;padding:4px 0;font-weight:600}
-.v-tags{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
-.v-tags label{display:flex;gap:5px;align-items:center}
-.v-tags input{min-width:0;accent-color:#00755f}
-#market .v-rows textarea{margin-bottom:6px}
-#market .v-rows details{background:#f7faf9}
-#market .v-rows summary{line-height:1.7}
-@media(max-width:760px){#market .v-head{padding:18px}#market .v-track{grid-template-columns:repeat(3,1fr);gap:15px 6px}.v-track div{padding:0;border:0}.v-track b{font-size:23px}.v-track small{font-size:12px}th,td{padding:9px}.v-head .filters{gap:7px}#market .panel{min-width:0}}
-@media(max-width:640px){
-.v-table thead{display:none}.v-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f4f8f7;border-radius:8px;padding:12px;gap:12px;margin-bottom:9px}
-.v-table td{display:block;border:0;text-align:left;padding:0;font-weight:600}
-.v-table td:first-child{grid-column:span 2;color:#00755f}
-.v-table td:before{display:block;content:attr(data-label);font-weight:400;color:#596f73;font-size:12px}
-}
-__OUTREACH_CSS__
-</style></head><body>
-<header><div class="brand"><svg viewBox="0 0 36 36" fill="none" stroke="#02836a" stroke-width="2.7"><circle cx="18" cy="18" r="15"/><path d="M26 18a8 8 0 1 1-8-8 M18 18L29 7"/><circle cx="18" cy="18" r="2" fill="#02836a"/></svg>Opportunity Radar</div><div class="tools"><small id="updated"></small><button id="pull" class="action">↻ 拉取最新</button></div></header>
-<main><div id="banner" hidden role="status"></div>
-<section class="hero">
-<svg width="340" height="340" viewBox="0 0 340 340" aria-hidden="true">
-<defs><linearGradient id="s" x1="0" y1="0" x2="0.9" y2="0.3"><stop stop-color="#77fcd9" stop-opacity="0"/><stop offset="1" stop-color="#77fcd9" stop-opacity=".44"/></linearGradient></defs>
-<g fill="none" stroke="#77d6c6" opacity=".45"><circle cx="193" cy="170" r="157"/><circle cx="193" cy="170" r="118"/><circle cx="193" cy="170" r="80"/><circle cx="193" cy="170" r="42"/><path d="M36 170h315M193 13v314M82 59l222 222M82 281L304 59" stroke-dasharray="3 6"/></g>
-<path fill="url(#s)" d="M193 170L151 19A157 157 0 0 1 311 66Z"/><path d="M193 170L311 66" stroke="#87ffdb" stroke-width="2"/>
-<g fill="#82ffda"><circle cx="193" cy="170" r="4"/><circle cx="254" cy="119" r="5"/><circle cx="141" cy="215" r="4"/><circle cx="281" cy="248" r="3"/><circle cx="176" cy="98" r="3"/></g></svg>
-<div class="intro"><div class="eyebrow" id="issue"></div><h1 id="decision"></h1><p id="coverage"></p><div class="metrics" id="metrics"></div></div></section>
-<div class="row"><div class="tabs"><button id="brief">每日研判</button><button id="needs">需求库</button><button id="rank">痛点与付费</button><button id="products">竞品监控</button><button id="ideas">产品机会</button>__OUTREACH_TAB__<button id="validation">产品验证</button><button id="weekly">每周分析</button><button id="raw">原始记录</button></div><select id="dates" aria-label="报告日期"></select></div>
-<section id="findings" class="grid"></section>
-<section id="market" hidden></section><section id="library" hidden>
-<div class="filters"><input id="query" placeholder="搜索英文标题或摘要…" aria-label="搜索">
-<select id="channel" aria-label="数据来源"><option value="">全部接口</option></select>
-<select id="range" aria-label="时间范围"><option value="90">近 90 天</option><option value="14">近 14 天</option><option value="7">近 7 天</option><option value="1">近 24 小时</option></select><small id="count"></small></div>
-<div id="rows"></div></section>
-<footer><div class="sources" id="status"></div><div id="notes"></div>接口状态与原始记录按最近一次采集展示。关键词匹配可能无关，记录数不代表独立用户数。Reddit 通过公开搜索补充。</footer>
-</main>
-<script type="application/json" id="payload">__DATA__</script>
-<script>
-const $=id=>document.getElementById(id), data=JSON.parse($('payload').textContent)
-function add(el,tag,text,cls=''){let n=document.createElement(tag);n.textContent=text;n.className=cls;el.append(n);return n}
-function link(el,label,url){let a=add(el,'a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
-function time(s){return new Date(Date.parse(s)+8*3600000).toISOString().slice(0,16).replace('T',' ')}
-const last = Date.parse(data.clock)
-const recent=(l,d)=>Date.parse(l.published)>=last-d*86400000
-$('updated').textContent='北京时间 '+data.generated+' 生成'
-for(let name of new Set(data.leads.map(x=>x.source)))add($('channel'),'option',name)
-for (let s of data.sources){
- add($('status'),'span',s.source+' · '+(s.ok?'已采集':'失败')+' '+time(s.started).slice(5),s.ok?'':'err').title=s.detail
- if(!s.ok||s.detail.includes('截断'))add($('notes'),'div',s.source+' · '+s.detail,'err')
-}
-for(let r of data.reviews)add($('dates'),'option',r.date)
-function report(){
- const r=data.reviews[$('dates').selectedIndex]
- $('issue').textContent='AI 视频创作  /  '+(r?.date||'等待研判')
- $('decision').textContent=r?.decision||'尚无人工或 Agent 核实的需求。'
- $('coverage').textContent=r?.coverage||'请在原始记录中查看采集结果。'
- $('metrics').replaceChildren()
- for (let [v,t] of [[r?.items.length??0,'本期研判'],[data.leads.filter(x=>recent(x,1)).length,'24 小时记录'],[data.needs.length,'需求库记录'],[data.products.length,'跟踪竞品']]){
-  let m=add($('metrics'),'div','');add(m,'b',v);add(m,'span',t)
- }
- $('findings').replaceChildren()
- for(let i of r?.items||[]){
-  let el=add($('findings'),'article',''), head=add(el,'div','','heading')
-  add(head,'h2',i.topic);add(head,'span',i.verdict,'badge '+({'放弃':'skip','验证':'good'}[i.verdict]||''))
-  add(el,'p',i.problem)
-  let dl=add(el,'dl','')
-  for(let [k,v] of [['现有方案',i.alternative],['付费证据',i.payment],['下一步',i.next]]){add(dl,'dt',k);add(dl,'dd',v)}
-  let links=add(el,'div','','links');for(let [label,url] of i.links)link(links,label,url)
- }
- if(!r?.items.length)add($('findings'),'div','本期没有可列出的新发现。','panel')
-}
-function filter(){
- let q=$('query').value.toLowerCase().trim(),ch=$('channel').value
- $('rows').replaceChildren()
- let matches=data.leads.filter(l=>(!ch||ch===l.source)&&recent(l,+$('range').value)&&(l.title+' '+l.excerpt).toLowerCase().includes(q))
- $('count').textContent=matches.length+' 条'+(matches.length>120?'，显示前 120 条，请筛选或继续展开':'')
- let offset=0; function more(){
- for(let l of matches.slice(offset,offset+120)){
-  let el=add($('rows'),'details',''),s=add(el,'summary','')
-  add(s,'span',time(l.published).slice(5)+'  ·  '+l.source+' '+l.state);s.append(l.title)
-  add(el,'p',l.excerpt||'暂无摘要');link(el,'打开原文',l.url)
- }
- offset+=120;if(offset<matches.length){let b=add($('rows'),'button','继续展开','action');b.onclick=()=>{b.remove();more()}}}
- more()
- if(!matches.length)add($('rows'),'div','没有匹配的记录，试试其他关键词或时间范围。','panel')
-}
-$('dates').onchange=report
-for(let k of ['query','range','channel'])$(k).oninput=filter
-__VALIDATION__
-__OUTREACH_JS__
-__MARKET__
-</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>商机雷达 · Opportunity Radar</title>
+  <script>location.replace('reports/index.html' + location.hash)</script>
+  <style>
+    body{margin:12vh auto;padding:0 24px;max-width:34em;color:#183a34;background:#f4f6f6;font:16px/1.7 system-ui,sans-serif}
+    a{color:#096e5e;font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>商机雷达</h1>
+  <p><a href="reports/index.html">打开完整看板</a></p>
+  <p>如果尚未生成看板，请双击项目中的「打开雷达.command」。</p>
+</body>
+</html>

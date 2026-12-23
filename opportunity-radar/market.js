@@ -1,4 +1,6 @@
-const box=$('market'), tabs=Array.from(document.querySelectorAll('.tabs button'))
+const box=$('market')
+const hub=typeof setupRadar==='function' && !data.mirror ? setupRadar() : null
+const tabs=Array.from(document.querySelectorAll('.tabs button'))
 function panel(title,note){
  let p=add(box,'div','','panel');add(p,'h2',title);if(note)add(p,'p',note);return p
 }
@@ -19,6 +21,7 @@ function evidence(section,n){
  if(original?.state)add(e,'small','采集时状态 · '+(original.state==='closed'?'已关闭，需复查是否解决':'开放'))
  if(original)add(e,'p',original.title+' — '+original.excerpt)
  link(e,'查看原文',n.url)
+ hub?.save(e,n.topic,n.url,n.note)
 }
 const byUrl=new Map(data.leads.map(l=>[l.url,l]))
 function needs(topic='',pay=''){
@@ -116,6 +119,7 @@ function ideas(){
    if(data.mirror)note.remove()
    let links=add(card,'div','','links');(i.links||[]).forEach((url,j)=>link(links,'依据 '+(j+1),url))
    if(data.needs.some(n=>n.topic===i.topic))add(links,'button','查看相关需求','action').onclick=()=>show('needs',i.topic)
+   hub?.save(links,i.name,i.links?.[0],i.test)
   }
   if(!grid.childElementCount)add(grid,'div','此阶段暂无产品。','panel')
  }
@@ -134,8 +138,10 @@ function show(tab,topic='',pay=''){
  document.body.classList.toggle('outreach-active',tab==='outreach')
  $('findings').hidden=tab!=='brief';$('dates').hidden=tab!=='brief';$('library').hidden=tab!=='raw'
  for(let b of tabs)b.setAttribute('aria-selected',b.id===tab)
+ hub?.navigate(tab)
  box.hidden=['brief','raw'].includes(tab);box.replaceChildren()
  if(tab==='raw')filter()
+ else if(hub?.views[tab])hub.views[tab]()
  else if(tab==='outreach')outreach()
  else if(!box.hidden)({needs,rank,products,ideas,weekly,validation})[tab](topic,pay)
  if(location.hash!=='#'+tab)history.replaceState(null,'','#'+tab)
@@ -165,8 +171,10 @@ if(data.mirror){
  try{
   const r=await fetch('/refresh',{method:'POST',headers:{'X-Radar':'collect'}}),res=await r.json()
   if(!r.ok)throw Error(res.error||'刷新被拒绝')
-  const s='本次新增 '+res.added+' 条原始记录。'+(res.failed.length?'未成功的来源为 '+res.failed.join('、')+'，已保留旧数据。':'三个接口均已更新。')+' 需求研判仍由每日任务核实。'
+  const d=res.discovery
+  const s='本次新增 '+res.added+' 条原始记录。'+(res.failed.length?'未成功的来源为 '+res.failed.join('、')+'，已保留旧数据。':'原始记录已更新。')+
+   (d?'开源观察更新 '+d.sampled+' 个仓库，抽样 '+d.checked+' 个。'+(d.problems.length?'部分失败，请查看开源发现。':''):'')+' 需求研判仍由每日任务核实。'
   try{sessionStorage.setItem('radar.lastPull',s)}catch{}
-  statusMessage(s);history.replaceState(null,'',location.hash==='#outreach'?'#outreach':'#raw');location.reload()
+  statusMessage(s);if(!['#outreach','#repos','#signals','#trends'].includes(location.hash))history.replaceState(null,'','#raw');location.reload()
  }catch(e){statusMessage(e instanceof TypeError?'连接中断，请重新启动「打开雷达.command」。':e.message);b.disabled=false;b.textContent='↻ 重新拉取'}
 }

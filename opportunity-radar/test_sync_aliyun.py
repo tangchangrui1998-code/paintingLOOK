@@ -14,7 +14,7 @@ class SnapshotTest(unittest.TestCase):
     def test_only_finished_report_can_advance(self):
         with tempfile.TemporaryDirectory() as work:
             root=Path(work)
-            (root/'dashboard.html').write_text('<html><head></head><script type="application/json" id="payload">__DATA__</script></html>')
+            (root/'dashboard.html.in').write_text('<html><head></head><script type="application/json" id="payload">__DATA__</script></html>')
             db=radar.connect(':memory:')
             self.addCleanup(db.close)
             now=radar.datetime(2026,12,22,1,tzinfo=radar.UTC)

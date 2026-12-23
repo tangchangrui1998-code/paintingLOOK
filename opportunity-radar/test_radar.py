@@ -43,7 +43,7 @@ class RadarTest(unittest.TestCase):
         self.save([self.row,('https://example.org/2',radar.stamp(self.start),*self.row[2:])])
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
-            (root/'dashboard.html').write_text('__DATA__')
+            (root/'dashboard.html.in').write_text('__DATA__')
             radar.render(self.db,self.now,root)
             self.assertNotIn('</script>',(root/'reports/index.html').read_text())
             self.assertEqual(len(json.loads((root/'reports/last24h.json').read_text())),1)
