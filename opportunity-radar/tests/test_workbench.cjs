@@ -1,0 +1,355 @@
+// Build frontend first. Playwright serves a virtual site from dist; every request is intercepted offline.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {chromium} = require('playwright')
+const origin = 'http://radar.invalid'
+const dist = path.resolve(__dirname, '../frontend/dist')
+const now = '2026-12-13T01:00:00Z'
+const date = now.slice(0, 10)
+const previous = '2026-12-12'
+const menuIds = ['review','brief','runs','income','repos','ideas','research','validation','outreach','followup']
+const safety = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'"
+
+function mock() {
+  const analysis = {
+    summary: '批量视频任务经常遗漏部分镜头。', scenario: '夜间渲染', problem: '发现遗漏太晚',
+    alternative: '手工比对', payment: '未提及', tags: ['视频', '批处理'],
+  }
+  const item = {
+    id: 1, revision: 1, title: 'How do you check a batch of rendered clips?', date,
+    source: 'GitHub', kind: 'GitHub 议题', url: 'https://example.org/issues/1',
+    excerpt: 'I use a spreadsheet to compare the files. <img src="https://example.org/no">',
+    analysis, ai_status: 'ready',
+    reviews: {codex: {stage: 'watch', revision: 1, note: '核实每周批次数量', updated_at: now}},
+  }
+  const items = [
+    item,
+    {...item, id: 2, title: '人工整理的资料', source: 'Hacker News', kind: '需求证据',
+      analysis: null, ai_status: 'excluded', url: 'javascript:alert(1)', reviews: {}},
+    ...Array.from({length: 29}, (_, index) => ({
+      ...item, id: index + 3, title: 'Task ' + (index + 3), ai_status: index ? 'pending' : 'failed',
+      analysis: null, reviews: {},
+    })),
+  ]
+  const snapshot = {synced: now, rows: []}
+  const workspace = {
+    today: date, generated: now, clock: now, validation: snapshot, cases: [], outreach: [],
+    leads: [{url: item.url, title: item.title, source: item.source, excerpt: item.excerpt, published: now}],
+    reviews: [
+      {date, decision: '本期模拟研判', coverage: '测试', items: []},
+      {date: previous, decision: '上期模拟研判', coverage: '测试', items: []},
+    ],
+    needs: [{date, topic: '批量 & 核对', pay: '未核实付费', source: item.source, note: '模拟需求', url: item.url}],
+    discovery: {repos: [], income: []}, products: [], changes: [], ideas: [], sources: [], research: [], weekly: [],
+  }
+  const state = { provider: 'official', configured: false, running: false, failSave: false, posts: [], runs: [], item,
+    workspaceReads: 0 }
+  const errors = []
+  async function routeHandler(route) {
+    const request = route.request()
+    const {origin: base, pathname, searchParams} = new URL(request.url())
+    const json = (json, status = 200) => route.fulfill({json, status})
+    if (base !== origin) {
+      errors.push('Unexpected request outside mock')
+      return route.abort()
+    }
+    if (pathname === '/app/' || /^\/app\/assets\/[\w-]+\.(css|js)$/.test(pathname)) {
+      return route.fulfill({path: path.join(dist, pathname.slice(5) || 'index.html'),
+        headers: {'content-security-policy': safety}})
+    }
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON()
+      state.posts.push({pathname, body})
+      if (request.headers()['x-radar'] !== 'collect' || request.headers()['content-type'] !== 'application/json') {
+        errors.push('Missing required request headers')
+        return json({error: 'missing header'}, 403)
+      }
+      if (pathname === '/api/observations/1/review') {
+        if (state.failSave) return json({error: '模拟写入失败'}, 503)
+        if (body.revision !== item.revision) return json({error: '原文已更新，请核对新版后再保存'}, 409)
+        item.reviews.user = {...body, updated_at: now}
+        return json(item)
+      }
+      if (pathname === '/api/run') {
+        state.running = true
+        state.runs.unshift({id: state.runs.length + 1, started: now, finished: null, action: body.action,
+          status: 'running', summary: '模拟任务执行中'})
+        return json({id: state.runs[0].id}, 202)
+      }
+    }
+    if (pathname === '/api/replies/summary') return json({unread_keys:[], invalid:0})
+    if (pathname === '/api/repo-cases') return json({items:[]})
+    if (pathname === '/api/outreach') return json({tracked:[], picks:[], invalid:0})
+    if (pathname === '/api/workspace') {
+      if (++state.workspaceReads === 1) return json({error:'模拟资料暂不可用'}, 503)
+      return json(workspace)
+    }
+    if (pathname === '/validation') return json({snapshot})
+    if (pathname === '/api/runs') return json({items: state.runs})
+    if (pathname === '/api/status') {
+      const reviewed = item.reviews.user?.stage === 'research' ? 1 : 0
+      return json({
+        today: date, running: state.running, ai: {provider: state.provider, configured: state.configured,
+          draft: state.draft, requires_https: state.requiresHttps, model: state.draft ? 'sample-draft-only' : 'mock-only'},
+        counts: {total: 31, pending: 31 - reviewed, watch: 0, research: reviewed, ignored: 0, ready: 1, failed: 1},
+        sources: [{source: 'GitHub', ok: true, added: 31, started: now}], last_run: state.runs[0] || null,
+      })
+    }
+    if (pathname === '/api/observations/1') return json(item)
+    if (pathname === '/api/observations') {
+      const {q, stage, ai, source, size, page} = Object.fromEntries(searchParams)
+      const filtered = items.filter(row => row.title.includes(q) &&
+        (stage === 'all' || stage === (row.reviews.user?.stage || 'pending')) &&
+        (ai === 'all' || ai === row.ai_status) && (source === 'all' || source === row.source))
+      return json({total: filtered.length, items: filtered.slice((page-1)*size, page*size), sources: ['GitHub', 'Hacker News']})
+    }
+    errors.push('Unexpected path ' + pathname)
+    return route.abort()
+  }
+  return {routeHandler, errors, state}
+}
+
+async function check(browser, width) {
+  const {routeHandler, errors, state} = mock()
+  const page = await browser.newPage({offline: true, serviceWorkers: 'block', viewport: {width, height: 900}})
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/*', routeHandler)
+  const fit = async () => assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'overflow at ' + width)
+  const menu = async () => {
+    if (width <= 920) await page.getByLabel('打开导航').click()
+  }
+  const rows = page.locator('.observation')
+  const detail = page.locator('article.evidence')
+  const note = page.getByLabel('审阅笔记')
+  await page.goto(origin + '/app/')
+  await rows.first().waitFor()
+  const sidebar = page.locator('#navigation')
+  const original = await sidebar.elementHandle()
+  const active = async (id, parent = id) => {
+    const link = sidebar.locator('a[aria-current="page"]')
+    await sidebar.locator('a[aria-current="page"][href="#' + parent + '"]').waitFor({state:'attached'})
+    if (id !== parent) await page.locator('.subnav [aria-current="page"][href="#' + id + '"]').waitFor()
+    assert.equal(await page.locator('main h1').textContent(), await link.getAttribute('title'))
+    assert.equal(await original.evaluate(el => el === document.querySelector('#navigation')), true)
+    assert.equal(await sidebar.isVisible(), width > 740)
+    assert.equal(await sidebar.evaluate(el => el.classList.contains('expanded')), false)
+    assert.equal(await page.locator('main').getAttribute('inert'), null)
+    assert.equal(new URL(page.url()).pathname, '/app/')
+    assert.equal(new URL(page.url()).hash.split('?')[0], '#' + id)
+    await fit()
+  }
+  const navigate = async id => {
+    await menu()
+    await sidebar.locator('a[href="#' + id + '"]').click()
+    await active(id)
+  }
+  await page.getByText('采集新线索').waitFor()
+  assert.equal(await rows.count(), 30)
+  await fit()
+  if (width <= 740) await rows.first().click()
+  await detail.getByText('夜间渲染').waitFor()
+  assert.equal(await detail.locator('img').count(), 0)
+  assert.equal(await detail.getByText('查看原文').getAttribute('href'), 'https://example.org/issues/1')
+  await fit()
+  await note.fill('进一步验证使用频次')
+  await page.locator('.stage-choice').getByText('深度调研').click()
+  // Switching sections must neither replace the shell nor submit/discard an unsaved review.
+  assert.equal(state.workspaceReads, 0)
+  if (width <= 920) {
+    await menu()
+    await sidebar.waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByLabel('收起导航').waitFor({state:'hidden'})
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-menu')
+  } else {
+    await page.getByLabel('折叠侧栏').click()
+  }
+  await navigate('brief')
+  await page.getByText('模拟资料暂不可用').waitFor()
+  await page.getByText('重新读取').click()
+  await page.getByText('本期模拟研判').waitFor()
+  await page.getByLabel('报告日期').selectOption(previous)
+  await page.getByText('上期模拟研判').waitFor()
+  assert.equal(new URL(page.url()).hash, '#brief?date=' + previous)
+  await page.locator('.subnav a[href="#weekly"]').click()
+  await active('weekly','brief')
+  await page.locator('.weekly .signal-chart a').click()
+  await active('needs','ideas')
+  assert.equal(await page.getByLabel('问题分类').inputValue(), '批量 & 核对')
+  await navigate('research')
+  await page.locator('.library').getByText('上期模拟研判').click()
+  await page.getByText('上期模拟研判').waitFor()
+  await active('brief')
+  assert.equal(await page.getByLabel('报告日期').inputValue(), previous)
+  await page.goBack()
+  await active('research')
+  if (width > 920) await page.getByLabel('展开侧栏').click()
+  for (const id of ['income','repos','ideas','validation','outreach','followup','review']) await navigate(id)
+  await detail.getByText('草稿未保存').waitFor()
+  assert.equal(await note.inputValue(), '进一步验证使用频次')
+  assert.equal(await detail.locator('.stage-choice [aria-pressed=true]').textContent(), '深度调研')
+  assert.equal(state.workspaceReads, 2)
+  assert.deepEqual(state.posts, [])
+  await detail.getByText('加入实验').click()
+  await active('experiments','validation')
+  await page.getByLabel('调整阶段').selectOption('验证中')
+  await page.getByLabel('验证动作').fill('测试批量核对')
+  await navigate('review')
+  await detail.getByText('已加入实验').click()
+  await active('experiments','validation')
+  assert.equal(await page.getByLabel('验证动作').inputValue(), '测试批量核对')
+  assert.equal(await page.getByLabel('调整阶段').inputValue(), '验证中')
+  assert.equal(await page.locator('.records article').count(), 1)
+  await navigate('review')
+  assert.deepEqual(state.posts, [])
+  await original.dispose()
+  if (width <= 740) await page.getByText('返回列表').click()
+  await rows.nth(1).click()
+  await detail.getByText('不参与初筛').waitFor()
+  assert.equal(await detail.locator('a').count(), 0)
+  assert.equal(await note.inputValue(), '')
+  if (width <= 740) await page.getByText('返回列表').click()
+  await rows.first().click()
+  assert.equal(await note.inputValue(), '进一步验证使用频次')
+  state.failSave = true
+  await page.getByText('保存审阅').click()
+  await page.getByText('模拟写入失败').waitFor()
+  assert.equal(await note.inputValue(), '进一步验证使用频次')
+  state.failSave = false
+  Object.assign(state.item, {revision: 2, excerpt: '第二版，增加了批次信息'})
+  await page.getByText('保存审阅').click()
+  await page.getByText('原文已更新，请核对新版后再保存').waitFor()
+  await page.getByText('第二版，增加了批次信息').waitFor()
+  assert.equal(await note.inputValue(), '进一步验证使用频次')
+  assert.equal(state.posts.at(-1).body.revision, 1)
+  await note.fill('进一步验证使用频次及批次')
+  assert.ok(await page.getByText('保存审阅').isDisabled())
+  await page.getByText('已核对新版，沿用当前判断').click()
+  await page.getByText('保存审阅').click()
+  await page.getByText('已保存 · 深度调研').waitFor()
+  assert.deepEqual(state.posts.at(-1), {pathname: '/api/observations/1/review', body: {stage:'research',note:'进一步验证使用频次及批次',revision:2}})
+  await fit()
+  await page.reload()
+  await rows.first().waitFor()
+  if (width <= 740) await rows.first().click()
+  assert.equal(await note.inputValue(), '进一步验证使用频次及批次')
+  assert.equal(await detail.locator('.stage-choice [aria-pressed=true]').textContent(), '深度调研')
+  await detail.getByText('核实每周批次数量').waitFor()
+  await detail.getByText('Codex 的判断基于第 1 版，原文已更新。').waitFor()
+  await note.fill('原草稿')
+  Object.assign(state.item, {revision: 3, excerpt: '第三版，修订频次'})
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await detail.getByText('第三版，修订频次').waitFor()
+  assert.equal(await note.inputValue(), '原草稿')
+  assert.ok(await page.getByText('保存审阅').isDisabled())
+  await page.getByText('撤销更改').click()
+  await detail.getByText(/上次审阅基于第 2 版/).waitFor()
+  if (width <= 740) await page.getByText('返回列表').click()
+  await menu()
+  assert.deepEqual(await sidebar.locator('nav a').evaluateAll(links => links.map(a => a.getAttribute('href'))),
+    menuIds.map(id => '#' + id))
+  await sidebar.locator('a[href="#runs"]').click()
+  await page.getByText('任务历史').waitFor()
+  await page.getByText('python3 -B radar.py configure-ai').waitFor()
+  await fit()
+  state.provider = 'invalid'
+  await page.reload()
+  await page.getByText(/模型配置不可用，初筛已暂停/).waitFor()
+  assert.equal(await page.getByText('只做初筛').count(), 0)
+  assert.equal(await page.getByText('采集新线索').isEnabled(), true)
+  assert.equal(await page.getByText(/mock-only/).count(), 0)
+  await fit()
+  state.provider = undefined
+  state.configured = true
+  await page.reload()
+  await page.getByText(/本机服务版本过旧/).waitFor()
+  assert.equal(await page.getByText('只做初筛').count(), 0)
+  assert.equal(await page.getByText('采集新线索').isDisabled(), true)
+  Object.assign(state, { provider: 'custom', configured: false, draft: true, requiresHttps: true })
+  await page.reload()
+  await page.locator('.model').getByText(/自定义渠道 · 未启用/).waitFor()
+  await page.locator('.model').getByText('sample-draft-only').waitFor()
+  await page.getByText(/公网 HTTP 地址仅可保存为草稿，启用需使用 HTTPS/).waitFor()
+  assert.equal(await page.locator('.local-status small').textContent(), '自定义渠道 · 未启用')
+  assert.equal(await page.getByText('只做初筛').count(), 0)
+  assert.equal(await page.getByText('采集新线索').isEnabled(), true)
+  await fit()
+  state.requiresHttps = false
+  await page.reload()
+  await page.getByText(/渠道已保存为本机草稿/).waitFor()
+  assert.equal(await page.getByText(/公网 HTTP/).count(), 0)
+  Object.assign(state, { configured: true, draft: false })
+  await page.reload()
+  await page.locator('.model').getByText(/自定义渠道/).waitFor()
+  await page.locator('.model').getByText(/mock-only/).waitFor()
+  await page.getByText('采集并初筛').waitFor()
+  await fit()
+  await menu()
+  await page.locator('nav a[href="#review"]').click()
+  await rows.first().waitFor()
+  if (width === 1280) {
+    await note.fill('翻页找回')
+    await page.getByLabel('下一页').click()
+    await rows.getByText('Task 31').waitFor()
+    await page.getByText('找回草稿').click()
+    await detail.getByText('第三版，修订频次').waitFor()
+    assert.equal(await note.inputValue(), '翻页找回')
+    await page.getByText('撤销更改').click()
+    await page.getByText('返回列表').click()
+    await detail.getByText('Task 31').waitFor()
+    await page.getByLabel('上一页').click()
+    await rows.getByText('Task 3', {exact:true}).waitFor()
+    await page.locator('.tabs').getByText('深度调研').click()
+    await page.getByText('1 条线索', {exact:true}).waitFor()
+    await page.locator('.tabs').getByText('全部').click()
+    await page.getByText('31 条线索', {exact:true}).waitFor()
+    await page.getByLabel('数据来源').selectOption('Hacker News')
+    await page.getByText('1 条线索', {exact:true}).waitFor()
+    await page.getByLabel('初筛状态').selectOption('ready')
+    await page.getByText('没有符合条件的线索').waitFor()
+    await page.getByText('清除筛选').click()
+    await rows.first().waitFor()
+    await page.getByLabel('搜索线索').fill('Task 30')
+    await page.getByText('1 条线索', {exact:true}).waitFor()
+    await detail.getByText('Task 30').waitFor()
+    state.configured = true
+    await page.reload()
+    await page.getByText('查看已初筛的 1 条线索').click()
+    assert.equal(await page.getByLabel('初筛状态').inputValue(), 'ready')
+    const started = page.waitForResponse(origin + '/api/run')
+    await page.getByText('只做初筛').click()
+    assert.equal((await started).status(), 202)
+    assert.deepEqual(state.posts.at(-1), {pathname:'/api/run', body:{action:'analyze'}})
+    await page.getByText('任务进行中').waitFor()
+    assert.ok(await page.getByText('只做初筛').isDisabled())
+    await page.locator('nav a[href="#runs"]').click()
+    await page.getByText('模拟任务执行中').waitFor()
+    state.running = false
+    Object.assign(state.runs[0], {status:'partial', finished: now, summary:'模拟处理完成'})
+    await page.getByText('模拟处理完成').waitFor()
+    await page.getByLabel('筛选任务').selectOption('collect')
+    await page.getByText('近期没有符合筛选条件的任务。').waitFor()
+    await page.getByLabel('筛选任务').selectOption('issues')
+    await page.getByText('模拟处理完成').waitFor()
+    const collected = page.waitForResponse(origin + '/api/run')
+    await page.getByText('采集并初筛').click()
+    assert.equal((await collected).status(), 202)
+    await page.getByText('任务进行中').waitFor()
+    assert.deepEqual(state.posts.at(-1), {pathname:'/api/run', body:{action:'collect'}})
+  }
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log('工作台回归通过，宽度 ' + width)
+}
+
+;(async () => {
+  assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
+  const browser = await chromium.launch({args: ['--disable-background-networking']})
+  try {
+    for (const width of [1280, 768, 390, 320]) await check(browser, width)
+  } finally {
+    await browser.close()
+  }
+})().catch(error => { console.error(error); process.exitCode = 1 })

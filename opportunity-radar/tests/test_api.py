@@ -1,0 +1,139 @@
+"""Local HTTP contract over a real loopback socket and disposable SQLite database."""
+from contextlib import closing
+from http.client import HTTPConnection
+import json
+from threading import Event, Thread
+from time import monotonic, sleep
+
+from backend import database, pipeline, store
+from backend.common import run_lock
+from backend.web.server import Dashboard, ThreadingHTTPServer
+from tests.test_pipeline import EXTRACT, Fixture
+
+
+class ApiTest(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.run_job()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Dashboard)
+        server.root = self.root
+        self.port = server.server_port
+        self.headers = {"Content-Type": "application/json", "X-Radar": "collect",
+                        "Origin": f"http://127.0.0.1:{self.port}"}
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        Thread(target=server.serve_forever, args=(.02,), daemon=True).start()
+
+    def request(self, path, data=None, **headers):
+        with closing(HTTPConnection("127.0.0.1", self.port, timeout=3)) as conn:
+            if data is None:
+                conn.request("GET", path, headers=headers)
+            else:
+                raw = data if isinstance(data, bytes) else json.dumps(data).encode()
+                conn.request("POST", path, raw, {**self.headers, **headers})
+            with conn.getresponse() as response:
+                raw = response.read()
+                if response.getheader("Content-Type").startswith("application/json"):
+                    raw = json.loads(raw)
+                return response.status, raw
+
+    def test_review_round_trip_and_isolation(self):
+        status = self.request("/api/status")[1]
+        self.assertFalse(status["ai"]["configured"])
+        self.assertTrue(status["ai"]["draft"])
+        self.assertTrue(status["ai"]["requires_https"])
+        self.assertEqual(status["ai"]["provider"], "custom")
+        self.assertNotIn("example.invalid", json.dumps(status))
+        self.assertEqual(status["counts"]["total"], 2)
+        data = self.request("/api/observations?stage=pending&size=1&ai=pending&q=batch")[1]
+        self.assertEqual(data["total"], 2)
+        self.assertEqual(data["sources"], ["GitHub"])
+        item = data["items"][0]
+        url = f"/api/observations/{item['id']}"
+        self.assertEqual(self.request(url), (200, item))
+        with database.session(self.root) as db:
+            store.review(db, item["id"], "codex", "watch", "check frequency")
+        note = dict(stage="research", note="核实失败原因", revision=item["revision"])
+        code, saved = self.request(url + "/review", note)
+        self.assertEqual(code, 200)
+        self.assertEqual(saved["reviews"]["user"]["note"], note["note"])
+        self.assertEqual(saved["reviews"]["codex"]["stage"], "watch")
+        self.assertEqual(self.request("/api/observations?stage=research")[1]["items"], [saved])
+        with database.session(self.root) as db, db:
+            db.execute("UPDATE leads SET title='changed'")
+        self.run_job("index")
+        self.assertEqual(self.request(url + "/review", note)[0], 409)
+        latest = self.request(url)[1]
+        self.assertGreater(latest["revision"], saved["revision"])
+        self.assertEqual(latest["reviews"], saved["reviews"])
+        self.assertEqual(self.request("/api/observations/999/review", note)[0], 404)
+
+    def test_invalid_and_foreign_requests(self):
+        url = "/api/observations/1/review"
+        note = dict(stage="watch", note="test", revision=1)
+        for headers in [{"Host": "elsewhere.invalid"}, {"Origin": "https://elsewhere.invalid"},
+                        {"X-Radar": ""}, {"Transfer-Encoding": "chunked"}]:
+            self.assertEqual(self.request(url, note, **headers)[0], 403)
+        for body in (b"[]", b"invalid", b'{"stage":"ignored","stage":"watch","note":"","revision":1}',
+                     {**note, "reviewer": "codex"}, {**note, "note": "a" * 25000},
+                     {**note, "stage": "invalid"}, {**note, "revision": None}):
+            self.assertEqual(self.request(url, body)[0], 400)
+        self.assertEqual(self.request(url, note, **{"Content-Type": "text/plain"})[0], 400)
+        self.assertEqual(self.request("/api/run", {"action": "render"})[0], 400)
+        self.assertEqual(self.request("/api/run", {"action": "analyze"})[0], 409)
+        self.assertEqual(self.request("/api/observations/1")[1]["reviews"], {})
+        for query in ("size=500", "page=-1", "ai=wrong", "page=1&page=1", "unknown=all"):
+            self.assertEqual(self.request("/api/observations?" + query)[0], 400)
+
+    def test_assets_are_allowlisted(self):
+        dist = self.root / "frontend/dist"
+        (dist / "assets").mkdir(parents=True)
+        (dist / "index.html").write_text("local")
+        (dist / "assets/index-X.js").write_text("ok")
+        self.assertEqual(self.request("/app/"), (200, b"local"))
+        self.assertEqual(self.request("/app/assets/index-X.js"), (200, b"ok"))
+        for path in ("/app/../../data/radar.sqlite", "/app/assets/../index.html",
+                     "/app/assets/x.js.map", "/data/deepseek.key", "/api/other"):
+            self.assertEqual(self.request(path)[0], 404)
+        self.assertEqual(self.request("/api/status", Host="attacker.invalid")[0], 403)
+
+    def wait_finished(self):
+        deadline = monotonic() + 4
+        while monotonic() < deadline:
+            status = self.request("/api/status")[1]
+            if not status["running"]:
+                return status
+            sleep(.02)
+        self.fail("background job stalled")
+
+    def test_async_run_and_process_lock(self):
+        self.enable_fixture()
+        gate = Event()
+        self.addCleanup(gate.set)
+
+        def delayed(item, *, provider):
+            gate.wait(5)
+            return EXTRACT
+
+        self.model.side_effect = delayed
+        with run_lock(self.root):
+            self.assertEqual(self.request("/api/run", dict(action="analyze"))[0], 409)
+        code, job = self.request("/api/run", dict(action="analyze"))
+        self.assertEqual(code, 202)
+        self.assertTrue(self.request("/api/status")[1]["running"])
+        self.assertEqual(self.request("/api/run", dict(action="collect"))[0], 409)
+        self.assertEqual(self.request("/api/observations/1/review",
+                                      dict(stage="watch", note="ok", revision=1))[0], 200)
+        gate.set()
+        status = self.wait_finished()
+        self.assertEqual(status["last_run"]["id"], job["id"])
+        self.assertEqual(status["counts"]["ready"], 2)
+        self.assertEqual(status["counts"]["watch"], 1)
+        self.assertEqual(self.request("/api/runs")[1]["items"][0]["status"], "ok")
+
+    def test_legacy_and_new_refresh_share_pipeline(self):
+        code, result = self.request("/refresh", b"")
+        self.assertEqual((code, result["added"]), (200, 0))
+        self.assertEqual(self.wait_finished()["last_run"]["action"], "collect")
+        self.assertEqual(self.request("/api/run", dict(action="collect"))[0], 429)
+        self.model.assert_not_called()

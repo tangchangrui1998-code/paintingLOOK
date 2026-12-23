@@ -1,4 +1,9 @@
 __pycache__/
-data/
-reports/
+/data/
+/reports/
 *.tmp
+.env
+.env.*
+*.key
+*.sqlite*
+frontend/dist/

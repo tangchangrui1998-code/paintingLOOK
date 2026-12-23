@@ -1,0 +1,81 @@
+/* One scrolling document. The global header remains available even on long evidence lists. */
+html{scroll-padding-top:148px;scrollbar-gutter:stable}
+body.has-drawer{overflow:hidden}
+.shell{--bar:74px;--gutter:clamp(20px,2.4vw,46px)}
+.shell.compact{--rail:70px}
+#workspace{margin-left:var(--rail);min-width:0}
+.content-width{max-width:1580px;margin-inline:auto}
+.canvas{padding:24px var(--gutter) 46px;min-width:0}
+.topbar{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--edge);padding:0 var(--gutter)}
+.topbar > .content-width{max-width:calc(1580px - var(--gutter) - var(--gutter))}
+.page-head,.page-title,.actions,.notice,.notice a,.today{display:flex;align-items:center;gap:10px}
+.page-head{justify-content:space-between;min-height:var(--bar);padding-block:12px;flex-wrap:wrap}
+.page-title h1{white-space:nowrap;line-height:1.4}
+.page-title{gap:18px}
+.today{font-size:12px;line-height:17px;gap:7px;color:var(--mute);border-left:1px solid var(--edge);padding-left:18px}
+.today .glyph{width:15px;height:15px}
+.actions .glyph{width:16px;height:16px}
+.actions .btn{font-size:13px;min-height:38px;font-weight:550}
+#open-menu{display:none;position:relative}
+.reply-badge,.mobile-unread{background:#c34436;color:white;border-radius:12px}
+.reply-badge{display:inline-block;min-width:19px;line-height:19px;font-size:11px;font-weight:600;text-align:center;padding:0 5px;margin-left:6px;vertical-align:1px}
+.mobile-unread{position:absolute;right:0;top:2px;width:8px;height:8px}
+.subnav{display:flex;gap:27px;position:relative;overflow:auto;scrollbar-width:none}
+.subnav::-webkit-scrollbar{display:none}
+.subnav a{position:relative;padding:4px 1px 13px;white-space:nowrap;font-size:14px;color:#5b6c66;outline-offset:-2px}
+.subnav a:hover,.subnav a[aria-current]{color:var(--green)}
+.subnav a[aria-current]{font-weight:650}
+.subnav a[aria-current]::after{content:'';position:absolute;inset:auto 0 0;height:3px;border-radius:3px 3px 0 0;background:#198064}
+.notice{color:#365e52;background:#e6f1eb;border-radius:10px;padding:11px 15px;margin-bottom:16px;font-size:13px}
+.notice a{flex-shrink:0;margin-left:auto;gap:3px;font-weight:550}
+.notice a .glyph{width:15px}
+.notice .text-btn{white-space:normal;text-align:left}
+.field{min-height:38px;min-width:0;max-width:100%;font-size:13px;line-height:1.45;padding:8px 12px;border:1px solid #d7e0dc;border-radius:8px;background:#fff}
+input:focus-visible{outline:2px solid #54ae97;outline-offset:2px}
+.field:focus-visible{outline-offset:1px}
+.state-panel{text-align:center;padding:56px 18px;color:var(--mute);font-size:14px}
+.state-panel .btn{margin:14px auto 0;display:flex}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){.spin{animation:spin 1.8s linear infinite}}
+@media(max-width:1150px){
+  :root{--rail:193px}
+  .today span{display:none}
+}
+@media(max-width:920px){
+  .shell{--gutter:18px;--bar:68px;--tablet-rail:66px}
+  #workspace{margin-left:0}
+  #open-menu{display:inline-flex;margin-left:-4px}
+  #open-menu .glyph{width:21px;height:21px}
+  .page-title{gap:9px}
+}
+@media(min-width:741px) and (max-width:920px){
+  #workspace{margin-left:var(--tablet-rail)}
+}
+@media(max-width:650px){
+  .shell{--gutter:13px;--bar:60px}
+  h1{font-size:19px}
+  .today{display:none}
+  .page-head{padding-block:10px;gap:5px}
+  .actions{gap:5px}
+  .actions .btn{font-size:13px;padding:7px 10px;min-height:34px}
+  .canvas{padding-block:15px 36px}
+  .notice{padding:10px;font-size:12px;gap:6px}
+  .notice > .glyph{display:none}
+  .detail-pad{padding:16px}
+  .subnav{gap:21px}
+  .subnav a{font-size:13px;padding-bottom:11px}
+}
+@media(max-width:490px){
+  .subnav{gap:clamp(6px,2.1vw,10px)}
+  .subnav a{font-size:12px;padding-inline:0}
+}
+@media(max-width:430px){
+  .actions .btn .glyph{display:none}
+  .page-title{gap:4px}
+  .actions .btn{padding-inline:8px;font-size:12px}
+}
+@media(max-width:360px){
+  .subnav{gap:3px;justify-content:space-between}
+  .actions .btn{padding-inline:6px}
+  .page-title h1{font-size:17px}
+}

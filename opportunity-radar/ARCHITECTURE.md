@@ -1,0 +1,77 @@
+# 商机雷达开发指南
+
+## 数据流
+
+```text
+定时任务 / radar.py / 本机页面
+            ↓
+      backend/pipeline.py
+      ├─ 公开源 → leads、runs 和 data/scout
+      ├─ 索引   → 观察及原文版本 ← intel、收入案例
+      ├─ 导出   → reports/index.html 和日报所用的 JSON
+      └─ 初筛   → 可发送的公开字段 → 已启用的模型渠道 → 校验 → 模型记录
+
+审阅中心 ← 本机 HTTP API → SQLite ← CLI 审阅
+                            ├─ 用户意见
+                            └─ Codex 意见
+```
+
+原始资料、模型提炼、个人意见与最终日报分别保存。审阅队列按条件分页。研究与验证页面按需读取本机资料，旧看板仍可单独离线阅读。抓取和分析不依赖打开浏览器。每日 09:00 的触发器仍在本机 Codex，见 [MONITOR.md](MONITOR.md)。
+
+| 路径 | 责任 |
+|---|---|
+| [radar.py](radar.py)、[serve.py](serve.py) | 稳定的命令行入口。启动参数分别在 backend/cli.py 和 backend/web/server.py |
+| [backend/collectors](backend/collectors) | 各来源适配、并行拉取、日期边界、按来源记录成功或失败、GitHub 定日样本 |
+| [backend/pipeline.py](backend/pipeline.py) | CLI 和 HTTP 的任务编排、跨进程互斥、状态及失败恢复 |
+| [backend/database.py](backend/database.py)、[backend/store](backend/store) | 备份、升级、证据映射、分页、按版本追加审阅与初筛历史 |
+| [backend/config.py](backend/config.py) | 本机渠道、验证和启用。每批固定一份配置，API 不接受地址或密钥，不向浏览器返回这两个字段 |
+| [backend/ai](backend/ai) | 出站许可和敏感字段检查、模型调用、重试与结果校验 |
+| [backend/web](backend/web) | 仅回环地址的服务，固定资源路由、输入检查和 JSON API |
+| [frontend/src](frontend/src) | Vue 3 + TypeScript 工作台。navigation.ts 维护导航与地址，useTasks.ts 监视任务，useReviews.ts 管理草稿，WorkspacePages.vue 负责资料加载和子页缓存 |
+| [backend/reports](backend/reports)、[frontend/legacy](frontend/legacy) | 研报及旧看板生成，保留原 URL 和浏览器存储键 |
+
+## 页面和接口
+
+- `/app/` 中的主导航只挂载一次。子页面使用 URL 片段，日报日期、需求类别和付费口径可作为片段参数。侧栏高亮跟随父菜单，移动端抽屉关闭后将焦点还给导航按钮。
+- 审阅中心读取 `GET /api/observations` 及单条详情，向 `POST /api/observations/{id}/review` 提交原文版本和意见。运行记录使用 `GET /api/runs`。所有模块共享 `GET /api/status` 和 `POST /api/run`。
+- 审阅列表支持同时传入 source 和 domain，先筛选再分页。[categories.py](backend/store/categories.py) 根据本机现有材料给出领域、中文简介和来源。它不改原始观察或触发模型。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。
+- `GET /api/repo-cases` 读取本机开源案例。对应 POST 只接受数字仓库 ID 和 flag、unflag、request、cancel 操作。新收藏从最近公开样本取值。Codex 通过 [repo_cases.py](backend/repo_cases.py) 查看队列并在查证后写入案例。
+- `GET /api/outreach` 从本机清单中过滤超时和已有跟踪的讨论，并提供原帖、目标与跟踪编号的映射。待回复清单按核对时间保留 24 小时。由 [handoff.py](backend/handoff.py) 负责写入待回复清单及登记核实后的本人评论。不会解析短链、登录或代发。两份清单均独立于日报和镜像。
+- `GET /api/workspace` 从现有资料、SQLite 近 90 天原始线索和快照组成研究数据。首次访问相关模块时读取，任务完成后更新，失败时保留已载入内容并提供重试。与离线导出共享取数逻辑，读取不会重新采集、渲染或发布。实验和匿名跟进笔记只依赖浏览器存储，单独打开无需读取研究资料。
+- `GET /api/replies/summary` 仅返回未读标识和异常文件数。`GET /api/replies` 在「我的回复」中读取专用私有记录。`POST /api/replies` 使用同源校验和固定操作，只有 check 会访问 Reddit 公开评论。CLI 日检和页面写入共用 [watches.py](backend/watches.py) 的文件锁和原子替换。seen_reply_urls 用于采集去重，read_keys 用于人工已读，两者独立。具体核查方法见 [MONITOR.md](MONITOR.md)。
+- `GET /validation` 只读本机快照。产品验证中的「同步数据」单独调用 `POST /validation` 读取远程汇总。侧栏切换不会触发远程同步。
+
+## 运行约定
+
+- `collect` 按来源落库，生成本机快照，再处理新资料和到期失败。CLI 等待批次完成。工作台收到 HTTP 202 后轮询状态。原看板的拉取按钮在快照完成后返回，模型可在后台继续。
+- `index` 只用本机数据重建观察和普通快照。`render` 还会在有当天研判时更新旧镜像文件。它们均不上传。`analyze` 只读待处理的当前版本并写模型结果。
+- `data/run.lock` 在命令行和网页之间互斥。每个请求使用独立连接，等待远端服务时不保留写事务。中断后重新启动会标记未完成的任务，已写入的证据和结果保留。用户可在采集时审阅。资料版本不一致返回 HTTP 409，需复核后再提交。
+- 数据库键以原文 URL、仓库 ID 或研究对象名区分。相同的 URL 可同时是原始线索和经核查的需求，不能把观察总数当独立用户数。热度变化留在每日快照，新版内容产生独立初筛。查看 [schema.sql](backend/store/schema.sql)。
+- 用户和 Codex 有独立的追加记录。阶段统计以用户最近一次选择为准，旧版意见会有标记。浏览器只能写用户意见。CLI 明确指定审阅者，依赖本机使用者诚信，不提供多人身份认证。
+- 服务器只绑定 127.0.0.1。不要对公网转发端口。不要上传整个 data 或 reports 目录。数据库、API Key 文件和原看板浏览器笔记未加密。旧版离线文件和本机 HTTP 的浏览器存储相互独立，不自动导入 SQLite。
+
+## 扩展与检查
+
+1. 添加新公开源时，在 [sources.py](backend/collectors/sources.py) 注册接收 UTC 起点的函数，返回记录列表和采样说明。每条记录依次包括 HTTPS 链接、带时区的时间、标题、摘要和状态。未知来源默认只留在本机。
+2. 确定允许初筛后，再在 [evidence.py](backend/store/evidence.py) 中限定主机和类型，在 [policy.py](backend/ai/policy.py) 中明确允许的组合。只传来源、类型、限长标题、摘要。不要传整条观察。先补拦截、错误和重复采集测试。
+3. 调整模型时保留 `configured()` 和 `analyze(fields, provider=...)` 接口，升级模板版本，记录模型和版本。不要由模型修改阶段、生成伪造访谈或触发外部行动。既有成功结果不因改模板自动重跑。
+4. 修改数据结构先补旧库迁移和重复执行测试。服务关闭后可在一个独立目录用备份副本演练恢复。不要直接覆盖在线数据库。数据库之外的 intel、reviews、data/scout 和浏览器笔记仍需单独备份。
+
+## 回归
+
+在 opportunity-radar 目录运行以下命令。Python 集成测试使用虚构数据、临时 SQLite 和本机随机端口，模型和公开源均用模拟响应。浏览器测试需本机可用的 Playwright 模块与 Chromium。旧版浏览器回归还需要已有的研报和测试所引用的样本。
+
+```sh
+python3 -B -m unittest discover -s tests
+(cd frontend && pnpm build)
+node tests/test_workbench.cjs
+python3 -B radar.py index
+node tests/test_research.cjs
+node tests/test_scout.cjs
+node tests/test_outreach.cjs
+node tests/test_followup.cjs
+```
+
+单独验证跨接口流程可运行 `python3 -B -m unittest tests.test_workflow`。如需手动走查，构建前端后运行 `python3 -B -m tests.test_workflow --browser`，打开终端输出的随机端口地址。临时环境使用虚构采集、模型响应及预约数据，测试时不要打开外部原文或官网。按 Ctrl+C 停止后临时数据库自动清理，浏览器笔记仍保留在该测试地址下。
+
+开发时先运行 `python3 -B serve.py`，再在 frontend 目录运行 `pnpm dev`，访问 http://127.0.0.1:5173/app/ 。开发服务把 API 代理到 8769，连接同一本机库。测试审阅写入应使用临时库。

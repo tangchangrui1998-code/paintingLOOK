@@ -1,0 +1,82 @@
+"""商机雷达 · 采集、初筛、独立审阅与离线导出。"""
+import argparse
+import json
+import sqlite3
+import sys
+
+from . import ai, config, database, pipeline, store
+
+
+def _parser():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name, title in (("collect", "拉取公开源、生成本机快照并初筛"),
+                        ("analyze", "只处理尚未初筛或到期重试的记录")):
+        cmd = actions.add_parser(name, help=title)
+        cmd.add_argument("--limit", type=int, default=pipeline.BATCH, help="初筛上限 1–2000")
+        if name == "collect":
+            cmd.add_argument("--days", type=int, default=7, help="回溯 1–14 天")
+            cmd.add_argument("--no-ai", action="store_true", help="只采集，跳过外部模型")
+    actions.add_parser("index", help="离线同步观察库及本机快照")
+    actions.add_parser("render", help="完成当日报告后更新导出")
+    actions.add_parser("configure-ai", help="在本机选择渠道、保存草稿或确认测试和启用")
+    actions.add_parser("status", help="查看运行状态和数据量")
+    history = actions.add_parser("history", help="查看原文修订、初筛和审阅历史")
+    history.add_argument("id", type=int)
+    queue = actions.add_parser("queue", help="只读查看观察和两位审阅者的意见")
+    queue.add_argument("--stage", choices=["all", *store.STAGES], default="all")
+    queue.add_argument("--ai", choices=["all", *store.AI_STATES], default="all")
+    queue.add_argument("--source", default="all")
+    queue.add_argument("--unreviewed-by", choices=store.REVIEWERS, help="只看此人尚未审阅的当前版本")
+    queue.add_argument("--q", default="")
+    queue.add_argument("--page", type=int, default=1)
+    queue.add_argument("--size", type=int, default=10)
+    review = actions.add_parser("review", help="给一条观察添加一位审阅者的意见")
+    review.add_argument("id", type=int)
+    review.add_argument("--revision", required=True, type=int)
+    review.add_argument("--reviewer", required=True, choices=store.REVIEWERS)
+    review.add_argument("--stage", required=True, choices=store.STAGES)
+    review.add_argument("--note", required=True)
+    return parser
+
+
+def main():
+    args = _parser().parse_args()
+    try:
+        if args.action == "configure-ai":
+            return config.configure()
+        if args.action in ("collect", "index", "render", "analyze"):
+            if args.action == "analyze" and not ai.configured():
+                print("请先在本机运行 python3 -B radar.py configure-ai。", file=sys.stderr)
+                return 1
+            result = pipeline.execute(args.action, days=getattr(args, "days", 7),
+                                      limit=getattr(args, "limit", pipeline.BATCH),
+                                      use_ai=not getattr(args, "no_ai", False))
+            print(result["summary"])
+            return 0 if result["status"] == "ok" else 2
+
+        with database.session() as db:
+            if args.action == "status":
+                result = pipeline.status(db)
+            elif args.action == "history":
+                result = store.history(db, args.id)
+            elif args.action == "queue":
+                result = store.list_items(db, args.stage, args.source, args.q,
+                                          args.ai, args.page, args.size,
+                                          unreviewed_by=args.unreviewed_by)
+            else:
+                result = store.review(db, args.id, args.reviewer, args.stage, args.note,
+                                      revision=args.revision)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    except store.RevisionConflict:
+        print("原文已更新，请核对新版后再保存。", file=sys.stderr)
+    except BlockingIOError:
+        print("已有任务运行中，请稍后重试。", file=sys.stderr)
+    except sqlite3.OperationalError:
+        print("数据库不可用，请检查本地文件。首次使用请运行 radar.py index。", file=sys.stderr)
+    except (ValueError, LookupError) as exc:
+        print(f"请检查参数或数据 · {type(exc).__name__}", file=sys.stderr)
+    except (OSError, RuntimeError) as exc:
+        print(f"操作失败 · {type(exc).__name__}", file=sys.stderr)
+    return 1

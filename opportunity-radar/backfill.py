@@ -6,8 +6,8 @@ import re
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-import radar
-from sources import fetch,plain
+from backend import common as radar, database
+from backend.collectors.sources import fetch,plain
 
 GROUPS=[
  'repo:Comfy-Org/ComfyUI repo:Comfy-Org/ComfyUI_frontend repo:Kosinkadink/ComfyUI-VideoHelperSuite video in:title,body',
@@ -54,8 +54,7 @@ def hn(start,end):
         except Exception as exc:print(query,str(exc),flush=True)
 
 def save(src,rows,start,end):
-    db=radar.connect(radar.ROOT/'data/radar.sqlite')
-    try:
+    with database.session() as db:
         with db:
             db.execute("CREATE TABLE IF NOT EXISTS authors(url TEXT PRIMARY KEY, code TEXT)")
             for url,dt,title,body,state,author in rows:
@@ -65,11 +64,12 @@ def save(src,rows,start,end):
                 if author:
                     code=hashlib.sha256((src+author).encode()).hexdigest()[:12]
                     db.execute('INSERT OR REPLACE INTO authors VALUES (?,?)',(url,code))
-    finally: db.close()
 
 if __name__=='__main__':
     end=datetime.now(radar.UTC)
     start=(end.astimezone(radar.TZ)-timedelta(days=89)).replace(hour=0,minute=0,second=0,microsecond=0).astimezone(radar.UTC)
-    with ThreadPoolExecutor(2) as pool:
-        jobs=[pool.submit(fn,start,end) for fn in (github,hn)]
-        for job in jobs:job.result()
+    with radar.run_lock():
+        database.initialize()
+        with ThreadPoolExecutor(2) as pool:
+            jobs=[pool.submit(fn,start,end) for fn in (github,hn)]
+            for job in jobs:job.result()
