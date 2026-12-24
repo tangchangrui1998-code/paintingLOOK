@@ -20,10 +20,13 @@ function reset() {term.value=''; channel.value=''; days.value=90}
   <div class="feed">
     <div class="sources">
       <span v-for="s in data.sources" :key="s.source" :title="s.detail">
-        <i class="dot" :class="{bad:!s.ok}"/>{{s.source}} · {{s.ok ? '上次采集新增 '+s.added : '采集异常'}} · {{localTime(s.started)}}
+        <i class="dot" :class="{bad:!s.ok}"/>{{s.source}} · {{s.domain==='all'?'全部领域':s.domain || '历史领域未知'}}
+        · {{s.ok ? '上次采集新增 '+s.added : '采集异常'}} · {{localTime(s.started)}}
+        <template v-if="!s.ok && s.last_success"> · 上次成功 {{localTime(s.last_success)}}</template>
       </span>
+      <span v-if="!data.sources.length">当前范围暂无已标注领域的采集记录。</span>
     </div>
-    <p v-for="s in data.sources.filter(s=>!s.ok||s.detail.includes('截断'))" :key="s.source" class="error">{{s.source}} · {{s.detail}}</p>
+    <p v-for="s in data.sources.filter(s=>!s.ok||s.detail?.includes('截断'))" :key="s.source" class="error">{{s.source}} · {{s.detail}}</p>
     <div class="filters">
       <input class="field" type="search" aria-label="搜索原始记录" v-model="term" placeholder="搜索英文标题或摘要…"/>
       <select v-model="channel" aria-label="数据来源" class="field">

@@ -16,6 +16,14 @@ export function useTasks() {
   const revision = ref(0)
   let timer: number | undefined
   let requestNumber = 0
+  // A scheduled collection may start and finish while this tab stays in front.
+  // Poll the small local status response, and fetch reports only on a new run.
+  function schedule(delay: number) {
+    timer = window.setTimeout(() => {
+      if (!document.hidden && !starting.value) void loadStatus()
+      else schedule(60000)
+    }, delay)
+  }
 
   async function loadStatus(force = false) {
     const current = ++requestNumber
@@ -31,11 +39,11 @@ export function useTasks() {
       if (!snapshot.running) {
         if (force || changed) refresh.value++
         if (changed) revision.value++
-      } else {
-        timer = window.setTimeout(() => loadStatus(), 2500)
       }
     } catch (cause) {
       if (current === requestNumber) error.value = explain(cause)
+    } finally {
+      if (current === requestNumber) schedule(!error.value && status.value?.running ? 2500 : 60000)
     }
   }
   async function run(task: TaskRequest) {
@@ -54,14 +62,17 @@ export function useTasks() {
     }
   }
   function onFocus() { if (!starting.value) void loadStatus(true) }
+  function onVisible() { if (!document.hidden && !starting.value) void loadStatus() }
   onMounted(() => {
     void loadStatus()
     window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisible)
   })
   onUnmounted(() => {
     requestNumber++
     window.clearTimeout(timer)
     window.removeEventListener('focus', onFocus)
+    document.removeEventListener('visibilitychange', onVisible)
   })
   return { status, error, taskError, busy, canAnalyze, outdated, provider, loadStatus, run, refresh, revision }
 }

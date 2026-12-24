@@ -47,7 +47,8 @@ const visible = computed(() => props.cases
         </dl>
         <div class="mk-links">
           <SourceLink v-for="(url, i) in item.urls" :key="url" :url="url">来源 {{i + 1}}</SourceLink>
-          <SaveExperiment :title="item.name" :url="item.urls[0]" :note="item.test"/>
+          <SaveExperiment :title="item.name" :origin="'income/'+item.name" :note="item.test"
+                          :evidence="item.urls.map((url,i) => ({url,title:item.name+' · 来源 '+(i+1)}))"/>
         </div>
       </div>
     </details>

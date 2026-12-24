@@ -86,14 +86,15 @@ function fields(el,pairs){let dl=add(el,'dl','');for(let [k,v] of pairs){add(dl,
 function ideas(){
  const head=panel('产品机会库',data.mirror?'此处展示日报记录的阶段。本机浏览器里的笔记和手动标记未上传。':'阶段与笔记保存在当前浏览器。更换设备或路径前请导出。验证实验中的数字是预设门槛。')
  const stages=['待调查','值得验证','准备开发','已放弃'],key='radar.v1.ideas'
- let state={}
- if(!data.mirror)try{state=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+ const copy=data.mirror?null:legacyBook(key,{},v=>v&&typeof v==='object'&&!Array.isArray(v)&&
+  Object.values(v).every(x=>x&&typeof x.note==='string'&&typeof x.stage==='string'))
+ let state=copy?.value||{}
  const toolbar=add(head,'div','','filters'),stage=select(toolbar,'阶段',['全部阶段',...stages],draw)
  const save=add(toolbar,'button','导出进度','action'),load=add(toolbar,'button','导入进度','action'),msg=add(toolbar,'small','')
  const file=add(toolbar,'input','');file.type='file';file.accept='.json';file.hidden=true
  if(data.mirror){save.remove();load.remove();file.remove()}
  function persist(){
-  try{localStorage.setItem(key,JSON.stringify(state));msg.textContent='已保存至本机'}catch{msg.textContent='无法本地保存，请导出'}
+  try{copy.save(state);msg.textContent='已保存至旧版浏览器副本'}catch{msg.textContent='未保存。请先导出改动，再刷新核对其他窗口。'}
  }
  save.onclick=()=>{let a=document.createElement('a');a.download='radar-notes.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  load.onclick=()=>file.click()

@@ -28,14 +28,38 @@ class ValidationTest(unittest.TestCase):
            ('sample@example.invalid','unused','friend','','','Maybe',0,unixepoch('now','-31 days'));
         """)
         rows=[dict(r) for r in self.db.execute(v.QUERY)]
-        self.assertEqual([r['channel'] for r in rows],['reddit','unknown'])
+        self.assertEqual([r['channel'] for r in rows],['reddit','github','unknown'])
+        self.assertEqual([rows[1][k] for k in ['visits','finished','orphan_sessions']],[0,0,1])
         self.assertEqual([rows[0][k] for k in ['visits','started','finished']],[1,1,1])
-        self.assertEqual([rows[1][k] for k in ['visits','signups','feedback','testers','yes_19']],[0,1,1,1,1])
+        self.assertEqual([rows[2][k] for k in ['visits','signups','feedback','testers','yes_19']],[0,1,1,1,1])
         self.assertNotIn('private text',json.dumps(rows))
         self.assertNotIn('example.invalid',json.dumps(rows))
         self.assertEqual(self.db.total_changes,7)
         snap=v.validate({'rows':rows,'synced':'2026-12-22T10:00:00+08:00'})
         self.assertEqual(snap['rows'],rows)
+
+    def test_report_and_daily_funnel_agree(self):
+        self.db.executescript("""
+          INSERT INTO events VALUES
+           ('s1','view','reddit',unixepoch('now','-1 day')),
+           ('s1','demo_start','github',unixepoch()),
+           ('s2','demo_start','reddit',unixepoch()),
+           ('s2','demo_complete','reddit',unixepoch()),
+           ('s3','view','reddit',unixepoch('now','+8 hours','start of day','-29 days','-8 hours','-1 second'));
+          INSERT INTO requests VALUES
+           ('sample@example.invalid','unused','reddit','','','Maybe',1,unixepoch());
+        """)
+        rows=[dict(r) for r in self.db.execute(v.QUERY)]
+        report=[dict(r) for r in self.db.execute((v.PROJECT/'report.sql').read_text())]
+        self.assertEqual(len(report),1)
+        self.assertEqual(report[0],dict(channel='reddit',visits=1,started=1,finished=0,pricing=0,
+                                        signups=1,testers=1,yes_19=0,orphan_sessions=1))
+        for key,count in report[0].items():
+            if key!='channel':
+                self.assertEqual(sum(r[key] for r in rows if r['channel']=='reddit'),count)
+        rows[0].pop('orphan_sessions')
+        snap=v.validate(dict(rows=rows,synced='2026-12-22T10:00:00+08:00'))
+        self.assertEqual(snap['rows'][0]['orphan_sessions'],0)
 
     def test_failure_preserves_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:

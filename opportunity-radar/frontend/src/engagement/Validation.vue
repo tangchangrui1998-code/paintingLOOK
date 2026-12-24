@@ -32,8 +32,7 @@ const columns = ['渠道','访问','启动','完成','看过价格区','预约',
 const tags = ['reddit','discord','x','github','forum','friend']
 const flags = {qualified:'有效访谈', loss:'说出实际损失', trial:'愿提供去敏清单', accepted:'看过报告后接受 $19'}
 type Interview = {id:number; note:string} & Partial<Record<keyof typeof flags,boolean>>
-const {records:notes, warning, locked} = autosave<Interview[]>('radar.reelpreflight.interviews.v1', [],
-  all => Array.isArray(all) && all.every(x => x && typeof x.note === 'string' && Number.isInteger(x.id)))
+const {records:notes, warning, locked} = autosave<Interview[]>('interviews', [])
 const progress = computed(() => {
   const valid = notes.value.filter(n => n.qualified)
   const passed = valid.length >= 5 && valid.filter(x=>x.loss).length >= 3 && valid.filter(x=>x.trial).length >= 2 && valid.some(x=>x.accepted)
@@ -106,7 +105,8 @@ const matches = computed(() => {
           </tr></tbody>
         </table>
         <p v-else class="eg-gap">该时段没有记录。</p>
-        <p class="eg-caption eg-gap">按标签页会话统计，可能包含自测。预约按保留的邮箱去重，未验证邮箱归属。两者独立计数，比值仅供参考。</p>
+        <p class="eg-caption eg-gap">按北京时间统计有访问记录的标签页会话，可能包含自测。预约按保留的邮箱去重，未验证邮箱归属。两者独立计数，比值仅供参考。</p>
+        <p v-if="numbers.orphan_sessions" class="eg-caption eg-gap">另有 {{numbers.orphan_sessions}} 个会话缺少访问记录，未计入演示和价格区统计。</p>
         <div class="eg-soft eg-gap">
           <div class="eg-flex"><strong>预约反馈</strong><span>愿意 {{numbers.yes_19}}</span><span>考虑 {{numbers.maybe}}</span><span>拒绝 {{numbers.no}}</span><span>未答 {{numbers.signups-numbers.yes_19-numbers.maybe-numbers.no}}</span></div>
           <p class="eg-caption">填写经历 {{numbers.feedback}} 份。此处只显示汇总。口头试价不计成交，也不计入下方访谈。</p>
@@ -120,7 +120,7 @@ const matches = computed(() => {
 
     <section class="eg-panel">
       <div class="between"><h2>访谈记录</h2><span class="badge watch">{{progress.message}}</span></div>
-      <p class="eg-caption eg-gap">只记录近 30 天实际批量生成过视频的创作者。每人一条，以匿名编号记录，避免填写邮箱、客户名和文件路径。仅保存在当前浏览器。</p>
+      <p class="eg-caption eg-gap">只记录近 30 天实际批量生成过视频的创作者。每人一条，以匿名编号记录，避免填写邮箱、客户名和文件路径。保存在本机数据库。</p>
       <div class="eg-strip eg-gap">
         <div v-for="[label,n,target] in progress.fields" :key="label" class="eg-stat">
           <span class="eg-caption">{{label}}</span>
@@ -130,9 +130,9 @@ const matches = computed(() => {
       </div>
       <details v-for="row in notes" :key="row.id" :open="added === row.id" class="eg-row">
         <summary>访谈 {{String(row.id).padStart(2,'0')}}　{{row.note.slice(0,40)||'待补充'}}</summary>
-        <div class="eg-flex"><label v-for="(label,key) in flags" :key="key"><input type="checkbox" v-model="row[key]">{{label}}</label></div>
-        <textarea class="eg-gap" v-model="row.note" aria-label="访谈笔记" rows="3" placeholder="上次跑了多少条？怎么核对？哪里出错？损失多少时间？现有脚本解决了什么？"></textarea>
-        <button class="text-btn eg-err" @click="remove(row)">删除这条记录</button>
+        <div class="eg-flex"><label v-for="(label,key) in flags" :key="key"><input type="checkbox" v-model="row[key]" :disabled="locked">{{label}}</label></div>
+        <textarea class="eg-gap" v-model="row.note" :disabled="locked" aria-label="访谈笔记" rows="3" placeholder="上次跑了多少条？怎么核对？哪里出错？损失多少时间？现有脚本解决了什么？"></textarea>
+        <button class="text-btn eg-err" :disabled="locked" @click="remove(row)">删除这条记录</button>
       </details>
       <p v-if="warning" role="alert" class="eg-gap eg-warn">{{warning}}</p>
       <div class="eg-flex eg-gap">

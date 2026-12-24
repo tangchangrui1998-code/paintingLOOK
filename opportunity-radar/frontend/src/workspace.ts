@@ -25,8 +25,10 @@ export interface WorkspaceData extends MarketData, Omit<Dataset, 'leads' | 'toda
   generated: string
   leads: (Lead & {published:string; source:string})[]
   reviews: Daily[]
+  skipped_reviews?: string[]
   research: Publication[]
-  sources: {source:string; ok:number; started:string; detail:string; added:number; examined:number}[]
+  sources: {source:string; ok:number; started:string; detail:string; added:number; examined:number
+    domain?:string | null; last_success?:string | null}[]
   weekly: [string,string][]
   discovery: MarketData['discovery'] & {repos:Repository[]}
 }

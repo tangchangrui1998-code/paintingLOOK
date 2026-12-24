@@ -79,6 +79,24 @@ __RESEARCH_CSS__
 const $=id=>document.getElementById(id), data=JSON.parse($('payload').textContent)
 function add(el,tag,text,cls=''){let n=document.createElement(tag);n.textContent=text;n.className=cls;el.append(n);return n}
 function link(el,label,url){let a=add(el,'a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
+// The original snapshot keeps an independent, browser-only copy. Protect it against stale editors.
+function legacyBook(key, initial, valid){
+ let original, value=initial, locked=false
+ try{
+  original=localStorage.getItem(key)
+  if(original!==null){
+   const parsed=JSON.parse(original)
+   if(!valid(parsed))throw Error()
+   value=parsed
+  }
+ }catch{locked=true}
+ return {value,save(next){
+  if(locked||localStorage.getItem(key)!==original||!valid(next))throw Error('stale')
+  const raw=JSON.stringify(next)
+  localStorage.setItem(key,raw)
+  original=raw
+ }}
+}
 function time(s){return new Date(Date.parse(s)+8*3600000).toISOString().slice(0,16).replace('T',' ')}
 const last = Date.parse(data.clock)
 const recent=(l,d)=>Date.parse(l.published)>=last-d*86400000

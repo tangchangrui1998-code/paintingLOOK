@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { saving } from '../notebooks'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { sourceUrl } from '../market/types'
 import { autosave, bjTime, byChannel, groups, revealTicket, site, totals, useSnapshot, type Dataset, type Discussion } from './shared'
 import Glyph from '../components/Glyph.vue'
 import DraftBox from './DraftBox.vue'
 import CopyText from './CopyText.vue'
-import { useHandoff } from './handoff'
+import { targetKey, useHandoff } from './handoff'
 import { domain, inScope, isProjectScope } from '../domains'
 
 const props = defineProps<{data: Dataset}>()
@@ -13,15 +14,23 @@ const {snapshot} = useSnapshot(() => props.data)
 const {data:handoff, picks, tracked, error:handoffError, refresh:refreshHandoff}=useHandoff()
 const stages = ['待处理','准备交流','已回复','收到回应','已跳过']
 type Entry = Partial<Record<'draft' | 'invite' | 'stage' | 'notes',string>>
-const {records, warning, locked} = autosave<Record<string, Entry>>('radar.reelpreflight.outreach.v1', {},
-  data => data && typeof data === 'object' && !Array.isArray(data) &&
-    Object.values(data).every(x => x && typeof x === 'object' && !Array.isArray(x) &&
-      [x.draft,x.invite,x.notes,x.stage].every(v => v === undefined || typeof v === 'string')))
+const {records, warning, locked, storageError} = autosave<Record<string, Entry>>('outreach', {})
 const items = computed(() => props.data.outreach || [])
 const selected = ref('')
 const list = ref<HTMLElement>()
 const details = ref<HTMLElement>()
-const entry = (x:Discussion) => records.value[x.url] || {}
+// Edit an existing mixed-case record in place. Never fork a second copy.
+const aliases = computed(()=>{
+  const index = new Map<string,string>()
+  for (const url of Object.keys(records.value)) index.set(targetKey(url),url)
+  return index
+})
+function recordKey(url:string) {
+  const key = targetKey(url)
+  return records.value[key] ? key : aliases.value.get(key) || key
+}
+const entryFor = (url:string):Entry => records.value[recordKey(url)] || {}
+const entry = (x:Discussion) => entryFor(x.url)
 function stageOf(x:Discussion) {
   const stage = entry(x).stage ?? ''
   const thread=tracked(x.url)
@@ -29,7 +38,7 @@ function stageOf(x:Discussion) {
   return stages.includes(stage) ? stage : stages[0]
 }
 const ready = computed(()=>picks.value.filter(p=>inScope(p.domain) && ![p.post,p.target].some(url=>
-  ['已回复','已跳过','收到回应'].includes(records.value[url]?.stage || ''))))
+  ['已回复','已跳过','收到回应'].includes(entryFor(url).stage || ''))))
 const pending = (x:Discussion) => stages.indexOf(stageOf(x)) < 2
 const filters = reactive({term:'', period:'近 7 天', channel:'', intent:'', priority:'', stage:''})
 function reset(key = '') {
@@ -68,8 +77,8 @@ function pick(x:Discussion, paging = false) {
 const saved = ref(false)
 function edit(field:keyof Entry, value?:string) {
   const x = item.value
-  if (locked || !x) return
-  records.value[x.url] = {...entry(x),[field]:value}
+  if (locked.value || !x) return
+  records.value[recordKey(x.url)] = {...entry(x),[field]:value}
   saved.value = true
 }
 const yesterday = computed(() => new Date(Date.parse(props.data.today)-86400000).toISOString().slice(5,10))
@@ -86,7 +95,7 @@ const metrics = computed(() => {
 const checkedReply = computed(() => {
   const x = item.value
   if (!x || thread.value || x.channel !== 'Reddit' || x.action === '仅研究') return
-  return ready.value.find(p => p.target === x.url.toLowerCase())
+  return ready.value.find(p => p.target === targetKey(x.url))
 })
 const draftTitle = computed(() => {
   if (thread.value) return '跟进状态'
@@ -230,7 +239,7 @@ function invite(x: Discussion) {
       <button class="btn" @click="reset()">查看近 30 天全部讨论</button>
     </div>
     <div class="between">
-      <small role="status" :class="{error:warning}">{{warning || (saved ? '已保存至本机浏览器 · 未向外发送' : '进度和草稿只保存在当前浏览器。请勿填写个人联系方式。')}}</small>
+      <small role="status" :class="{error:warning}">{{warning || storageError || (saving ? '正在保存…' : saved ? '已保存到本机数据库 · 未向外发送' : '进度和草稿保存在本机数据库。请勿填写个人联系方式。')}}</small>
       <small>优先级按场景与时效判断，不能推断用户数或付费意愿。</small>
     </div>
     </template>

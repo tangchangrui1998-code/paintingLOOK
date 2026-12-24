@@ -1,11 +1,17 @@
 import { onUnmounted, reactive } from 'vue'
 import { api, ApiError, explain, type Observation, type Review } from './api'
 
+const activeEditors = new Set<ReadonlyMap<number, Review>>()
+export function hasUnsavedReviews() {
+  return [...activeEditors].some(drafts => drafts.size > 0)
+}
+
 // Drafts and writes outlive the details panel when switching between observations.
 export function useReviews(onSaved: (updated: Observation) => void, onConflict: (id: number) => Promise<void>) {
   const drafts = reactive(new Map<number, Review>())
   const saving = reactive(new Set<number>())
   const errors = reactive(new Map<number, string>())
+  activeEditors.add(drafts)
 
   function edit(id: number, value?: Review) {
     if (saving.has(id)) return
@@ -38,7 +44,10 @@ export function useReviews(onSaved: (updated: Observation) => void, onConflict: 
     }
   }
   window.addEventListener('beforeunload', warnUnsaved)
-  onUnmounted(() => window.removeEventListener('beforeunload', warnUnsaved))
+  onUnmounted(() => {
+    activeEditors.delete(drafts)
+    window.removeEventListener('beforeunload', warnUnsaved)
+  })
 
   return { drafts, saving, errors, edit, save }
 }

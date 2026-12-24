@@ -11,16 +11,13 @@ import re
 import stat
 import sys
 import threading
-from urllib.parse import urlsplit
 
 from .common import ROOT, TZ, write
 from .collectors import reddit_replies
 from .store.categories import DOMAINS
+from .reddit_links import comment_links, postlink
 
 NAME = re.compile(r"reelpreflight-watch-([0-9]{3,9})\.json")
-THREAD = r"/r/([a-zA-Z0-9_]{1,32})/comments/([a-zA-Z0-9]{1,32})"
-POST = re.compile(THREAD + r"(?:/([\w-]+))?/?")
-COMMENT = re.compile(THREAD + r"/[\w-]+/([a-zA-Z0-9]{1,32})/?")
 STATES = ("ok", "partial", "unavailable", "locked", "deleted")
 CHECK_LOCK = threading.Lock()
 MAX_SIZE = 2_000_000
@@ -54,29 +51,10 @@ def _time(value):
     return when.astimezone(TZ).isoformat(timespec="seconds")
 
 
-def _reddit_link(value, pattern):
-    """Accept only explicit Reddit permalinks. Never follow redirects or store share metadata."""
-    if not isinstance(value, str) or len(value) > 2048 or re.search(r"[\s\\\x00-\x1f<>]", value):
-        raise ValueError("use Reddit permalink")
-    url = urlsplit(value)
-    match = pattern.fullmatch(url.path)
-    if (url.scheme != "https" or not match or
-            url.netloc.lower() not in ("reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com")):
-        raise ValueError("use Reddit permalink")
-    sub, thread, tail = match.groups()
-    return f"https://www.reddit.com/r/{sub.lower()}/comments/{thread.lower()}/", tail
-
-
-def postlink(value):
-    base, slug = _reddit_link(value, POST)
-    if slug and slug.lower() == "comment":
-        raise ValueError("missing comment id")
-    return base
-
-
-def comment_links(value):
-    base, comment = _reddit_link(value, COMMENT)
-    return base, base + "comment/" + comment.lower() + "/"
+def _draft_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", value):
+        raise ValueError("invalid draft id")
+    return value
 
 
 def permalink(value, post=None):
@@ -168,6 +146,7 @@ def _project(data, today):
         raise ValueError("invalid pause")
     finished = bool(checks and checks[0]["status"] in ("locked", "deleted"))
     return dict(id=data["id"], kind=kind, domain=domain, topic=_text(data["topic"], 120, required=True),
+                draft_id=_draft_id(data["draft_id"]) if kind == "post" and "draft_id" in data else "",
                 comment_url=url, post_url=post, parent_url=parent,
                 verified_at=_time(data["verified_at"]) if data.get("verified_at") else "",
                 visibility=_text(data.get("visibility", "")), baseline=_text(data.get("baseline", "")),
@@ -234,8 +213,10 @@ def _save(path, data):
     write(path, raw)
 
 
-def _unique_url(root, url, *, new_root=False):
+def _unique_url(root, url, *, new_root=False, draft_id=None):
     for item in inbox(root)["threads"]:
+        if draft_id and item["draft_id"] == draft_id:
+            raise Duplicate("draft already tracked")
         if url == item["comment_url"] or any(x["url"] == url for x in item["mine"]):
             raise Duplicate("already tracked")
         # A whole-post watch covers every branch. Multiple comment-only roots are still fine.
@@ -303,16 +284,22 @@ def change(root, payload, *, parent_url=""):
     op = payload.get("action")
     add = {"topic", "day", "url", "until"}
     fields = {"add": add, "add_post": add | {"domain"},
+              "link_post": {"id", "url", "domain", "draft_id"},
               "continue": {"id", "day", "url", "note"},
               "pause": {"id", "paused"}, "extend": {"id", "until"},
               "read": {"id", "keys"}, "check": {"id"}}
     if op == "add" and "domain" in payload:
         fields["add"].add("domain")
+    if op == "add_post" and "draft_id" in payload:
+        fields["add_post"].add("draft_id")
+    if op == "continue" and "until" in payload:
+        fields["continue"].add("until")
     if not isinstance(op, str) or op not in fields or set(payload) != fields[op] | {"action"}:
         raise ValueError("unknown command")
     if "domain" in payload and payload["domain"] not in DOMAINS:
         raise ValueError("unknown domain")
     ident = payload.get("id")
+    draft_id = _draft_id(payload["draft_id"]) if "draft_id" in payload else None
     if op == "check":
         _check(root, ident)
     else:
@@ -325,7 +312,7 @@ def change(root, payload, *, parent_url=""):
                     url = postlink(payload["url"])
                 else:
                     post, url = comment_links(payload["url"])
-                _unique_url(root, url, new_root=True)
+                _unique_url(root, url, new_root=True, draft_id=draft_id)
                 first = _date(payload["day"])
                 if first > today or _date(payload["until"]) < today:
                     raise ValueError("invalid dates")
@@ -337,12 +324,24 @@ def change(root, payload, *, parent_url=""):
                             checks=[], seen_reply_urls=[])
                 if op == "add_post":
                     data["kind"] = "post"
+                    # Save the association in the same atomic file as the new watch.
+                    # A failed notebook save can then be repaired without reposting.
+                    if draft_id:
+                        data["draft_id"] = draft_id
                 elif parent_url:
                     data["parent_url"] = permalink(parent_url, post)
             else:
                 path, data = _get(root, ident)
                 obj = _project(data, today)
-                if op == "pause":
+                if op == "link_post":
+                    if (obj["kind"] != "post" or obj["post_url"] != postlink(payload["url"])
+                            or obj["domain"] != payload["domain"]):
+                        raise ValueError("post mismatch")
+                    if (obj["draft_id"] and obj["draft_id"] != draft_id or
+                            any(t["id"] != ident and t["draft_id"] == draft_id for t in inbox(root)["threads"])):
+                        raise Duplicate("post or draft already linked")
+                    data["draft_id"] = draft_id
+                elif op == "pause":
                     if type(payload["paused"]) is not bool:
                         raise ValueError("expected bool")
                     data["paused"] = payload["paused"]
@@ -356,6 +355,13 @@ def change(root, payload, *, parent_url=""):
                     if (not obj["posted_day_bjt"] <= payload["day"] <= today.isoformat()
                             or url == obj["parent_url"] or any(x["url"] == url for x in obj["replies"])):
                         raise ValueError("invalid continuation")
+                    if "until" in payload:
+                        # Only an explicit opt-in can renew an expired, open discussion.
+                        # Recheck under the lock in case another window paused it.
+                        if (obj["paused"] or _date(obj["until"]) >= today or _date(payload["until"]) < today
+                                or (obj["checks"] and obj["checks"][0]["status"] in ("locked", "deleted"))):
+                            raise ValueError("cannot renew discussion")
+                        data["until"] = payload["until"]
                     data.setdefault("mine", []).append(dict(url=url, day=_date(payload["day"]).isoformat(),
                                                             note=_text(payload["note"], 300)))
                 elif op == "read":

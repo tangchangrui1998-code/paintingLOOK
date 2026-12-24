@@ -4,8 +4,7 @@ import CopyText from './CopyText.vue'
 import { notebook, revealTicket, useNotice } from './shared'
 import { labels, closed, open, seed, rehearsal, validate, validDate, promptFor, suggestion, privateText, type Follow } from './follow'
 
-const {records, warning, locked, commit} = notebook<Follow[]>('radar.reelpreflight.followup.v1', [seed],
-  rows => Array.isArray(rows) && rows.every(validate) && new Set(rows.map(x=>x.id)).size === rows.length)
+const {records, warning, locked, commit} = notebook<Follow[]>('followup', [seed])
 const examples = ref(rehearsal())
 const demo = ref(false)
 const now = ref(Date.now())
@@ -124,7 +123,7 @@ function save() {
     editor.value?.close()
     selected.value = record.id
     filter.value = 'all'
-    flash(demo.value?'只更改了虚构演练':'已保存至本机，未发送')
+    flash(demo.value?'只更改了虚构演练':'已更新笔记，未发送')
   } catch (e) { error.value = (e as Error).message }
 }
 function refreshDay() { now.value = Date.now() }
@@ -201,7 +200,7 @@ onUnmounted(pause)
         <button id="reset" class="btn" @click="changeMode(demo)">查看全部</button>
       </div>
       <div class="between">
-        <small>{{demo?'演练与实际记录分开，刷新即复原。':'仅本浏览器保存 · 打开页面时提醒 · 不自动联系任何人'}}</small>
+        <small>{{demo?'演练与实际记录分开，刷新即复原。':'本机数据库保存 · 打开页面时提醒 · 不自动联系任何人'}}</small>
         <button v-if="demo" id="restart" class="text-btn" @click="changeMode(true,true)">重置演练</button>
         <a class="text-btn" href="#outreach">返回获客中心 →</a>
       </div>
@@ -237,7 +236,7 @@ onUnmounted(pause)
           <label v-show="!closed(editing)">下一步<input id="next" :required="!closed(editing)" maxlength="200" v-model="editing.next" placeholder="例如，先检查虚构样例能否正确导出"></label>
           <label id="draftField" v-show="open(editing)">英文草稿（可选）<textarea id="draft" rows="3" maxlength="800" lang="en" v-model="editing.draft"></textarea></label>
           <div class="between">
-            <small>{{closed(editing)?'保存后撤销待办和草稿。':editing.action==='wait'?'不设提醒，保存后移除草稿。':demo?'仅演练，不写入本机记录。':'仅保存在当前浏览器，不会发送。'}}</small>
+            <small>{{closed(editing)?'保存后撤销待办和草稿。':editing.action==='wait'?'不设提醒，保存后移除草稿。':demo?'仅演练，不写入本机记录。':'保存在本机数据库，不会发送。'}}</small>
             <button class="btn primary" type="submit">确认保存</button>
           </div>
           <p v-if="error" id="error" role="alert" class="error">{{error}}</p>

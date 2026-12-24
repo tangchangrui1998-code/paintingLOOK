@@ -82,7 +82,7 @@ details>*+*{margin-top:8px}.error{color:var(--red);font-size:14px}.error:empty{d
 </article>
 <div class="blank" id="blank" hidden><h2>这里暂时没有记录</h2><p class="quiet">可以换个筛选条件，或用虚构案例试一遍。</p><button id="reset" class="plain">查看全部</button></div>
 </div>
-<footer><span id="privacy"></span><button class="copy" id="restart" hidden>重置演练</button><a id="report" href="research/2026-12-23-community/index.html#try">查看实验设计 ↗</a></footer>
+<footer><span id="privacy"></span><button id="export-notes" class="copy">导出跟进笔记</button><button class="copy" id="restart" hidden>重置演练</button><a id="report" href="research/2026-12-23-community/index.html#try">查看实验设计 ↗</a></footer>
 <div role="status" id="notice" hidden></div>
 <noscript>请启用 JavaScript 使用本地跟进清单。</noscript>
 </main>
@@ -165,6 +165,13 @@ try{
  locked=true;records=[]
  warn('无法读取本机记录，已停止写入以保护原数据。请检查浏览器存储，或切到虚构演练。')
 }
+$('export-notes').onclick=()=>{
+ if(locked||demo)return
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'radar.notebooks.v1',books:{followup:records}})],{type:'application/json'}))
+ a.download='radar-private-followup.json'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
 function commit(list){
  if(!list.every(validate))throw Error('请检查主题、笔记、下一步和日期。')
  if(demo){examples=list;return}
@@ -224,6 +231,7 @@ function render(){
  $('day').textContent=(demo?'演练日 · ':'北京时间 · ')+displayedDay
  $('summary').textContent=demo?'虚构笔记，修改只保留到本页关闭。':pending.length?
   (due.length?'先处理 '+due.length+' 条到期承诺。':'今天没有到期承诺。')+(pending.length>due.length?'还有 '+(pending.length-due.length)+' 条待办。':''):'今天没有待处理的事项。'
+ $('export-notes').hidden=demo||locked
  $('privacy').textContent=demo?'演练与实际记录分开，刷新即复原。':'仅本浏览器保存 · 打开页面时提醒 · 不自动联系任何人'
  $('demo').setAttribute('aria-pressed',demo)
  $('mine').setAttribute('aria-pressed',!demo)

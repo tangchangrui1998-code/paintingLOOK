@@ -59,6 +59,15 @@ class QueueTest(unittest.TestCase):
         self.assertEqual(entry['priority'],'高')
         self.assertNotIn('?',entry['url'])
 
+    def test_canonical_reddit_discovery_matches_handoff_but_keeps_comment_identity(self):
+        first = 'https://old.reddit.com/r/GoogleFlow/comments/AbC/a_title/Comment1/?utm=ignored'
+        alt = 'https://m.reddit.com/r/googleflow/comments/abc/comment/comment1/'
+        other = alt.replace('comment1','comment2')
+        discussions = rows(cases=[case(first),case(alt),case(other)])
+        self.assertEqual([(r['community'],r['url']) for r in discussions], [
+            ('r/googleflow','https://www.reddit.com/r/googleflow/comments/abc/comment/'+key+'/')
+            for key in ('comment1','comment2')])
+
     def test_admission_and_clock(self):
         for dt in ('2026-11-22','2026-12-23','not-a-date'):
             self.assertFalse(rows(cases=[case(date=dt)]))

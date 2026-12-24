@@ -18,9 +18,13 @@ const error = ref('')
 const category = ref('未分类')
 const submitted = ref(false), checkLink = ref(false), dirty = ref(false)
 const {data, busy, change} = props.inbox
+const renew = ref(false)
+const expired = computed(()=>mode.value==='continue' && current.value && !current.value.paused &&
+  current.value.until < (data.value?.today || '') && !['locked','deleted'].includes(current.value.checks[0]?.status))
+const extending = computed(()=>expired.value && renew.value)
 const categories = computed(()=>Array.from(new Set([...domainNames.value, category.value, '未分类'])))
 const link = computed(()=>commentLink(url.value, data.value?.threads || [], current.value))
-const submitLabel = computed(()=>mode.value!=='extend' ? '保存到本机'
+const submitLabel = computed(()=>extending.value ? '保存并续期' : mode.value!=='extend' ? '保存到本机'
   : current.value?.active ? '保存期限' : '保存并恢复跟踪')
 const issues = computed(()=>{
   const today = data.value?.today || ''
@@ -37,10 +41,11 @@ const issues = computed(()=>{
     else if (current.value && day.value<current.value.posted_day_bjt)
       fields.day = current.value.kind==='post' ? '不能早于发帖日期。' : '不能早于最初的回复日期。'
   }
-  if (mode.value!=='continue') {
+  if (mode.value!=='continue' || extending.value) {
     if (!validDate(until.value)) fields.until = '请填写截止日期。'
     else if (until.value<today) fields.until = '截止日不能早于今天。'
-  } else if (privateText(note.value)) fields.note = privacy
+  }
+  if (mode.value==='continue' && privateText(note.value)) fields.note = privacy
   return fields
 })
 const linkError = computed(()=>(submitted.value || (checkLink.value && url.value)) && issues.value.url)
@@ -48,6 +53,7 @@ const linkError = computed(()=>(submitted.value || (checkLink.value && url.value
 async function open(action:typeof mode.value, item?:Thread) {
   if (!data.value || busy.value || dialog.value?.open) return
   mode.value = action
+  renew.value = false
   current.value = item
   category.value = props.scope || (domain.value === 'all' ? '未分类' : domain.value)
   error.value = url.value = topic.value = note.value = ''
@@ -82,7 +88,8 @@ async function save() {
   const entry = {url:link.value.url,day:day.value}
   const action:Change = mode.value==='add'
     ? {action:'add', ...entry, topic:topic.value.trim(), until:until.value, domain:category.value}
-    : mode.value==='continue' ? {action:'continue', id, ...entry, note:note.value.trim()}
+    : mode.value==='continue' ? {action:'continue', id, ...entry, note:note.value.trim(),
+                                ...(extending.value ? {until:until.value} : {})}
     : {action:'extend', id, until:until.value}
   try {
     const result = await change(action)
@@ -134,6 +141,11 @@ async function save() {
               </label>
             </div>
           </fieldset>
+          <div v-if="mode==='continue' && current && !current.active">
+            <p v-if="expired">跟踪已于 {{current.until}} 到期。仅保存追问不会恢复每日核查。</p>
+            <p v-else>{{current.paused?'跟踪已暂停':'讨论已结束'}}，保存追问后仍不纳入每日核查。</p>
+            <label v-if="expired" class="renew"><input type="checkbox" v-model="renew">续期并恢复每日核查</label>
+          </div>
           <div class="dates">
             <div v-if="mode!=='extend'" class="control">
               <label for="reply-day">{{mode==='add'?'回复日期':'追问日期'}}</label>
@@ -141,7 +153,7 @@ async function save() {
                 :aria-invalid="submitted && !!issues.day" aria-describedby="day-hint">
               <p v-if="submitted && issues.day" id="day-hint" class="problem">{{issues.day}}</p>
             </div>
-            <div v-if="mode!=='continue'" class="control">
+            <div v-if="mode!=='continue' || extending" class="control">
               <label for="reply-until">跟踪至<span>（含当日）</span></label>
               <input id="reply-until" type="date" v-model="until" required :min="data?.today"
                 :aria-invalid="submitted && !!issues.until" aria-describedby="until-hint">
@@ -159,7 +171,7 @@ async function save() {
       <footer>
         <p v-if="error" role="alert" class="problem">{{error}}</p>
         <div class="dialog-actions">
-          <p><Glyph name="clock"/>{{mode==='continue'?'仅记录，不发帖或延期':'每天 09:00 核查 · 北京时间'}}</p>
+          <p><Glyph name="clock"/>{{mode==='continue' && !extending?'仅记录，不发帖或延期':'每天 09:00 核查 · 北京时间'}}</p>
           <button type="button" class="btn" :disabled="!!busy" @click="close">取消</button>
           <button class="btn primary" :disabled="!!busy">{{busy?'正在保存…':submitLabel}}</button>
         </div>
@@ -191,6 +203,8 @@ p{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .control label,legend{font-size:13px;font-weight:600}
 .control label span{font-weight:400;color:var(--mute)}
 .control input{width:100%;height:40px}
+.renew{display:flex;align-items:center;gap:8px;margin-top:6px}
+.renew input{width:16px;height:16px;min-height:0;accent-color:var(--green)}
 .control :is(input,textarea){font-size:14px}
 .control :is(input,textarea)::placeholder{color:#788781;font-size:13px}
 .control [aria-invalid=true]{border-color:#c4674b;outline-color:#c4674b}

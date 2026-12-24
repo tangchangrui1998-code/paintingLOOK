@@ -201,6 +201,49 @@ class ReplyContractTest(unittest.TestCase):
         return dict(action="add_post", topic="我的模拟帖子", domain="文档与数据",
                     url=POST, day=self.day(0), until=self.day(7))
 
+    def test_draft_binding_survives_notebook_failure_and_prevents_duplicate_posts(self):
+        fields = dict(self.post_fields(), draft_id="draft-abc")
+        for invalid in ("", "../record", "x" * 161, 1):
+            self.post(400, **dict(fields, draft_id=invalid))
+        self.post(**fields)
+        first, second = self.get()["threads"]
+        self.assertEqual(second["draft_id"], "draft-abc")
+        self.post(409, **dict(fields, url=POST.replace("topic123", "other")))
+        self.post(409, **dict(fields, draft_id="another-draft"))
+        self.assertEqual(self.get()["threads"], [first, second])
+        self.assertNotIn("draft-abc", json.dumps(self.get(SUMMARY)))
+
+    def test_existing_post_can_be_linked_explicitly_but_not_reassigned(self):
+        old, post = self.post(**self.post_fields())["threads"]
+        bind = dict(action="link_post", id=post["id"], url=POST, domain=post["domain"], draft_id="shot-list")
+        for wrong in (dict(id=old["id"]), dict(domain="视频与剪辑"), dict(url=POST.replace("topic123","other"))):
+            self.post(400, **dict(bind, **wrong))
+        self.post(**bind)
+        self.post(**bind)
+        self.post(409, **dict(bind, draft_id="another-draft"))
+        self.assertEqual(self.get()["threads"][1], dict(post, draft_id="shot-list"))
+
+    def test_continuing_expired_threads_needs_opt_in_and_respects_paused_or_closed(self):
+        follow = dict(action="continue", id="001", day=self.day(0), url=BASE+"more/", note="追问")
+        self.record["until"] = self.day(-1)
+        self.store()
+        thread, = self.post(**follow)["threads"]
+        self.assertFalse(thread["active"])
+        self.assertEqual(len(thread["mine"]), 1)
+        extend = dict(follow, url=BASE+"more2/", until=self.day(7))
+        self.post(400, **dict(extend, until=self.day(-1)))
+        self.post(action="pause", id="001", paused=True)
+        self.post(400, **extend)
+        self.assertEqual(len(self.get()["threads"][0]["mine"]), 1)
+        self.post(action="pause", id="001", paused=False)
+        resumed, = self.post(**extend)["threads"]
+        self.assertTrue(resumed["active"])
+        self.assertEqual((resumed["until"], len(resumed["mine"])), (self.day(7), 2))
+        self.record["checks"] = [self.check(-1, status="locked")]
+        self.store()
+        self.post(400, **extend)
+        self.assertFalse(self.get()["threads"][0]["mine"])
+
     def test_post_root_is_distinct_and_never_exposes_share_metadata(self):
         fields = self.post_fields()
         shared = "https://old.reddit.com/r/Sample/comments/Topic123/a_title-1/?ref=private-marker#private-marker"

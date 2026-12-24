@@ -3,6 +3,8 @@ from datetime import date, datetime, timedelta, timezone
 import re
 from urllib.parse import urlsplit
 
+from ..reddit_links import target_links
+
 BJ = timezone(timedelta(hours=8))
 DAYS = 30
 # Topics describe our hypotheses. A fallback question must work even for a keyword hit.
@@ -63,14 +65,12 @@ def identify(url):
         return None
     host=p.netloc.lower()
     path=p.path.rstrip('/')
-    if host in ('www.reddit.com','reddit.com','old.reddit.com'):
-        m=re.fullmatch(r'/r/([a-z0-9_]+)/comments/([a-z0-9]+)(?:/([\w-]+))?(?:/([a-z0-9]+))?',path,re.I)
-        if m:
-            sub,post,slug,comment=m.groups()
-            if slug=='comment' and not comment:
-                return None
-            suffix='/comment/'+comment if comment else ''
-            return ('Reddit', 'r/'+sub, 'https://www.reddit.com/r/'+sub+'/comments/'+post+suffix+'/')
+    if host in ('www.reddit.com','reddit.com','old.reddit.com','m.reddit.com'):
+        try:
+            post, target = target_links(url)
+        except ValueError:
+            return None
+        return ('Reddit', 'r/'+post.split('/')[4], target)
     if host=='github.com' and re.fullmatch(r'/[\w.-]+/[\w.-]+/issues/\d+',path) and '/..' not in path:
         return ('GitHub', 'GitHub · '+path.split('/')[2], 'https://github.com'+path)
     if host=='news.ycombinator.com' and path=='/item':

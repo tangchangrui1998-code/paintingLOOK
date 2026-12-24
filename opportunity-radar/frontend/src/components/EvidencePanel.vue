@@ -15,9 +15,14 @@ function classify(event:Event) {
   emit('classify', props.item, value)
 }
 const codex = computed(() => props.item.reviews.codex)
-const original = computed<Review>(() => props.item.reviews.user || {stage: 'pending', note: '', revision: props.item.revision})
+const original = computed<Review>(() => ({
+  stage:'pending', note:'', revision:props.item.revision, ...props.item.reviews.user,
+  review_version:props.item.review_version ?? 0,
+}))
 const current = computed(() => props.draft || original.value)
 const outdated = computed(() => current.value.revision !== props.item.revision)
+const changed = computed(() => current.value.review_version !== original.value.review_version)
+const canSave = computed(() => props.draft && !props.saving && !outdated.value && !changed.value)
 const labels = { scenario: '使用场景', problem: '遇到的问题', alternative: '现有做法', payment: '支出线索' }
 const url = computed(() => {
   try {
@@ -27,9 +32,9 @@ const url = computed(() => {
 })
 function edit(change: Partial<Review>) {
   // Retain the revision first seen by the writer across polling, filtering and further edits.
-  const {stage, note, revision} = { ...current.value, ...change }
+  const {stage, note, revision, review_version} = { ...current.value, ...change }
   const clean = stage === original.value.stage && note === original.value.note && revision === original.value.revision
-  emit('draft', props.item.id, clean ? undefined : {stage, note, revision})
+  emit('draft', props.item.id, clean ? undefined : {stage, note, revision, review_version})
 }
 </script>
 
@@ -37,9 +42,10 @@ function edit(change: Partial<Review>) {
   <article class="evidence surface detail-pad">
     <div class="between">
       <span class="source">{{item.source}}<small>{{item.kind}} · {{item.date}} · 第 {{item.revision}} 版</small></span>
-      <div v-if="url" class="references">
-        <a class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">查看原文<Glyph name="open"/></a>
-        <SaveExperiment :url="url" :title="item.title" :domain="item.domain"/>
+      <div class="references">
+        <a v-if="url" class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">查看原文<Glyph name="open"/></a>
+        <SaveExperiment :url="url && item.url" :title="item.title" :domain="item.domain" :observation="item.id"
+          :identity="item.identity" :fingerprint="item.fingerprint" :revision="item.revision"/>
       </div>
     </div>
     <h2>{{ item.title }}</h2>
@@ -78,7 +84,7 @@ function edit(change: Partial<Review>) {
       <p v-else>尚无初筛结果，可先根据原文审阅。</p>
     </section>
 
-    <form @submit.prevent="!outdated && emit('save', item.id)">
+    <form @submit.prevent="canSave && emit('save', item.id)">
       <div class="between">
         <h3>我的审阅</h3>
         <small v-if="draft">草稿未保存</small>
@@ -88,19 +94,26 @@ function edit(change: Partial<Review>) {
         <span>{{ draft ? '草稿' : '上次审阅' }}基于第 {{current.revision}} 版。请核对上方第 {{item.revision}} 版原文。</span>
         <button type="button" class="text-btn" :disabled="saving" @click="edit({revision:item.revision})">已核对新版，沿用当前判断</button>
       </div>
+      <div v-if="changed" class="conflict" role="status">
+        <span>其他窗口已保存「{{stages[original.stage]}}」 · 第 {{original.revision}} 版</span>
+        <span v-if="original.note" class="latest-note">{{original.note}}</span>
+        <button type="button" class="text-btn" :disabled="saving" @click="emit('draft',item.id)">采用已保存的判断</button>
+        <button type="button" class="text-btn" :disabled="saving"
+                @click="edit({review_version:original.review_version})">已核对，保留我的草稿</button>
+      </div>
       <div class="stage-choice" role="group" aria-label="设置审阅阶段">
         <button v-for="(label, key) in stages" :key="key" type="button" class="btn" :disabled="saving"
                 :aria-pressed="current.stage === key" @click="edit({stage:key})">{{label}}</button>
       </div>
       <textarea aria-label="审阅笔记" rows="3" maxlength="2000" :disabled="saving" :value="current.note"
-                @keydown.meta.enter.prevent="draft && !outdated && emit('save',item.id)"
-                @keydown.ctrl.enter.prevent="draft && !outdated && emit('save',item.id)"
+                @keydown.meta.enter.prevent="canSave && emit('save',item.id)"
+                @keydown.ctrl.enter.prevent="canSave && emit('save',item.id)"
                 placeholder="记下判断依据、疑问或下一步验证计划…" @input="edit({note: ($event.target as HTMLTextAreaElement).value})"></textarea>
       <p v-if="error" role="alert" class="error">{{error}}</p>
       <div class="form-actions">
         <small>{{current.note.length}} / 2000</small>
         <button v-if="draft" type="button" class="text-btn" :disabled="saving" @click="emit('draft', item.id)">撤销更改</button>
-        <button class="btn primary" type="submit" title="⌘ / Ctrl + Enter 保存" :disabled="!draft || saving || outdated">{{saving ? '保存中…' : '保存审阅'}}</button>
+        <button class="btn primary" type="submit" title="⌘ / Ctrl + Enter 保存" :disabled="!canSave">{{saving ? '保存中…' : '保存审阅'}}</button>
       </div>
     </form>
     <section class="codex">
@@ -116,7 +129,7 @@ function edit(change: Partial<Review>) {
 
 <style scoped>
 .evidence{overflow-wrap:anywhere}
-.references{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.references{display:flex;min-width:0;max-width:100%;align-items:center;gap:13px;flex-wrap:wrap}
 .source,.tags,.stage-choice,.form-actions,h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .source{font-weight:600;color:var(--green);font-size:13px}
 .source small{font-weight:400}
@@ -138,6 +151,7 @@ dd{margin:0}
 .tags span{font-size:12px;background:#e0eee7;padding:2px 8px;border-radius:5px}
 .stage-choice{margin:12px 0}
 .conflict{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:12px;margin:10px 0;border-radius:8px;background:#fff5e1;color:#81530e;font-size:13px}
+.latest-note{width:100%;white-space:pre-wrap}
 .stage-choice .btn{padding:7px 13px;color:#54665f;font-size:13px}
 .stage-choice [aria-pressed=true]{border-color:var(--green);color:var(--green);background:#edf8f4}
 textarea{display:block;padding:12px;width:100%;line-height:1.65;border:1px solid #d5dfda;border-radius:8px;resize:vertical;color:inherit;min-height:76px}

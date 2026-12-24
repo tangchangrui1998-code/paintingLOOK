@@ -5,18 +5,11 @@ import re
 import sys
 
 from . import watches
+from .reddit_links import target_links
 from .common import ROOT, TZ, write
 from .store.categories import DOMAINS
 
 FILE = "data/outreach-picks.json"
-
-
-def _target(url):
-    try:
-        return watches.comment_links(url)
-    except ValueError:
-        post = watches.postlink(url)
-        return post, post
 
 
 def _pick(item, now):
@@ -25,7 +18,7 @@ def _pick(item, now):
     domain = item.get("domain", "视频与剪辑")
     if domain not in DOMAINS:
         raise ValueError("unknown domain")
-    post, target = _target(item["target"])
+    post, target = target_links(item["target"])
     checked = datetime.fromisoformat(item["checked_at"])
     if not checked.tzinfo or checked > now:
         raise ValueError("missing or future timestamp")
@@ -80,7 +73,7 @@ def register(root, item):
     """Input has been verified by the human or Codex. Do not resolve untrusted URLs here."""
     if not isinstance(item, dict) or set(item) - {"domain"} != {"url", "target", "topic", "day"}:
         raise ValueError("confirmed target and own permalink required")
-    post, target = _target(item["target"])
+    post, target = target_links(item["target"])
     url = watches.permalink(item["url"], post)
     if target == url:
         raise ValueError("cannot reply to self")
@@ -110,7 +103,10 @@ def main():
     try:
         if sys.argv[1:] == ["register"]:
             ident = register(ROOT, json.load(sys.stdin))
+            thread = next((t for t in watches.inbox(ROOT)["threads"] if t["id"] == ident), None)
             print("已登记，跟踪编号", ident)
+            if not thread or not thread["active"]:
+                print("当前未纳入每日核查。请到讨论跟进查看状态，按需调整期限或恢复跟踪。")
         elif sys.argv[1:] == ["prepare"]:
             print("已更新本机待回复清单", prepare(ROOT, json.load(sys.stdin)))
         else:

@@ -181,6 +181,25 @@ class PipelineTest(Fixture):
         with database.session(self.root) as db:
             self.assertNotIn("untrusted content", json.dumps(pipeline.status(db)))
 
+    def test_failed_review_does_not_block_sampling_or_replace_export(self):
+        self.run_job("index")
+        export = self.root / "reports/index.html"
+        previous = export.read_bytes()
+        (self.root / "reviews").mkdir()
+        bad = self.root / "reviews/2020-01-01.json"
+        bad.write_text("private-marker")
+        result = self.run_job()
+        self.assertEqual(result["status"], "partial")
+        self.assertIn("2020-01-01", result["summary"])
+        self.assertNotIn("private-marker", str(result))
+        self.assertEqual(result["added"], 2)
+        self.assertEqual(export.read_bytes(), previous)
+        with database.session(self.root) as db:
+            self.assertEqual(store.counts(db)["total"], 2)
+        bad.write_text('{"decision":"observe","coverage":"sample","items":[]}')
+        self.assertEqual(self.run_job("index")["status"], "ok")
+        self.assertNotEqual(export.read_bytes(), previous)
+
     def test_configuration_rejects_public_or_linked_file(self):
         with patch.dict("os.environ", {"DEEPSEEK_API_KEY": ""}):
             path = self.root / "data/deepseek.key"

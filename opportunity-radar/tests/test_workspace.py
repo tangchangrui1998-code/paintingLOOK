@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import validation
 from backend import config, database, store
+from backend.collectors import feeds
 from backend.common import UTC, stamp, write
 from backend.reports import snapshot
 from backend.web import api
@@ -159,9 +160,72 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(data["sources"][0]["detail"], "source failure")
         self.assertNotIn("ai", data)
 
+    def test_broken_daily_is_isolated_and_never_replaces_good_exports(self):
+        write(self.root / "dashboard.html.in", "__DATA__")
+        with database.session(self.root) as db, redirect_stdout(StringIO()):
+            self.assertEqual(snapshot.render(db, NOW, self.root, finalize=True), [])
+        for day, invalid in [("2020-01-02", "private-marker"), ("2020-01-01", '{"items":[{}]}')]:
+            write(self.root / "reviews" / (day + ".json"), invalid)
+        before = self.files()
+        for query in ("", "?domain=all", "?domain=视频与剪辑"):
+            code, data = self.request("/api/workspace" + query)
+            self.assertEqual(code, 200)
+            self.assertEqual(data["skipped_reviews"], ["2020-01-02", "2020-01-01"])
+            self.assertNotIn("private-marker", json.dumps(data))
+            self.assertEqual(len(data["leads"]), 2)
+            if not query:
+                self.assertEqual([r["date"] for r in data["reviews"]], [DAY])
+        with database.session(self.root) as db:
+            self.assertEqual(snapshot.render(db, NOW, self.root, finalize=True),
+                             ["2020-01-02", "2020-01-01"])
+        self.assertEqual(self.files(), before)
+        write(self.root / "reviews" / (DAY + ".json"), '[]')
+        code, data = self.request()
+        self.assertEqual(code, 200)
+        self.assertEqual(data["skipped_reviews"][0], DAY)
+        self.assertEqual(data["reviews"], [])
+
+    def test_old_receipts_remain_readable_before_the_first_upgraded_start(self):
+        with database.session(self.root) as db:
+            db.execute("DROP TABLE run_scopes")
+        code, status = self.request("/api/status")
+        self.assertEqual(code, 200)
+        self.assertIsNone(status["sources"][0]["domain"])
+        self.assertEqual(self.request("/api/workspace?domain=视频与剪辑")[1]["sources"], [])
+        database.initialize(self.root)
+        self.assertEqual(self.request()[1]["sources"][0]["detail"], "source failure")
+
+    def test_scoped_attempt_and_last_success_do_not_mix_domains(self):
+        def query(domain):
+            code, data = self.request("/api/workspace?domain=" + domain)
+            self.assertEqual(code, 200)
+            return data["sources"]
+
+        video, docs = "视频与剪辑", "文档与数据"
+        # The old rows in setUp have no recorded scope.
+        self.assertEqual(query(video), [])
+        first = NOW - timedelta(days=2)
+        failed = NOW - timedelta(hours=30)
+        with database.session(self.root) as db:
+            feeds.store(db, "GitHub", [], first, first, "ok", domain=video)
+            def offline(_, *, domain):
+                raise TimeoutError
+            with patch.object(feeds, "SOURCES", {"GitHub": offline}):
+                self.assertEqual(feeds.collect(db, failed, 1, domain=video), 1)
+            feeds.store(db, "GitHub", [], first, NOW, "ok", domain=docs)
+        attempt, = query(video)
+        self.assertEqual((attempt["domain"], attempt["started"], attempt["ok"], attempt["last_success"]),
+                         (video, stamp(failed), 0, stamp(first)))
+        self.assertEqual(query(docs), query("all"))
+        self.assertEqual(query(docs)[0]["last_success"], stamp(NOW))
+        self.assertEqual(self.request("/api/status")[1]["sources"][0]["domain"], docs)
+        with database.session(self.root) as db:
+            feeds.store(db, "GitHub", [], first, NOW, "all", domain="all")
+        self.assertEqual(query(video)[0]["domain"], "all")
+        self.assertEqual(query("未分类"), [])
+
     def test_bad_archive_returns_generic_service_error(self):
         for filename, body in (
-            ("reviews/" + DAY + ".json", "unparseable-private-marker"),
             ("intel/needs/" + DAY + ".jsonl", '["private-marker"]'),
             ("intel/reelpreflight.json", '[{"url":"file:///private-marker"}]'),
             ("data/scout/" + DAY + ".json", "[]"),

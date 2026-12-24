@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS observations (
 CREATE TABLE IF NOT EXISTS observation_domains (
     item_id INTEGER PRIMARY KEY REFERENCES observations(id),
     automatic TEXT NOT NULL,
-    manual TEXT
+    manual TEXT,
+    manual_version INTEGER NOT NULL DEFAULT 0
 );
 
 -- Immutable content versions. A new version invalidates only the machine draft.

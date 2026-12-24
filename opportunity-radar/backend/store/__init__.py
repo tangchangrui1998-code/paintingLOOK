@@ -32,6 +32,9 @@ def migrate(db, *, root=None):
     columns = {r["name"] for r in db.execute("PRAGMA table_info(observation_current)")}
     if columns and not {"revision", "user_revision", "codex_revision"} <= columns:
         schema = "DROP VIEW IF EXISTS observation_current;\n" + schema
+    domain_columns = {r["name"] for r in db.execute("PRAGMA table_info(observation_domains)")}
+    if domain_columns and "manual_version" not in domain_columns:
+        schema += "\nALTER TABLE observation_domains ADD COLUMN manual_version INTEGER NOT NULL DEFAULT 0;"
     with db:
         db.executescript("BEGIN;\n" + schema)
         # Backfill the latest version exactly once, including observations which
@@ -146,7 +149,9 @@ def _assignments(db, summaries):
         db.create_function("radar_hint", 1, hints.get)
         auto = "NULLIF(radar_hint(o.identity), '未分类'), d.automatic"
     return f"""
-        SELECT o.id, o.identity, COALESCE(d.manual, {auto}) AS domain,
+        SELECT o.id, o.identity, d.manual_version AS domain_version, COALESCE(d.manual, {auto}) AS domain,
+               COALESCE((SELECT max(r.id) FROM observation_reviews r
+                         WHERE r.item_id=o.id AND r.reviewer='user'),0) AS review_version,
                CASE WHEN d.manual IS NULL THEN 'auto' ELSE 'manual' END AS domain_source
         FROM observations o JOIN observation_domains d ON d.item_id=o.id
     """
@@ -176,7 +181,9 @@ def domain_counts(db, *, root=None):
 
 def _describe(row, summaries):
     result = categories.describe(_item(row), summaries.get(row["identity"], ""))
-    result.update(domain=row["domain"], domain_source=row["domain_source"])
+    result.update(domain=row["domain"], domain_source=row["domain_source"],
+                  review_version=row["review_version"], domain_version=row["domain_version"],
+                  identity=row["identity"], fingerprint=evidence.fingerprint(row))
     return result
 
 
@@ -188,15 +195,26 @@ def get_item(db, item_id, *, root=None):
     return _describe(row, summaries)
 
 
-def set_domain(db, item_id, domain, revision, *, root=None):
+def _version(value):
+    if type(value) is not int or not 0 <= value < 2**53:
+        raise ValueError("invalid edit version")
+    return value
+
+
+def set_domain(db, item_id, domain, revision, *, root=None, expected_version=None):
     """Set or clear the override only if the displayed evidence is still current."""
     if domain not in ("", *categories.DOMAINS):
         raise ValueError("invalid domain")
     with db:
-        result = db.execute("""
-            UPDATE observation_domains SET manual=?
+        sql = """
+            UPDATE observation_domains SET manual=?, manual_version=manual_version+1
             WHERE item_id=(SELECT id FROM observations WHERE id=? AND revision=?)
-        """, (domain or None, _positive(item_id), _positive(revision)))
+        """
+        params = (domain or None, _positive(item_id), _positive(revision))
+        if expected_version is not None:
+            sql += " AND manual_version=?"
+            params += (_version(expected_version),)
+        result = db.execute(sql, params)
         if not result.rowcount:
             if db.execute("SELECT 1 FROM observations WHERE id=?", (item_id,)).fetchone():
                 raise RevisionConflict("observation changed since it was opened")
@@ -273,7 +291,7 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
             "sources": [s[0] for s in sources]}
 
 
-def review(db, item_id, reviewer, stage, note, revision=None, *, root=None):
+def review(db, item_id, reviewer, stage, note, revision=None, *, root=None, expected_version=None):
     """Atomically bind a decision to the observed version. Legacy callers may omit it."""
     if reviewer not in REVIEWERS or stage not in STAGES:
         raise ValueError("invalid reviewer or stage")
@@ -286,6 +304,10 @@ def review(db, item_id, reviewer, stage, note, revision=None, *, root=None):
     if revision is not None:
         sql += " AND revision=?"
         params += (_positive(revision),)
+    if expected_version is not None:
+        sql += """ AND COALESCE((SELECT max(r.id) FROM observation_reviews r
+                  WHERE r.item_id=observations.id AND r.reviewer=?),0)=?"""
+        params += (reviewer, _version(expected_version))
     with db:
         if not db.execute(sql, params).rowcount:
             if db.execute("SELECT 1 FROM observations WHERE id=?", (item_id,)).fetchone():

@@ -104,6 +104,33 @@ class ApiTest(Fixture):
         self.assertEqual(latest["reviews"], saved["reviews"])
         self.assertEqual(self.request("/api/observations/999/review", note)[0], 404)
 
+    def test_two_windows_cannot_replace_each_others_review_or_domain(self):
+        url = "/api/observations/1"
+        first = self.request(url)[1]
+        decision = dict(revision=first["revision"], stage="research", note="a",
+                        review_version=first["review_version"])
+        domain = dict(revision=first["revision"], domain="文档与数据", domain_version=first["domain_version"])
+        for key, endpoint, body in (("review_version", "/review", decision), ("domain_version", "/domain", domain)):
+            for invalid in (None, True, -1, 1.0):
+                self.assertEqual(self.request(url+endpoint, {**body, key:invalid})[0], 400)
+        with database.session(self.root) as db:
+            store.review(db, 1, "codex", "ignored", "independent")
+        saved = self.request(url+"/review", decision)[1]
+        self.assertEqual(saved["reviews"]["codex"]["note"], "independent")
+        self.assertGreater(saved["review_version"], first["review_version"])
+        self.assertEqual(self.request(url+"/review", dict(decision, stage="ignored", note="b"))[0], 409)
+        self.assertEqual(self.request(url+"/review", dict(revision=first["revision"], stage="ignored", note=""))[0], 409)
+        changed = self.request(url+"/domain", domain)[1]
+        self.assertGreater(changed["domain_version"], first["domain_version"])
+        self.assertEqual(self.request(url+"/domain", dict(domain, domain=""))[0], 409)
+        self.assertEqual(self.request(url+"/domain", dict(domain="", revision=first["revision"]))[0], 409)
+        self.assertEqual(self.request(url)[1], changed)
+        self.assertEqual(changed["reviews"]["user"]["note"], "a")
+        self.assertEqual(self.request(url+"/review", dict(decision, note="resolved",
+                         review_version=saved["review_version"]))[0], 200)
+        self.assertEqual(self.request(url+"/domain", dict(domain, domain="", domain_version=changed["domain_version"]))[0], 200)
+        self.assertEqual(self.request(url+"/domain", domain)[0], 409)
+
     def test_invalid_and_foreign_requests(self):
         url = "/api/observations/1/review"
         note = dict(stage="watch", note="test", revision=1)

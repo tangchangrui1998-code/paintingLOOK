@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import { saving } from '../notebooks'
 import { computed, nextTick, ref, watch } from 'vue'
 import { domain, inScope } from '../domains'
 import Glyph from '../components/Glyph.vue'
 import CopyText from './CopyText.vue'
 import PostTracking from './PostTracking.vue'
 import { autosave, revealTicket } from './shared'
-import { topics, communityName, validBook, type Draft, type DraftBook } from './postDrafts'
+import { topics, communityName, compatible, watchTopic, type Draft, type DraftBook } from './postDrafts'
 import type { ReplyInbox } from './inbox'
 import './engagement.css'
 
 const props = defineProps<{inbox:ReplyInbox}>()
-const {busy} = props.inbox
-const {records:book, warning, locked} = autosave<DraftBook>('radar.posts.v1', {selected:'',drafts:[]}, validBook)
+const {busy, data, error} = props.inbox
+const {records:book, warning, locked, storageError} = autosave<DraftBook>('posts', {selected:'',drafts:[]})
+const preference = 'radar.post.selection'
+const selected = ref(book.value.selected)
+try { selected.value = sessionStorage.getItem(preference) || selected.value } catch { /* tab only */ }
 const list = ref<HTMLElement>()
 const heading = ref<HTMLTextAreaElement>()
 const confirming = ref(false)
@@ -21,37 +25,54 @@ const entries = computed(()=>[
   ...book.value.drafts.filter(x=>!seed(x.id)),
   ...topics.map(t=>book.value.drafts.find(d=>d.id===t.id) || t),
 ].filter(x=>inScope(x.domain)))
-const current = computed<Draft|undefined>(()=>entries.value.find(d=>d.id===book.value.selected) || entries.value[0])
+const current = computed<Draft|undefined>(()=>entries.value.find(d=>d.id===selected.value) || entries.value[0])
+const posts = computed(()=>data.value?.threads.filter(t=>t.kind==='post') || [])
+const linked = (d:Draft)=>posts.value.find(t=>d.published ? t.post_url===d.published : t.draft_id===d.id)
+const association = computed(()=>current.value && linked(current.value))
+// Older registrations did not include the draft ID. Never attach by title alone.
+const suggestion = computed(()=>{
+  const draft=current.value
+  if (!draft || association.value || draft.published || !draft.title.trim()) return
+  return posts.value.find(t=>!t.draft_id && t.topic===watchTopic(draft) && compatible(draft,t) &&
+    !book.value.drafts.some(d=>d.published===t.post_url))
+})
+const published = computed(()=>current.value?.published || association.value?.post_url)
 const basis = computed(()=>current.value && seed(current.value.id))
 const modified = (id:string)=>book.value.drafts.some(x=>x.id===id)
 const sub = computed(()=>communityName(current.value?.community || ''))
 const base = computed(()=>sub.value ? 'https://www.reddit.com/r/'+sub.value+'/' : '')
-const ready = computed(()=>base.value && current.value?.title.trim() && current.value.body.trim())
-const readonly = computed(()=>locked || !!busy.value || !!current.value?.published)
+const ready = computed(()=>base.value && current.value?.title.trim() && current.value.body.trim() &&
+  data.value && !data.value.invalid && !error.value && !suggestion.value && !locked.value && !busy.value)
+const readonly = computed(()=>locked.value || !!busy.value || !!published.value)
 watch(()=>current.value?.id, ()=>{confirming.value=false;preview.value=false})
 revealTicket(list,current,'[aria-pressed=true]')
 
 function select(id:string) {
-  if (!busy.value && !locked) book.value.selected=id
+  if (busy.value) return
+  selected.value=id
+  try { sessionStorage.setItem(preference,id) } catch { /* tab only */ }
 }
 async function create() {
-  if (busy.value || locked) return
-  const draft = {id:'draft-'+Date.now(), domain:domain.value==='all'?'未分类':domain.value,
+  if (busy.value || locked.value) return
+  const draft = {id:'draft-'+crypto.getRandomValues(new Uint32Array(4)).join('-'), domain:domain.value==='all'?'未分类':domain.value,
     community:'', title:'', body:''}
-  book.value={selected:draft.id,drafts:[draft,...book.value.drafts]}
+  select(draft.id)
+  book.value.drafts.unshift(draft)
   await nextTick()
   heading.value?.focus()
 }
 function edit(draft:Draft, patch:Partial<Draft>) {
-  if (locked || draft.published) return
+  if (locked.value || draft.published) return
   const {id,domain,community,title,body} = draft
   const updated = {id,domain,community,title,body,...patch}
   const drafts = book.value.drafts
   const index = drafts.findIndex(d=>d.id===id)
   if (index<0) drafts.unshift(updated)
   else drafts[index]=updated
-  book.value.selected=id
   confirming.value=false
+}
+function remember(draft:Draft,url:string) {
+  if (current.value?.id===draft.id) edit(draft,{published:url})
 }
 function discard(draft:Draft) {
   if (readonly.value) return
@@ -74,10 +95,10 @@ function discard(draft:Draft) {
       <div class="eg-split" v-if="current">
         <div ref="list" class="surface eg-list post-list" aria-label="帖子选题与草稿">
           <button v-for="d in entries" :key="d.id" class="eg-ticket" :aria-pressed="d.id===current.id"
-            :disabled="locked || !!busy" @click="select(d.id)">
+            :disabled="!!busy" @click="select(d.id)">
             <span class="between">
               <span class="format">{{seed(d.id)?.format || '自由撰写'}}</span>
-              <small :class="{posted:d.published}">{{d.published?'已发帖':modified(d.id)?'草稿':'推荐选题'}}</small>
+              <small :class="{posted:d.published || linked(d)}">{{d.published || linked(d)?'已发帖':modified(d.id)?'草稿':'推荐选题'}}</small>
             </span>
             <strong>{{(modified(d.id) && d.title) || seed(d.id)?.label || '未命名草稿'}}</strong>
             <small>{{communityName(d.community)?'r/'+communityName(d.community):'待选社区'}} · {{d.domain}}</small>
@@ -106,7 +127,7 @@ function discard(draft:Draft) {
               <label for="post-title">英文标题</label>
               <CopyText class="text-btn" :value="current.title">复制标题</CopyText>
             </div>
-            <textarea id="post-title" ref="heading" v-if="!preview && !current.published" class="title" rows="2" maxlength="300"
+            <textarea id="post-title" ref="heading" v-if="!preview && !published" class="title" rows="2" maxlength="300"
               placeholder="用一个具体发现或问题作标题" lang="en" :disabled="readonly" :value="current.title"
               @input="edit(current,{title:($event.target as HTMLTextAreaElement).value.replace(/[\r\n]+/g,' ')})"></textarea>
             <h2 v-else lang="en">{{current.title}}</h2>
@@ -114,14 +135,14 @@ function discard(draft:Draft) {
               <label for="post-body">英文正文</label>
               <CopyText class="text-btn" :value="current.body">复制正文</CopyText>
             </div>
-            <textarea id="post-body" v-if="!preview && !current.published" rows="10" maxlength="10000" lang="en"
+            <textarea id="post-body" v-if="!preview && !published" rows="10" maxlength="10000" lang="en"
               placeholder="讲清你做了什么、发现了什么，最后留一个能用真实经历回答的问题。" :value="current.body" :disabled="readonly"
               @input="edit(current,{body:($event.target as HTMLTextAreaElement).value})"></textarea>
             <p v-else lang="en" class="eg-break">{{current.body}}</p>
             <div class="between status">
-              <small v-if="current.published">已登记 · 此处保留发帖时的本机草稿</small>
-              <small v-else-if="!warning" role="status">{{modified(current.id)?'草稿已保存在当前浏览器':'编辑后自动保存到当前浏览器'}}</small>
-              <div v-if="!current.published" class="eg-flex">
+              <small v-if="published">已登记 · 此处显示本机草稿，实际内容以原帖为准</small>
+              <small v-else-if="!warning && !storageError" role="status">{{saving?'正在保存…':modified(current.id)?'草稿已保存到本机数据库':'编辑后自动保存到本机数据库'}}</small>
+              <div v-if="!published" class="eg-flex">
                 <button v-if="modified(current.id) && !confirming" class="text-btn" :disabled="readonly" @click="confirming=true">{{basis?'恢复原稿':'删除草稿'}}</button>
                 <template v-if="confirming">
                   <button class="text-btn remove" :disabled="readonly" @click="discard(current)">{{basis?'确认放弃修改':'确认删除'}}</button>
@@ -132,12 +153,14 @@ function discard(draft:Draft) {
             </div>
           </div>
           <div class="between launch">
-            <small>{{current.published?'查看实际发布内容请打开原帖。':'发帖前核对版规和事实。打开 Reddit 不会传送草稿或自动发帖。'}}</small>
-            <a v-if="current.published" class="btn" :href="current.published" target="_blank" rel="noopener noreferrer">打开主帖 <Glyph name="open"/></a>
+            <small>{{published?'查看实际发布内容请打开原帖。':suggestion?'已有同名主帖，请先核对下方跟踪记录。':'发帖前核对版规和事实。打开 Reddit 不会传送草稿或自动发帖。'}}</small>
+            <a v-if="published" class="btn" :href="published" target="_blank" rel="noopener noreferrer">打开主帖 <Glyph name="open"/></a>
+            <a v-else-if="suggestion" class="btn" :href="suggestion.post_url" target="_blank" rel="noopener noreferrer">核对主帖 <Glyph name="open"/></a>
             <a v-else-if="ready" class="btn primary" :href="base+'submit/'" target="_blank" rel="noopener noreferrer">去 Reddit 发帖 <Glyph name="open"/></a>
             <button v-else class="btn primary" disabled>去 Reddit 发帖 <Glyph name="open"/></button>
           </div>
-          <PostTracking v-if="!locked" :key="current.id" :draft="current" :inbox="inbox" @saved="edit(current,{published:$event})"/>
+          <PostTracking :key="current.id" :draft="current" :association="association" :suggestion="suggestion"
+            :locked="locked || !!warning || !!storageError" :inbox="inbox" @saved="remember"/>
         </article>
       </div>
       <section v-else class="eg-panel eg-body">

@@ -10,7 +10,7 @@ export const actions = {
 
 export type Stage = keyof typeof stages
 export type TaskRequest = { action: 'collect'; domain: string } | { action: 'analyze' }
-export type Review = { stage: Stage; note: string; revision: number }
+export type Review = { stage: Stage; note: string; revision: number; review_version: number }
 export type Run = {
   id: number
   started: string
@@ -21,6 +21,10 @@ export type Run = {
 }
 
 export interface Observation {
+  identity: string
+  fingerprint: string
+  domain_version: number
+  review_version: number
   domain?: string
   domain_source?: 'manual' | 'auto'
   intro_zh?: string
@@ -42,7 +46,7 @@ export interface Observation {
     payment: string
     tags: string[]
   } | null
-  reviews: Partial<Record<'user' | 'codex', Review & { updated_at: string }>>
+  reviews: Partial<Record<'user' | 'codex', Omit<Review, 'review_version'> & { updated_at: string }>>
 }
 
 export interface Status {
@@ -58,7 +62,7 @@ export interface Status {
     requires_https?: boolean
   }
   counts: Record<'total' | Stage | 'ready' | 'failed', number>
-  sources: Array<{source: string; started: string; ok: boolean; added: number}>
+  sources: Array<{source: string; started: string; ok: boolean; added: number; domain?: string | null}>
   last_run: Run | null
 }
 
@@ -97,7 +101,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data
 }
 
-function post<T>(path: string, body: unknown) {
+export function post<T>(path: string, body: unknown) {
   return request<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Radar': 'collect' },
@@ -137,10 +141,10 @@ export const api = {
     return request<Results>('observations?' + query, {signal})
   },
   observation: (id: number) => request<Observation>(`observations/${id}`),
-  classify: (id: number, domain: string, revision: number) =>
-    post<Observation>(`observations/${id}/domain`, {domain, revision}),
-  review: (id: number, {stage, note, revision}: Review) =>
-    post<Observation>(`observations/${id}/review`, {stage, note, revision}),
+  classify: ({id, revision, domain_version}: Observation, domain: string) =>
+    post<Observation>(`observations/${id}/domain`, {domain, revision, domain_version: domain_version ?? 0}),
+  review: (id: number, {stage, note, revision, review_version}: Review) =>
+    post<Observation>(`observations/${id}/review`, {stage, note, revision, review_version}),
 }
 
 export const explain = (error: unknown) => error instanceof Error && !(error instanceof TypeError)

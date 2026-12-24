@@ -86,6 +86,23 @@ const path=require('node:path')
     assert.match(await page.locator('#issue').innerText(),new RegExp(await dates.inputValue()))
    }
    await fit()
+   // A second editor has added a record while the first page still has its old array.
+   await menu.nth(4).click()
+   await page.locator('#experiments').click()
+   const key='radar.v1.experiments'
+   await page.evaluate(key=>{
+    const list=JSON.parse(localStorage.getItem(key))
+    list.push({url:'https://example.org/sample',phase:'待调查',name:'parallel'})
+    localStorage.setItem(key,JSON.stringify(list))
+   },key)
+   await page.getByLabel('推广渠道').first().fill('stale edit')
+   await page.getByText('未保存，请先导出再刷新',{exact:true}).waitFor()
+   const backupPromise=page.waitForEvent('download')
+   await page.getByText('导出旧版笔记',{exact:true}).click()
+   const backup=JSON.parse(require('node:fs').readFileSync(await (await backupPromise).path(),'utf8'))
+   assert.equal(backup.books.experiments.length,3)
+   assert.equal(backup.books.experiments.at(-1).name,'parallel')
+   assert.ok(!JSON.stringify(backup).includes('stale edit'))
    await page.close()
    console.log('Discovery PASS',width)
   }

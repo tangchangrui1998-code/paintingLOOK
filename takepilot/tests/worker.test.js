@@ -63,8 +63,12 @@ test('funnel counts once per event per session and includes unique requests',asy
   }
   await request('signup',entry)
   await request('signup',entry)
+  const missingView = crypto.randomUUID()
+  for(const event of ['demo_start','demo_complete']){
+    assert.equal((await request('event',{session:missingView,channel:'reddit',event})).status,200)
+  }
   const rows=query(readFileSync('report.sql','utf8'))
-  assert.deepEqual({...rows[0]},{channel:'reddit',visits:1,started:1,finished:1,pricing:1,signups:1,testers:1,yes_19:1})
+  assert.deepEqual({...rows[0]},{channel:'reddit',visits:1,started:1,finished:1,pricing:1,signups:1,testers:1,yes_19:1,orphan_sessions:1})
 })
 test('scheduled cleanup removes only expired records',async t=>{
   const {request,env,entry,query}=setup(t)

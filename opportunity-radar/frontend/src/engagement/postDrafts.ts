@@ -1,4 +1,5 @@
 import { postLink } from './commentLink'
+import type { Thread } from './inbox'
 
 export type Draft = {
   id:string; domain:string; community:string; title:string; body:string; published?:string
@@ -37,9 +38,17 @@ export function communityName(raw:string) {
   const name = raw.trim().replace(/^\/?r\//i,'')
   return /^[a-zA-Z0-9_]{1,32}$/.test(name) ? name : ''
 }
+export function watchTopic(draft:Draft) {
+  const title = Array.from(draft.title.trim().replace(/\s+/g,' '))
+  return title.length>120 ? title.slice(0,119).join('')+'…' : title.join('')
+}
+export function compatible(draft:Draft, post:Thread) {
+  return post.kind==='post' && post.domain===draft.domain &&
+    !!postLink(post.post_url,communityName(draft.community)).url
+}
 export function validBook(book:DraftBook) {
   if (!book || typeof book.selected!=='string' || !Array.isArray(book.drafts)) return false
-  return book.drafts.every(x=>x && typeof x.id==='string' && typeof x.domain==='string' &&
+  return book.drafts.every(x=>x && typeof x.id==='string' && !!x.id && typeof x.domain==='string' &&
     typeof x.community==='string' && typeof x.title==='string' && typeof x.body==='string' &&
     (x.published===undefined || (typeof x.published==='string' && !!x.published &&
       postLink(x.published,communityName(x.community)).url===x.published))) &&

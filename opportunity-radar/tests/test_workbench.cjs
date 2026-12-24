@@ -18,6 +18,7 @@ function mock() {
   }
   const item = {
     id: 1, revision: 1, title: 'How do you check a batch of rendered clips?', date,
+    identity:'lead:https://example.org/issues/1',fingerprint:'sample-content',review_version:0,domain_version:0,
     source: 'GitHub', kind: 'GitHub 议题', url: 'https://example.org/issues/1',
     excerpt: 'I use a spreadsheet to compare the files. <img src="https://example.org/no">',
     analysis, ai_status: 'ready',
@@ -45,6 +46,8 @@ function mock() {
   }
   const state = { provider: 'official', configured: false, running: false, failSave: false, posts: [], runs: [], item,
     workspaceReads: 0 }
+  const notebooks = state.books = {}
+  let previousBooks = {}
   const available = ['GitHub', 'Hacker News', 'Product Hunt']
   const domains = ['all','视频与剪辑','文档与数据']
   state.collection = {domain:'all', days: 7, limit: 50, sources: [...available]}
@@ -68,11 +71,26 @@ function mock() {
     }
     if (request.method() === 'POST') {
       const body = request.postDataJSON()
-      state.posts.push({pathname, body})
       if (request.headers()['x-radar'] !== 'collect' || request.headers()['content-type'] !== 'application/json') {
         errors.push('Missing required request headers')
         return json({error: 'missing header'}, 403)
       }
+      if (pathname === '/api/notebooks') {
+        const {action,changes}=body
+        if (action==='read' || action==='previous') return json({entries:action==='read'?notebooks:previousBooks})
+        assert.ok(['restore','save'].includes(action))
+        if (state.failBooks) return json({error:'模拟写入失败'},503)
+        const rows=Object.entries(changes)
+        if (rows.some(([k,x])=>(notebooks[k]?.revision??0)!==x.revision)) return json({error:'版本已变化'},409)
+        if (action==='restore') previousBooks=Object.fromEntries(rows.map(([k])=>[k,notebooks[k]||{revision:0,value:[]}]))
+        const revisions={}
+        for (const [key,{revision,value}] of rows) {
+          notebooks[key]={revision:revision+1,value}
+          revisions[key]=revision+1
+        }
+        return json({revisions})
+      }
+      state.posts.push({pathname, body})
       if (pathname === '/api/settings/collection') {
         state.collection = body
         state.focus = body.domain
@@ -102,6 +120,8 @@ function mock() {
       if (pathname === '/api/observations/1/review') {
         if (state.failSave) return json({error: '模拟写入失败'}, 503)
         if (body.revision !== item.revision) return json({error: '原文已更新，请核对新版后再保存'}, 409)
+        if (body.review_version !== item.review_version) return json({error:'其他窗口已修改审阅'},409)
+        item.review_version++
         item.reviews.user = {...body, updated_at: now}
         return json(item)
       }
@@ -196,6 +216,23 @@ async function checkOutreach(browser, width) {
   await checkCopy('My own wording')
   await page.getByRole('button',{name:'恢复原稿'}).click()
   await checkCopy(checked)
+  const stage = page.getByLabel('当前跟进状态')
+  await stage.selectOption('已跳过')
+  await page.locator('.pick').waitFor({state:'detached'})
+  await select(1)
+  assert.equal(await stage.inputValue(),'待处理')
+  await select(0)
+  await stage.selectOption('待处理')
+  await page.locator('.pick').waitFor()
+  // Older notebooks retained the original subreddit casing.
+  state.books.outreach.value = {[comment]:{stage:'已跳过'}}
+  workspace.outreach[0].url = comment.toLowerCase()
+  await page.reload()
+  await select(0)
+  assert.equal(await stage.inputValue(),'已跳过')
+  assert.equal(await page.locator('.pick').count(),0)
+  await stage.selectOption('待处理')
+  await page.locator('.pick').waitFor()
   pick.checked_at = new Date(Date.now()-25*3600e3).toISOString()
   await page.reload()
   await checkCopy(first)
@@ -245,7 +282,7 @@ async function check(browser, width) {
     await sidebar.locator('a[href="#' + id + '"]').click()
     await active(id)
   }
-  await page.getByText('采集全部领域').waitFor()
+  await page.getByRole('button',{name:'采集全部领域',exact:true}).waitFor()
   assert.equal(await rows.count(), 30)
   await fit()
   if (width <= 740) await rows.first().click()
@@ -329,7 +366,7 @@ async function check(browser, width) {
   await page.getByText('已核对新版，沿用当前判断').click()
   await page.getByText('保存审阅').click()
   await page.getByText('已保存 · 深度调研').waitFor()
-  assert.deepEqual(state.posts.at(-1), {pathname: '/api/observations/1/review', body: {stage:'research',note:'进一步验证使用频次及批次',revision:2}})
+  assert.deepEqual(state.posts.at(-1), {pathname: '/api/observations/1/review', body: {stage:'research',note:'进一步验证使用频次及批次',revision:2,review_version:0}})
   await fit()
   await page.reload()
   await rows.first().waitFor()
@@ -338,6 +375,18 @@ async function check(browser, width) {
   assert.equal(await detail.locator('.stage-choice [aria-pressed=true]').textContent(), '深度调研')
   await detail.getByText('核实每周批次数量').waitFor()
   await detail.getByText('Codex 的判断基于第 1 版，原文已更新。').waitFor()
+  await note.fill('跨窗口草稿')
+  state.item.review_version++
+  state.item.reviews.user.note = '另一窗口判断'
+  await page.getByText('保存审阅').click()
+  await detail.getByText('另一窗口判断').waitFor()
+  assert.equal(await note.inputValue(), '跨窗口草稿')
+  assert.ok(await page.getByText('保存审阅').isDisabled())
+  await page.getByText('已核对，保留我的草稿').click()
+  await page.getByText('保存审阅').click()
+  await detail.getByText('草稿未保存').waitFor({state:'hidden'})
+  assert.equal(state.posts.at(-1).body.review_version, 2)
+  assert.equal(state.item.reviews.user.note,'跨窗口草稿')
   await note.fill('原草稿')
   Object.assign(state.item, {revision: 3, excerpt: '第三版，修订频次'})
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -358,7 +407,7 @@ async function check(browser, width) {
   await page.reload()
   await page.getByText(/模型配置不可用，初筛已暂停/).waitFor()
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集全部领域').isEnabled(), true)
+  assert.equal(await page.getByRole('button',{name:'采集全部领域',exact:true}).isEnabled(), true)
   assert.equal(await page.getByText(/mock-only/).count(), 0)
   await fit()
   state.provider = undefined
@@ -366,7 +415,7 @@ async function check(browser, width) {
   await page.reload()
   await page.getByText(/本机服务版本过旧/).waitFor()
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集全部领域').isDisabled(), true)
+  assert.equal(await page.getByRole('button',{name:'采集全部领域',exact:true}).isDisabled(), true)
   Object.assign(state, { provider: 'custom', configured: false, draft: true, requiresHttps: true })
   await page.reload()
   await page.locator('.model').getByText(/自定义渠道 · 未启用/).waitFor()
@@ -374,7 +423,7 @@ async function check(browser, width) {
   await page.getByText(/公网 HTTP 地址仅可保存为草稿，启用需使用 HTTPS/).waitFor()
   assert.equal(await page.locator('.local-status small').textContent(), '自定义渠道 · 未启用')
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集全部领域').isEnabled(), true)
+  assert.equal(await page.getByRole('button',{name:'采集全部领域',exact:true}).isEnabled(), true)
   await fit()
   state.requiresHttps = false
   await page.reload()
@@ -551,10 +600,15 @@ async function checkSettings(browser, width) {
   console.log('采集与模型设置回归通过，宽度 ' + width)
 }
 
-;(async () => {
+module.exports = {mock,origin,date}
+if (require.main===module) (async () => {
   assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
   const browser = await chromium.launch({args: ['--disable-background-networking']})
   try {
+    await require('./scope_header.cjs')(browser,{origin,mock,date})
+    await require('./daily_refresh.cjs')(browser,{origin,mock,date})
+    await require('./linkage.cjs')(browser,{origin,mock,date})
+    await require('./notebooks.cjs')(browser,{origin,mock,date})
     await require('./post_editor.cjs')(browser, {origin, mock, date})
     await require('./reply_editor.cjs')(browser, {origin, mock, date, previous})
     for (const width of [1280, 768, 390, 320]) await check(browser, width)

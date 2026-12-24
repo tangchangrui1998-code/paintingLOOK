@@ -79,7 +79,7 @@ def search(pool, day, get, domain="all"):
         term = 'video OR ComfyUI OR ffmpeg' if domain == '视频与剪辑' else selected(domain)[0].issue
         q = f'{term} in:name,description {q}'
     result = get(API+'/search/repositories?'+urlencode(dict(q=q,sort=sort,order='desc',per_page=size)))
-    if (domain != 'all' and not result['items'] and result.get('total_count') == 0
+    if (result['items'] == [] and result.get('total_count') == 0
             and result.get('incomplete_results') is False):
         return []
     if not result['items'] or result.get('incomplete_results'):
@@ -116,12 +116,16 @@ def capture(root, now, write, get=fetch, *, domain="all"):
     prior_scopes = snapshot.get('scope_ids', {})
     previous_ids = set(prior_scopes.get(domain, ())) if prior_scopes else set(previous_by_id)
     problems, fresh, stale = [], {}, {}
+    succeeded = False
     watch = read(root/'intel/watch.json', [])
     with ThreadPoolExecutor(max_workers=4) as workers:
         queries = [(pool[0],workers.submit(search,pool,day,get,domain)) for pool in POOLS]
         for label,query in queries:
             try:
-                for row in query.result():
+                rows = query.result()
+                # Explicit zero matches is a successful refresh of this pool.
+                succeeded = True
+                for row in rows:
                     fresh[row['id']] = row
             except Exception as exc:
                 problems.append(label+' · '+type(exc).__name__)
@@ -143,7 +147,7 @@ def capture(root, now, write, get=fetch, *, domain="all"):
         old = previous_by_id.get(key,{}).get('sample')
         if old and 'sample' not in row:
             row['sample'] = old
-    if fresh:
+    if succeeded:
         # Replace only this query's sample. A second domain must not displace
         # the morning run, or count a shared repository twice.
         scopes = today.get('scope_ids', {})
@@ -155,10 +159,12 @@ def capture(root, now, write, get=fetch, *, domain="all"):
                     if name != domain for key in ids if key in previous_by_id}
         records = list({**retained, **batch}.values())
         write(path, json.dumps(dict(repos=records, scope_ids=scopes), ensure_ascii=False))
-    status = dict(attempt=now.astimezone(BJ).isoformat(timespec='minutes'), problems=problems,
+    status = dict(attempt=now.astimezone(BJ).isoformat(timespec='seconds'), problems=problems, domain=domain,
                   sampled=len(fresh), checked=sum('sample' in r and r['sample']['day']==str(day)
                                                    for r in fresh.values()))
-    write(folder/'status.json', json.dumps(status,ensure_ascii=False))
+    receipts = read(folder/'status.json', {}).get('by_domain', {})
+    receipts[domain] = status
+    write(folder/'status.json', json.dumps(dict(status, by_domain=receipts),ensure_ascii=False))
     return status
 
 

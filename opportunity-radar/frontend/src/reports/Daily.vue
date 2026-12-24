@@ -61,15 +61,20 @@ const collection = computed(() => {
   let latest = 0
   for (const row of props.data.sources) {
     const time = Date.parse(row.started)
-    if (!row.ok) warnings.push(row.source + ' 采集失败')
-    else if (!Number.isFinite(time) || time > now.value) warnings.push(row.source + ' 时间异常')
+    if (!row.ok) {
+      const last = Date.parse(row.last_success || '')
+      if (row.last_success && Number.isFinite(last) && last <= now.value) {
+        latest = Math.max(latest, last)
+        warnings.push(row.source + ' 采集失败，上次成功 ' + bjTime(row.last_success))
+      } else warnings.push(row.source + ' 采集失败')
+    } else if (!Number.isFinite(time) || time > now.value) warnings.push(row.source + ' 时间异常')
     else {
       latest = Math.max(latest,time)
       if (now.value - time >= day) warnings.push(row.source + ' 超过 24 小时未更新')
       else if (row.detail?.includes('截断')) warnings.push(row.source + ' 采样可能截断')
     }
   }
-  if (!props.data.sources.length) warnings.push('暂无公开源采集记录')
+  if (!props.data.sources.length) warnings.push('当前范围暂无已标注领域的采集记录')
   return {latest:latest ? bjTime(new Date(latest).toISOString()) : '', warning:warnings.join(' · ')}
 })
 const groups = computed(() => props.data.discovery.repos.flatMap(r => r.sample?.topics || []).length)
@@ -119,7 +124,7 @@ function changeDay(event: Event) {
         <strong>近 24 小时讨论</strong>
         <small>北京时间<span v-if="collection.latest"> · 最近成功采集 {{collection.latest}}</span> · 读取 {{data.generated}}</small>
       </div>
-      <a v-if="collection.warning" href="#runs" class="warning">{{collection.warning}} · 查看运行记录 →</a>
+      <a v-if="collection.warning" href="#raw" class="warning">{{collection.warning}} · 查看采集详情 →</a>
       <a v-for="item of discussions" :key="item.url" :href="item.url" class="discussion" target="_blank" rel="noopener noreferrer">
         <small>{{item.source}} · 发布于 <time :datetime="item.published">{{bjTime(item.published).slice(5)}}</time></small>
         <span>{{item.title}}</span>
@@ -147,7 +152,8 @@ function changeDay(event: Event) {
         </dl>
         <div class="references">
           <a v-for="[label,url] in item.links" :key="url" :href="url" target="_blank" rel="noopener noreferrer">{{label}}<Glyph name="open"/></a>
-          <SaveExperiment :title="item.topic" :url="item.links[0]?.[1]" :note="item.next"/>
+          <SaveExperiment :title="item.topic" :note="item.next" :origin="'daily/'+report.date+'/'+item.topic"
+                          :evidence="item.links.map(([title,url]) => ({title,url}))"/>
         </div>
       </article>
     </section>

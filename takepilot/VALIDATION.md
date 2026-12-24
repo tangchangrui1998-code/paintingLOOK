@@ -1,6 +1,6 @@
 # ReelPreflight 首轮验收与基线
 
-2026-12-22 · 北京时间 · [线上原型](https://reelpreflight.reelpreflight.workers.dev/) · [本机验证中心](http://127.0.0.1:8769/#validation) · [招募草稿](OUTREACH.md)
+2026-12-22 · 北京时间 · [线上原型](https://reelpreflight.reelpreflight.workers.dev/) · [本机验证中心](http://127.0.0.1:8769/app/#validation) · [招募草稿](OUTREACH.md)
 
 ## 线上检查
 

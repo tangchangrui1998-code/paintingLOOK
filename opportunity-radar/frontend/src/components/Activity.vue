@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Glyph from './Glyph.vue'
+import { domain } from '../domains'
 import { actions, api, explain, localTime, providerLabel, type Run, type Status } from '../api'
 
 const props = defineProps<{ status?: Status; refresh: number }>()
@@ -38,7 +39,7 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
 <template>
   <div class="activity">
     <section class="surface detail-pad">
-      <div class="between"><h2>最近采集</h2><small>按来源显示最近一次结果</small></div>
+      <div class="between"><h2>最近采集</h2><small>全局台账 · 每个来源最近一次采集</small></div>
       <div class="sources">
         <div v-for="s in status?.sources" :key="s.source" class="source-stat">
           <div class="between"><b>{{s.source}}</b>
@@ -46,7 +47,10 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
           </div>
           <div class="between"><strong>{{s.ok || s.added ? '+'+s.added : '采集失败'}} <small v-if="s.ok || s.added">条线索</small></strong>
           <small>{{localTime(s.started)}}</small></div>
-          <a v-if="!s.ok" class="text-btn" href="#raw">查看采集详情 →</a>
+          <small>{{s.domain==='all' ? '全部领域' : s.domain || '历史记录 · 未记录采集领域'}}</small>
+          <a v-if="!s.ok" class="text-btn" href="#raw" @click="domain=s.domain || 'all'">
+            查看{{s.domain && s.domain!=='all'?s.domain:'全部领域'}}采集详情 →
+          </a>
         </div>
       </div>
       <p v-if="!status?.sources.length" class="muted">还没有采集记录。</p>

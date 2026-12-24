@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, ApiError, explain, type CollectionState, type ModelSettings, type ModelTarget } from '../api'
 import Glyph from './Glyph.vue'
+import NotebookBackup from './NotebookBackup.vue'
 
 defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ saved: []; focusSaved: [domain: string] }>()
@@ -223,6 +224,7 @@ async function saveRange() {
       </section>
     </div>
   </template>
+  <NotebookBackup/>
 </template>
 
 <style scoped>

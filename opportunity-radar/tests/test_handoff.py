@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from io import StringIO
 
 from backend import handoff, watches
 from backend.common import TZ, write
@@ -96,3 +98,18 @@ class HandoffTest(unittest.TestCase):
         self.assertFalse(handoff.feed(self.root)["tracked"][0]["answered"])
         watches.record(self.root, thread["id"], dict(status="ok", replies=[dict(url=BASE+"new/", kind="direct")]))
         self.assertTrue(handoff.feed(self.root)["tracked"][0]["answered"])
+
+    def test_cli_warns_when_a_confirmed_comment_remains_outside_daily_checks(self):
+        post = BASE.removesuffix("comment/")
+        today = self.registration["day"]
+        thread, = watches.change(self.root, dict(action="add_post", url=post, topic="主题",
+            day=today, until=today, domain="视频与剪辑"))["threads"]
+        watches.change(self.root, dict(action="pause", id=thread["id"], paused=True))
+        output = StringIO()
+        with patch.object(handoff, "ROOT", self.root), patch("sys.argv", ["handoff", "register"]), \
+                patch("sys.stdin", StringIO(json.dumps(self.registration))), patch("sys.stdout", output):
+            handoff.main()
+        result, = watches.inbox(self.root)["threads"]
+        self.assertTrue(result["paused"])
+        self.assertEqual(len(result["mine"]), 1)
+        self.assertIn("未纳入每日核查", output.getvalue())

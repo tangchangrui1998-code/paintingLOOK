@@ -4,18 +4,21 @@ import { explain } from '../api'
 import Glyph from '../components/Glyph.vue'
 import { postLink } from './commentLink'
 import { validDate, privateText } from './follow'
-import type { ReplyInbox } from './inbox'
-import { communityName, type Draft } from './postDrafts'
+import type { ReplyInbox, Thread } from './inbox'
+import { communityName, compatible, watchTopic, type Draft } from './postDrafts'
 
-const props = defineProps<{draft:Draft; inbox:ReplyInbox}>()
-const emit = defineEmits<{saved:[url:string]}>()
+const props = defineProps<{draft:Draft; inbox:ReplyInbox; association?:Thread; suggestion?:Thread; locked:boolean}>()
+const emit = defineEmits<{saved:[draft:Draft,url:string]}>()
 const {data, busy, change, error, refresh} = props.inbox
 const address = ref(''), day = ref(''), failure = ref('')
 const today = computed(()=>data.value?.today || '')
 watch(today, value=>{if (!day.value) day.value=value}, {immediate:true})
 const until = computed(()=>today.value && new Date(Date.parse(today.value)+7*86400000).toISOString().slice(0,10))
 const link = computed(()=>postLink(address.value,communityName(props.draft.community)))
-const thread = computed(()=>data.value?.threads.find(t=>t.post_url===(props.draft.published || link.value.url)))
+const thread = computed(()=>props.association || (address.value.trim()
+  ? data.value?.threads.find(t=>t.post_url===link.value.url) : props.suggestion))
+const available = computed(()=>data.value && !data.value.invalid && !error.value && !busy.value && !props.locked)
+const canLink = computed(()=>thread.value && !thread.value.draft_id && compatible(props.draft,thread.value))
 const problem = computed(()=>{
   if (!communityName(props.draft.community)) return '请先填写发帖社区。'
   if (link.value.error) return link.value.error
@@ -25,25 +28,46 @@ const problem = computed(()=>{
 })
 watch([address, day, ()=>props.draft.title, ()=>props.draft.community], ()=>{failure.value=''})
 async function track() {
-  if (!data.value || busy.value || problem.value || thread.value || props.draft.published) return
+  if (!available.value || problem.value || thread.value || props.draft.published) return
   failure.value=''
   const url = link.value.url
-  const title = Array.from(props.draft.title.trim().replace(/\s+/g,' '))
-  const topic = title.length>120 ? title.slice(0,119).join('')+'…' : title.join('')
+  const draft = props.draft
   try {
-    await change({action:'add_post', url, day:day.value, topic, until:until.value, domain:props.draft.domain})
-    emit('saved',url)
-  } catch (cause) {failure.value=explain(cause)}
+    await change({action:'add_post', url, day:day.value, topic:watchTopic(draft), until:until.value,
+      domain:draft.domain, draft_id:draft.id})
+    emit('saved',draft,url)
+  } catch (cause) {
+    failure.value=explain(cause)
+    await refresh()
+  }
+}
+async function attach() {
+  const draft = props.draft, existing = thread.value
+  if (!available.value || !canLink.value || !existing || draft.published) return
+  failure.value=''
+  try {
+    await change({action:'link_post', id:existing.id, url:existing.post_url, domain:draft.domain, draft_id:draft.id})
+    emit('saved',draft,existing.post_url)
+  } catch (cause) {
+    failure.value=explain(cause)
+    await refresh()
+  }
 }
 </script>
 
 <template>
   <section class="tracker">
-    <div v-if="thread && draft.published" class="between eg-soft" role="status">
+    <div v-if="association && thread" class="between eg-soft" role="status">
       <div><b>已登记主帖 · {{thread.active?'跟踪至 '+thread.until:'跟踪已暂停或结束'}}</b>
         <p>{{thread.replies.length}} 条回复 · {{thread.replies.filter(r=>r.unread).length}} 条未读</p>
       </div>
       <a :href="'#replies?thread='+thread.id" class="btn primary">查看讨论跟进 <Glyph name="right"/></a>
+      <div v-if="!draft.published">
+        <p>主帖已登记，草稿尚未同步。请先核对原帖，无需重复发帖。</p>
+        <button v-if="compatible(draft,thread)" class="text-btn" :disabled="!available"
+          @click="emit('saved',draft,thread.post_url)">同步发帖状态到草稿</button>
+        <p v-else class="eg-err">社区或领域不一致，已停止关联。请核对讨论记录和草稿版本。</p>
+      </div>
     </div>
     <template v-else-if="!draft.published">
       <div class="between"><h3>发布后，跟踪这篇帖子</h3><small v-if="until">默认跟踪至 {{until}} · 可调整</small></div>
@@ -55,10 +79,13 @@ async function track() {
         <label>发帖日期
           <input v-model="day" type="date" :max="today" :disabled="!!busy">
         </label>
-        <button class="btn primary" :disabled="!!busy || !data || !!problem || !!thread">{{busy==='add_post'?'登记中…':'加入讨论跟进'}}</button>
+        <button class="btn primary" :disabled="!available || !!problem || !!thread">{{busy==='add_post'?'登记中…':'加入讨论跟进'}}</button>
       </form>
       <div id="post-url-hint" aria-live="polite">
-        <p v-if="thread">该帖已有跟踪记录。<a :href="'#replies?thread='+thread.id">查看讨论跟进 →</a></p>
+        <template v-if="thread">
+          <p>该帖已有跟踪记录。<a :href="'#replies?thread='+thread.id">查看讨论跟进 →</a></p>
+          <button v-if="canLink" class="text-btn" :disabled="!available" @click="attach">关联已登记主帖</button>
+        </template>
         <p v-else-if="address && problem" class="eg-err">{{problem}}
           <a v-if="link.share" :href="link.share" target="_blank" rel="noopener noreferrer">打开短链 ↗</a>
         </p>
@@ -66,7 +93,8 @@ async function track() {
       </div>
       <p v-if="failure" role="alert" class="eg-err">{{failure}}</p>
     </template>
-    <p v-else-if="data && !error">本浏览器留有发帖记录，本机暂未找到对应跟踪。<a href="#replies">查看全部讨论 →</a></p>
+    <p v-else-if="data && !error">草稿留有发帖记录，本机暂未找到对应跟踪。<a href="#replies">查看全部讨论 →</a></p>
+    <p v-if="data?.invalid" class="eg-err">部分跟踪记录无法读取，请先到讨论跟进核对。</p>
     <p v-if="error" class="eg-err" role="alert">{{error}} <button class="text-btn" @click="refresh">重新读取</button></p>
   </section>
 </template>

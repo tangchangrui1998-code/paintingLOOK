@@ -15,8 +15,8 @@ function copyButton(parent,label,value){
 }
 function interviews(){
  const key='radar.reelpreflight.interviews.v1'
- let notes=[]
- try{notes=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x&&typeof x.note==='string')}catch{}
+ const copy=legacyBook(key,[],v=>Array.isArray(v)&&v.every(x=>x&&typeof x.note==='string'&&Number.isSafeInteger(x.id)))
+ let notes=copy.value
  const area=panel('访谈记录','只记录近 30 天实际批量生成过视频的创作者。每人一条，以匿名编号记录，避免填写邮箱、客户名和文件路径。仅保存在当前浏览器。')
  const line=add(area,'div','','heading')
  const status=add(line,'strong',''),message=add(line,'small','')
@@ -30,7 +30,7 @@ function interviews(){
  }
  function save(){
   summary()
-  try{localStorage.setItem(key,JSON.stringify(notes))}catch{message.textContent='浏览器存储不可用，未保存'}
+  try{copy.save(notes)}catch{message.textContent='未保存。请先导出改动，再刷新核对其他窗口。'}
  }
  function entry(record,expanded){
   const card=add(rows,'details','')

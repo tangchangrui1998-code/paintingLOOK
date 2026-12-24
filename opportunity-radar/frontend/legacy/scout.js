@@ -64,7 +64,7 @@ function setupRadar(){
   const picks=[
    ['案例库',newest?.name||'等待首个案例',newest?.title||'查看获客与设计方法','income'],
    ['开源观察',repos.length+' 个仓库',rows.length+' 组开放讨论主题，待核查',rows.length?'signals':'repos'],
-   ['实验记录',experimentsList().length+' 项本机实验','记录访谈、推广与实收','experiments']]
+   ['实验记录',experimentBook().value.length+' 项本机实验','记录访谈、推广与实收','experiments']]
   for(const [label,title,body,id] of picks){
    const b=add(digest,'button','');add(b,'small',label+'　→');add(b,'strong',title);add(b,'span',body)
    b.onclick=()=>show(id)
@@ -196,27 +196,45 @@ function setupRadar(){
  }
  const storageKey='radar.v1.experiments'
  const phases=['待调查','验证中','准备开发','开发中','推广中','有成交','已搁置']
- function experimentsList(){
-  try{const list=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(list)?list:[]}catch{return []}
+ function experimentBook(){
+  return legacyBook(storageKey,[],v=>Array.isArray(v)&&v.every(x=>x&&typeof x.url==='string'&&
+   typeof x.name==='string'&&phases.includes(x.phase)))
  }
- function persist(list){
-  try{localStorage.setItem(storageKey,JSON.stringify(list));return true}
-  catch{statusMessage('无法保存，请检查浏览器本地存储。');return false}
+ function persist(copy){
+  try{copy.save(copy.value);return true}
+  catch{statusMessage('未保存。请先导出或复制改动，再刷新核对其他窗口。');return false}
+ }
+ function exportOld(){
+  const books={}
+  try{
+   for(const [k,key] of Object.entries({experiments:storageKey,ideas:'radar.v1.ideas',
+     interviews:'radar.reelpreflight.interviews.v1',outreach:'radar.reelpreflight.outreach.v1'})){
+    const raw=localStorage.getItem(key)
+    if(raw!==null)books[k]=JSON.parse(raw)
+   }
+   if(!Object.keys(books).length)return statusMessage('旧版浏览器没有已保存的笔记。')
+   const file=JSON.stringify({format:'radar.notebooks.v1',books})
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([file],{type:'application/json'}))
+   a.download='radar-private-legacy.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+  }catch{statusMessage('未能导出，请检查旧版浏览器存储。')}
  }
  function save(el,name,url,trial){
   if(!url)return
   const btn=add(el,'button','加入实验','sc-save')
   btn.onclick=()=>{
-   const list=experimentsList()
+   const copy=experimentBook(),list=copy.value
    const i=list.findIndex(x=>x.url===url)
    if(i<0)list.unshift({name,url,trial,phase:phases[0]})
    else list.unshift(...list.splice(i,1))
-   if(persist(list))show('experiments')
+   if(persist(copy))show('experiments')
   }
  }
  function experiments(){
   const head=panel('实验记录','从收入案例、开源线索、需求或产品机会加入。按来源链接去重。本页仅保存在当前浏览器和地址，不会自动发帖、收款或关联预约。')
-  const list=experimentsList()
+  add(head,'button','导出旧版笔记','action').onclick=exportOld
+  add(head,'p','本页不与新版同步。可将实验、机会笔记、访谈和交流草稿导出到私人文件，在工作台设置中恢复。')
+  const copy=experimentBook(),list=copy.value
   if(!list.length){
    add(head,'button','选择产品机会','action').onclick=()=>show('ideas')
    return
@@ -239,7 +257,7 @@ function setupRadar(){
     if(/^https:\/\//i.test(x.url))link(controls,'回查来源',x.url)
     const phase=select(controls,'调整阶段',phases,()=>{x.phase=badge.textContent=phase.value;storeChanges();if(filter.selectedIndex)draw()})
     phase.value=x.phase
-    function storeChanges(){msg.textContent=persist(list)?'已保存至本机':'未保存'}
+    function storeChanges(){msg.textContent=persist(copy)?'已保存至旧版浏览器副本':'未保存，请先导出再刷新'}
     for(const [k,title,hint] of [['trial','验证动作','谁遇到什么问题、如何试、何时停止'],['feedback','真人反馈','近期损失、原有办法、反证与价格反馈'],['channel','推广渠道','渠道、具体动作、触达与试用'],['sales','实际成交与复盘','付费单数、实收金额及币种、退款、维护工时和下次决定']]){
      const label=add(d,'label',title)
      const t=add(label,'textarea','');t.rows=2;t.placeholder=hint;t.value=x[k]||''

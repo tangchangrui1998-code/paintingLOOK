@@ -38,9 +38,13 @@ const view = computed(() => {
 
 let sequence = 0
 let loaded = -1
+const updated = ref(false)
+let noticeTimer: number | undefined
 async function load() {
   const current = ++sequence
   const revision = props.revision
+  updated.value = false
+  window.clearTimeout(noticeTimer)
   loading.value = true
   error.value = ''
   try {
@@ -48,6 +52,10 @@ async function load() {
     if (current !== sequence) return
     experimentDomains.value = next.experiment_domains || {}
     data.value = next
+    if (loaded >= 0 && loaded !== revision && !next.skipped_reviews?.length) {
+      updated.value = true
+      noticeTimer = window.setTimeout(() => { updated.value = false }, 5000)
+    }
     loaded = revision
   } catch (cause) {
     if (current === sequence) error.value = explain(cause)
@@ -68,7 +76,7 @@ watch([() => !!view.value, () => props.revision, domain], ([visible, , next], pr
   }
   if (visible && loaded !== props.revision) void load()
 }, {immediate:true})
-onUnmounted(() => sequence++)
+onUnmounted(() => { sequence++; window.clearTimeout(noticeTimer) })
 </script>
 <template>
   <section v-if="noProject" class="surface state-panel">
@@ -81,6 +89,11 @@ onUnmounted(() => sequence++)
     {{error}}{{data ? ' 正在显示上次读取的资料。' : ''}}
     <button class="text-btn" @click="load">重新读取</button>
   </div>
+  <div v-else-if="view && data?.skipped_reviews?.length" class="notice error" role="alert">
+    <span>部分日报无法读取，已跳过 {{data.skipped_reviews.join('、')}}。其他资料可用，离线快照暂停更新。</span>
+    <button class="text-btn" :disabled="loading" @click="load">重新读取</button>
+  </div>
+  <div v-else-if="view && data && updated" class="notice" role="status">已自动刷新本机资料 · {{data.generated}}</div>
   <div v-if="view && !data && loading" class="surface state-panel" role="status">正在读取本机资料…</div>
   <KeepAlive>
     <Experiments v-if="tab==='experiments'" class="discovery" :day="day || 'local'"/>

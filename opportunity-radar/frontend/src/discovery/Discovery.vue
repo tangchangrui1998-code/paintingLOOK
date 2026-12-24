@@ -77,7 +77,10 @@ const links = [['仓库',''],['Issues','/issues'],['Pull requests','/pulls'],['F
   <div class="discovery">
     <div v-if="caseError" role="alert" class="notice error">{{caseError}} <button class="text-btn" @click="retryCases">重新读取</button></div>
     <div v-if="status?.problems?.length" class="notice error" role="status">
-      {{status.attempt}} · 部分采集失败，保留了可用记录。{{status.problems.join('，')}}
+      {{status.attempt}} · {{status.domain && status.domain!=='all' ? status.domain+' · ' : ''}}部分采集失败，保留了可用记录。{{status.problems.join('，')}}
+    </div>
+    <div v-else-if="status?.sampled===0 && status.attempt" class="notice" role="status">
+      {{status.attempt}} · {{status.domain && status.domain!=='all' ? status.domain : '全部领域'}}本次搜索完成，没有匹配仓库。{{repos.length?'列表中保留了其他采集范围的结果。':''}}
     </div>
     <div class="scope">
       <div class="summary">

@@ -22,12 +22,26 @@ def connect(path, *, root=None):
       id INTEGER PRIMARY KEY, started TEXT NOT NULL, source TEXT NOT NULL,
       examined INTEGER, added INTEGER, ok INTEGER, detail TEXT
     );
+    CREATE TABLE IF NOT EXISTS run_scopes(
+      run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+      domain TEXT NOT NULL
+    );
     """)
     store.migrate(db, root=root)
     db.execute("""
         CREATE TABLE IF NOT EXISTS pipeline_runs(
           id INTEGER PRIMARY KEY, started TEXT NOT NULL, finished TEXT,
           action TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL
+        )""")
+    # Kept outside the observation schema and all report/analysis projections.
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS private_notebooks(
+          book TEXT PRIMARY KEY NOT NULL,
+          revision INTEGER NOT NULL CHECK(revision > 0),
+          payload TEXT NOT NULL,
+          previous_revision INTEGER CHECK(previous_revision >= 0),
+          previous_payload TEXT,
+          CHECK ((previous_revision IS NULL) = (previous_payload IS NULL))
         )""")
     return db
 
@@ -76,6 +90,10 @@ def initialize(root=ROOT):
                 WHERE d.item_id IS NULL LIMIT 1
             """).fetchone():
                 _backup(original, root / "data/backups/pre-domains.sqlite")
+            elif "private_notebooks" not in tables:
+                _backup(original, root / "data/backups/pre-notebooks.sqlite")
+            elif "manual_version" not in {r[1] for r in original.execute("PRAGMA table_info(observation_domains)")}:
+                _backup(original, root / "data/backups/pre-domain-versions.sqlite")
     with closing(connect(path, root=root)) as db:
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise RuntimeError("数据库校验失败")

@@ -24,11 +24,8 @@ def status(db, root=ROOT):
     except (ValueError, OSError, RecursionError):
         domain = "invalid"
     recent = runs(db, 1)
-    sources = [dict(row) for row in db.execute("""
-        SELECT source,started,ok,added FROM runs WHERE id IN (
-          SELECT max(id) FROM runs GROUP BY source) ORDER BY source""")]
-    for source in sources:
-        source["ok"] = bool(source["ok"])
+    sources = [dict(source=row["source"], started=row["started"], ok=bool(row["ok"]),
+                    added=row["added"], domain=row["domain"]) for row in feeds.receipts(db)]
     return dict(today=datetime.now(TZ).date().isoformat(), focus_domain=domain,
                 ai=config.load_provider(root).public(),
                 counts=store.counts(db), sources=sources,
@@ -49,8 +46,8 @@ def _index(db, root, now, finalize):
     ledger = intel.load(root / "intel", day, check_url)
     discovery = scout.load(root, day, check_url)
     added = store.sync(db, ledger, discovery)
-    snapshot.render(db, now, root, finalize=finalize, ledger=ledger, discovery=discovery)
-    return added
+    skipped = snapshot.render(db, now, root, finalize=finalize, ledger=ledger, discovery=discovery)
+    return added, skipped
 
 
 def _collect(db, root, days, sources, domain):
@@ -106,8 +103,12 @@ def _work(db, job_id, root, action, settings, use_ai, indexed):
             partial = True
 
     if action != "analyze":
-        added = _index(db, root, datetime.now(UTC), action == "render")
+        added, skipped = _index(db, root, datetime.now(UTC), action == "render")
         parts.append(f"新增观察 {added} 条")
+        if skipped:
+            partial = True
+            result["skipped_reviews"] = skipped
+            parts.append("日报异常，未覆盖离线快照 · " + "、".join(skipped[:5]))
         if indexed:
             indexed(result.copy())
 
@@ -176,9 +177,16 @@ def start(action, root=ROOT, *, wait_for_index=False, domain=None):
     indexed = Future() if wait_for_index else None
 
     def worker():
+        def notify(result):
+            if result.get("skipped_reviews"):
+                # The legacy /refresh caller needs the new export before it can reload.
+                indexed.set_exception(ValueError("incomplete archive"))
+            else:
+                indexed.set_result(result)
+
         try:
             execute(action, root, domain=domain, started=accepted.set_result,
-                    indexed=indexed.set_result if indexed else None)
+                    indexed=notify if indexed else None)
         except Exception as exc:
             if not accepted.done():
                 accepted.set_exception(exc)

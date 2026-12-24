@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, collection, database, handoff, pipeline, repo_cases, store, watches
+from .. import ai, collection, database, handoff, notebooks, pipeline, repo_cases, store, watches
 from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
 from ..reports import domains, snapshot
@@ -114,15 +114,25 @@ def _unique(pairs):
     return result
 
 
+def _notebook_object(pairs):
+    # Keep every accepted payload compatible with the browser's backup loader.
+    data = _unique(pairs)
+    if data.keys() & {"__proto__", "prototype", "constructor"}:
+        raise ValueError("reserved key")
+    return data
+
+
 def _body(request):
+    notebook = request.path == "/api/notebooks"
+    limit = notebooks.MAX_REQUEST if notebook else 24576
     lengths = request.headers.get_all("Content-Length") or []
-    if (len(lengths) != 1 or not re.fullmatch(r"[1-9]\d{0,4}", lengths[0])
-            or int(lengths[0]) > 24576 or request.headers.get_content_type() != "application/json"):
+    if (len(lengths) != 1 or not re.fullmatch(r"[1-9][0-9]{0,7}", lengths[0])
+            or int(lengths[0]) > limit or request.headers.get_content_type() != "application/json"):
         raise ValueError("invalid body")
     raw = request.rfile.read(int(lengths[0]))
     if len(raw) != int(lengths[0]):
         raise ValueError("incomplete body")
-    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_notebook_object if notebook else _unique)
     if not isinstance(data, dict):
         raise ValueError("object required")
     return data
@@ -143,6 +153,19 @@ def _start(server, root, action, *, domain=None):
 
 
 def post(request, root):
+    # Private records, including reads and undo snapshots, use the POST guard.
+    if request.path == "/api/notebooks":
+        try:
+            return 200, notebooks.handle(root, _body(request))
+        except notebooks.Conflict:
+            return _error("本机记录已在其他页面更新，请先备份当前编辑内容，再刷新页面。", 409)
+        except notebooks.TooLarge:
+            return _error("本机笔记总量超过 10 MiB，未保存。请先导出备份。", 413)
+        except (ValueError, RecursionError):
+            return _error("笔记格式或大小无效，未更改记录。")
+        except (OSError, sqlite3.Error):
+            return _error("本机笔记库暂不可用，请检查本机服务及数据库。", 503)
+
     # Even reading the configured endpoint requires the same-origin POST guard.
     if request.path in ("/api/settings/model", "/api/settings/collection"):
         try:
@@ -190,14 +213,20 @@ def post(request, root):
         return _error("接口不存在", 404)
     try:
         data = _body(request)
-        if (domain_match and set(data) == {"domain", "revision"} and type(data["revision"]) is int
+        # Older tabs may submit their first edit only. Omitting the version
+        # must never authorize overwriting an existing decision.
+        if (domain_match and set(data) - {"domain_version"} == {"domain", "revision"}
+                and type(data["revision"]) is int and type(data.get("domain_version", 0)) is int
                 and data["domain"] in ("", *DOMAINS)):
             with database.session(root) as db:
-                return 200, store.set_domain(db, int(domain_match[1]), data["domain"], data["revision"], root=root)
-        if match and set(data) == {"stage", "note", "revision"} and type(data["revision"]) is int:
+                return 200, store.set_domain(db, int(domain_match[1]), data["domain"], data["revision"],
+                                             root=root, expected_version=data.get("domain_version", 0))
+        if (match and set(data) - {"review_version"} == {"stage", "note", "revision"}
+                and type(data["revision"]) is int and type(data.get("review_version", 0)) is int):
             with database.session(root) as db:
                 return 200, store.review(db, int(match[1]), "user", data["stage"],
-                                         data["note"], revision=data["revision"], root=root)
+                                         data["note"], revision=data["revision"], root=root,
+                                         expected_version=data.get("review_version", 0))
         if request.path == "/api/run":
             if set(data) == {"action"}:
                 return _start(request.server, root, data["action"])
@@ -208,7 +237,8 @@ def post(request, root):
     except collection.InvalidSettings as exc:
         return _error(str(exc), 409)
     except store.RevisionConflict:
-        return _error("原文已更新，请核对新版后再保存", 409)
+        return _error("原文或领域已更新，请核对后重新选择。" if domain_match else
+                      "原文或审阅已更新，草稿仍保留。请核对最新记录后再保存。", 409)
     except (ValueError, RecursionError):
         return _error("请检查请求格式、审阅状态和笔记长度")
     except LookupError:

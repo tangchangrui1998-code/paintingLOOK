@@ -8,7 +8,35 @@ from . import scout
 from ..common import ROOT, check_url, stamp, write
 
 
-def store(db, source, rows, start, current, detail, *, ok=True):
+def _record(db, now, source, examined, added, ok, detail, domain):
+    receipt = db.execute("INSERT INTO runs VALUES(NULL,?,?,?,?,?,?)",
+                         (now, source, examined, added, int(ok), detail))
+    db.execute("INSERT INTO run_scopes(run_id,domain) VALUES(?,?)", (receipt.lastrowid, domain))
+
+
+def receipts(db, domain="all"):
+    """Keep unlabelled history global. An all-domain query covers each sampled domain."""
+    # A read-only CLI status request may precede the first upgraded server start.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_scopes'").fetchone():
+        if domain != "all":
+            return []
+        return [dict(row, domain=None, last_success=None) for row in db.execute("""
+            SELECT * FROM runs WHERE id IN (SELECT max(id) FROM runs GROUP BY source)
+            ORDER BY source""")]
+    return [dict(row) for row in db.execute("""
+        WITH latest AS (
+            SELECT r.source, max(r.id) AS attempt, max(CASE WHEN r.ok THEN r.id END) AS success
+            FROM runs r LEFT JOIN run_scopes s ON s.run_id=r.id
+            WHERE ?='all' OR s.domain=? OR (s.domain='all' AND ?!='未分类')
+            GROUP BY r.source
+        )
+        SELECT r.*, s.domain, good.started AS last_success
+        FROM latest l JOIN runs r ON r.id=l.attempt
+        LEFT JOIN run_scopes s ON s.run_id=r.id LEFT JOIN runs good ON good.id=l.success
+        ORDER BY r.source""", (domain, domain, domain))]
+
+
+def store(db, source, rows, start, current, detail, *, ok=True, domain="all"):
     unique = {}
     for url, published, title, body, state in rows:
         dt = datetime.fromisoformat(published.replace("Z", "+00:00"))
@@ -22,8 +50,7 @@ def store(db, source, rows, start, current, detail, *, ok=True):
                                 (url, *fields, now, now)).rowcount
             db.execute("UPDATE leads SET title=?,excerpt=?,state=?,seen=? WHERE url=?",
                        (*fields[2:], now, url))
-        db.execute("INSERT INTO runs VALUES(NULL,?,?,?,?,?,?)",
-                   (now, source, len(unique), added, int(ok), detail))
+        _record(db, now, source, len(unique), added, ok, detail, domain)
     return len(unique), added
 
 
@@ -40,7 +67,7 @@ def collect(db, now, days, domain="all", *, sources=None):
                     ok = True
                 except PartialFeed as exc:
                     rows, detail, ok = exc.rows, str(exc), False
-                total, added = store(db, name, rows, start, now, detail, ok=ok)
+                total, added = store(db, name, rows, start, now, detail, ok=ok, domain=domain)
                 print(f"{name}: {total} matched, {added} new")
                 if not ok:
                     failures += 1
@@ -49,8 +76,7 @@ def collect(db, now, days, domain="all", *, sources=None):
                 failures += 1
                 detail = failure_reason(exc)
                 with db:
-                    db.execute("INSERT INTO runs VALUES(NULL,?,?,?,?,?,?)",
-                               (stamp(now), name, 0, 0, 0, detail))
+                    _record(db, stamp(now), name, 0, 0, False, detail, domain)
                 print(name, detail, file=sys.stderr)
     return failures
 

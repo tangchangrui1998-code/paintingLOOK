@@ -1,6 +1,7 @@
+import { bookLocked, readBook, saveBook, bookError, type BookKey } from '../notebooks'
 import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, type Ref, shallowRef, watch } from 'vue'
 
-const metrics = ['visits', 'started', 'finished', 'pricing', 'signups', 'testers', 'yes_19', 'maybe', 'no', 'feedback'] as const
+const metrics = ['visits', 'started', 'finished', 'pricing', 'signups', 'testers', 'yes_19', 'maybe', 'no', 'feedback', 'orphan_sessions'] as const
 type Stats = Record<typeof metrics[number], number>
 type Row = Stats & { day: string; channel: string }
 export type Snapshot = { synced: string; rows: Row[] }
@@ -64,48 +65,27 @@ export function useSnapshot(data: () => Dataset) {
   return { snapshot, syncing, error, sync: () => load(true) }
 }
 
-/** Keep legacy notebook keys. Never replace malformed data or edits from another window. */
-export function notebook<T>(key: string, initial: T, check: (data: T) => boolean) {
+/** Forms edit independent copies. A failed save never replaces another tab’s version. */
+export function notebook<T>(key: BookKey, initial:T) {
+  const locked = bookLocked(key)
+  const storageError = bookError(key)
   const warning = ref('')
-  let original: string | null = null
-  let value = initial
-  let locked = false
-  try {
-    original = localStorage.getItem(key)
-    if (original !== null) {
-      const parsed = JSON.parse(original)
-      if (!check(parsed)) throw Error()
-      value = parsed
-    }
-  } catch {
-    locked = true
-    warning.value = '无法读取本机记录，已停止写入以保护原数据。'
+  const records = ref(readBook(key,initial)) as Ref<T>
+  function commit(next:T) {
+    if (!saveBook(key,next)) throw Error(storageError.value || '请检查记录内容及日期。')
+    records.value=next
+    warning.value=''
   }
-  const records = ref(value) as Ref<T>
-  function commit(next: T) {
-    if (locked) throw Error('本机记录不可用，未保存。')
-    if (!check(next)) throw Error('请检查记录内容及日期。')
-    const encoded = JSON.stringify(next)
-    try {
-      if (localStorage.getItem(key) !== original) throw Error('stale')
-      localStorage.setItem(key, encoded)
-    } catch (e) {
-      throw Error(e instanceof Error && e.message === 'stale' ? '另一个窗口已有修改，请先复制当前编辑内容，再刷新页面。' : '浏览器未能保存，请检查存储权限或空间。')
-    }
-    original = encoded
-    records.value = next
-    warning.value = ''
-  }
-  return { records, commit, locked, warning }
+  return { records, commit, locked, warning, storageError }
 }
 
-export function autosave<T>(key: string, initial: T, check: (data: T) => boolean) {
-  const { records, commit, locked, warning } = notebook(key, initial, check)
+export function autosave<T>(key:BookKey, initial:T) {
+  const { records, commit, locked, warning, storageError } = notebook(key, initial)
   watch(records, value => {
     try { commit(value) }
     catch (e) { warning.value = (e as Error).message }
   }, {deep:true, flush:'sync'})
-  return { records, locked, warning }
+  return { records, locked, warning, storageError }
 }
 
 export function useNotice() {

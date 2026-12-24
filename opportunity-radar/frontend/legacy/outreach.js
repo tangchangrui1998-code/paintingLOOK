@@ -2,8 +2,9 @@
 function outreach(){
  const items=data.outreach, storage='radar.reelpreflight.outreach.v1'
  const stages=['待处理','准备交流','已回复','收到回应','已跳过']
- let saved={},active=null
- try{const v=JSON.parse(localStorage.getItem(storage)||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))saved=v}catch{}
+ const copy=legacyBook(storage,{},v=>v&&typeof v==='object'&&!Array.isArray(v)&&
+  Object.values(v).every(x=>x&&typeof x==='object'&&!Array.isArray(x)))
+ let saved=copy.value,active=null
  const entry=x=>saved[x.url]||{}
  const stageOf=x=>stages.includes(entry(x).stage)?entry(x).stage:stages[0]
  const pending=x=>stages.indexOf(stageOf(x))<2
@@ -37,8 +38,8 @@ function outreach(){
  add(footer,'span','优先级按场景与时效判断，不能推断用户数或付费意愿。')
  function persist(x,values){
   saved[x.url]={...entry(x),...values}
-  try{localStorage.setItem(storage,JSON.stringify(saved));feedback.textContent='已保存至本机浏览器 · 未向外发送';feedback.className=''}
-  catch{feedback.textContent='浏览器无法保存，当前更改会在离开时丢失。';feedback.className='err'}
+  try{copy.save(saved);feedback.textContent='已保存至本机浏览器 · 未向外发送';feedback.className=''}
+  catch{feedback.textContent='未保存。请先复制改动，再刷新核对其他窗口。';feedback.className='err'}
  }
  function summary(){
   const added=items.filter(x=>x.recorded===data.today).length

@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { aiLabels, api, explain, stages, type Filters, type Observation, type Results, type Status } from '../api'
 import { useReviews } from '../useReviews'
 import { domain } from '../domains'
+import { reviewTarget, sameEvidence, type Evidence } from '../discovery/experiments'
 import EvidencePanel from './EvidencePanel.vue'
 import InlineTranslation from './InlineTranslation.vue'
 import Glyph from './Glyph.vue'
@@ -102,9 +103,13 @@ function onSaved(updated: Observation) {
   void load()
 }
 
-async function refreshDraft(id: number, open = false) {
+async function refreshDraft(id: number, open = false, expected?: Evidence) {
   try {
     const latest = await api.observation(id)
+    if (expected && !sameEvidence(expected,{...latest,observation:latest.id})) {
+      error.value = '这份证据与本机原文版本不一致，未打开关联。请回到来源核对原文。'
+      return
+    }
     const index = results.value.items.findIndex(item => item.id === id)
     if (index >= 0) results.value.items[index] = latest
     if (open || pinned.value?.id === id) {
@@ -118,6 +123,13 @@ async function refreshDraft(id: number, open = false) {
   }
 }
 
+// Return to the specific evidence even when the current list has different filters.
+watch([reviewTarget, loading], ([expected, busy]) => {
+  if (!expected?.observation || busy) return
+  reviewTarget.value = undefined
+  void refreshDraft(expected.observation, true, expected)
+}, {immediate:true, flush:'post'})
+
 const classifying = ref(0)
 const classError = ref('')
 async function classify(item:Observation, target:string) {
@@ -125,7 +137,7 @@ async function classify(item:Observation, target:string) {
   classifying.value = item.id
   classError.value = ''
   try {
-    const updated = await api.classify(item.id, target, item.revision)
+    const updated = await api.classify(item, target)
     if (pinned.value?.id === item.id) pinned.value = updated
     window.clearTimeout(toastTimer)
     saved.value = (target ? '已归入' : '已恢复自动分类 · ') + updated.domain
@@ -134,6 +146,7 @@ async function classify(item:Observation, target:string) {
     await load()
   } catch (cause) {
     classError.value = explain(cause)
+    if (pinned.value?.id === item.id) await refreshDraft(item.id)
     await load()
   } finally {
     classifying.value = 0

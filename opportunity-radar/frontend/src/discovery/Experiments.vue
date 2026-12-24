@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, onActivated, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, ref, watch } from 'vue'
 import Glyph from '../components/Glyph.vue'
-import { editExperiment, scopeExperiments as experiments, exportExperiments, jumpTo, phases, storageError, type Experiment } from './experiments'
+import { editExperiment, scopeExperiments as experiments, exportExperiments, jumpTo, phases, sources, viewIdea, viewReview, type Experiment } from './experiments'
 import { domain, domainNames } from '../domains'
+import { bookLocked, saving, bookError } from '../notebooks'
+import { sourceUrl } from '../market/types'
 
 defineProps<{ day: string }>()
+const locked = bookLocked('experiments')
+const storageError = bookError('experiments')
 const fields = [
   ['trial', '验证动作', '谁遇到什么问题、如何试、何时停止'],
   ['feedback', '真人反馈', '近期损失、原有办法、反证与价格反馈'],
@@ -13,12 +17,14 @@ const fields = [
 ] as const
 const filter = ref('')
 const query = ref('')
-const opened = ref<string | undefined>(experiments.value[0]?.url)
+const opened = ref<string | undefined>(experiments.value[0]?.id)
 const saved = ref(false)
+const records = ref<HTMLElement>()
 const filtered = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   return experiments.value.filter(row => (!filter.value || filter.value === row.phase)
-    && (!keyword || [row.name, ...fields.map(([key]) => row[key])].join(' ').toLowerCase().includes(keyword)))
+    && (!keyword || [row.name, ...fields.map(([key]) => row[key]), ...(row.opportunities || []).map(o => o.name),
+      ...sources(row).flatMap(e => [e.title, e.url])].join(' ').toLowerCase().includes(keyword)))
 })
 
 function findSaved() {
@@ -26,18 +32,20 @@ function findSaved() {
   query.value = filter.value = ''
   opened.value = jumpTo.value
   jumpTo.value = ''
-  saved.value = true
+  void nextTick(() => requestAnimationFrame(() => {
+    records.value?.querySelector<HTMLElement>('[aria-expanded=true]')?.scrollIntoView({block:'nearest'})
+  }))
 }
 findSaved()
 onActivated(findSaved)
 function filterChanged() {
-  opened.value = filtered.value[0]?.url
+  opened.value = filtered.value[0]?.id
 }
 watch([query, filter, domain], filterChanged, {flush: 'sync'})
 
 function assign(row:Experiment,event:Event) {
   const el=event.target as HTMLSelectElement
-  saved.value=editExperiment(row.url, {domain:el.value})
+  saved.value=editExperiment(row.id, {domain:el.value})
   if(!saved.value) el.value=row.domain || '未分类'
   else if (domain.value !== 'all') filterChanged()
 }
@@ -46,27 +54,21 @@ function setPhase(item: Experiment, event: Event) {
   const menu = event.target as HTMLSelectElement
   const phase = phases.find(value => value === menu.value)
   if (!phase) return
-  saved.value = editExperiment(item.url, { phase })
+  saved.value = editExperiment(item.id, { phase })
   if (!saved.value) menu.value = item.phase
   if (filter.value && filter.value !== phase) filterChanged()
 }
-function writeNote(url: string, key: typeof fields[number][0], event: Event) {
-  saved.value = editExperiment(url, { [key]: (event.target as HTMLTextAreaElement).value })
+function writeNote(id: string, key: typeof fields[number][0], event: Event) {
+  saved.value = editExperiment(id, { [key]: (event.target as HTMLTextAreaElement).value })
 }
 
-function viewSource(url: string) {
-  try {
-    const parsed = new URL(url)
-    if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href
-  } catch { /* Preserve notes even when an old source link is no longer valid. */ }
-}
 </script>
 
 <template>
   <div>
     <div class="between info">
-      <span>实验按来源链接去重，仅保存在当前浏览器。</span>
-      <span v-if="saved && !storageError" class="text-btn" role="status"><Glyph name="check"/>已保存至本机</span>
+      <span>同一份证据可用于多个实验。到审阅中心或机会库补充关联。</span>
+      <span v-if="saved && !storageError && !saving" class="text-btn" role="status"><Glyph name="check"/>已保存至本机</span>
     </div>
     <div v-if="storageError" role="alert" class="notice error">{{storageError}}</div>
     <div v-if="experiments.length" class="controls">
@@ -81,34 +83,52 @@ function viewSource(url: string) {
       <small role="status">{{filtered.length}} 项实验</small>
       <button class="btn export" @click="exportExperiments(day)">{{domain==='all'?'导出实验 JSON':'导出本领域实验 JSON'}}</button>
     </div>
-    <section v-if="filtered.length" aria-label="实验列表" class="surface records">
-      <article v-for="row in filtered" :key="row.url">
+    <section v-if="filtered.length" ref="records" aria-label="实验列表" class="surface records">
+      <article v-for="row in filtered" :key="row.id">
         <h3>
-          <button class="row-title" :aria-expanded="opened===row.url"
-                  @click="opened = opened===row.url ? undefined : row.url">
+          <button class="row-title" :aria-expanded="opened===row.id"
+                  @click="opened = opened===row.id ? undefined : row.id">
             <Glyph name="right"/>
             <span class="badge" :class="{ready:row.phase==='有成交',research:row.phase==='验证中'}">{{row.phase}}</span>
             <span>{{row.name}}</span>
           </button>
         </h3>
-        <div v-if="opened===row.url" class="record">
+        <div v-if="opened===row.id" class="record">
           <div class="between" style="flex-wrap:wrap;gap:10px">
             <label class="phase">调整阶段
-              <select :value="row.phase" aria-label="调整阶段" @change="setPhase(row, $event)">
+              <select :disabled="locked" :value="row.phase" aria-label="调整阶段" @change="setPhase(row, $event)">
                 <option v-for="phase of phases" :key="phase">{{phase}}</option>
               </select>
             </label>
             <label v-if="domainNames.length" class="phase">实验领域
-              <select :value="row.domain || '未分类'" aria-label="实验领域" @change="assign(row,$event)">
+              <select :disabled="locked" :value="row.domain || '未分类'" aria-label="实验领域" @change="assign(row,$event)">
                 <option v-for="d in domainNames" :key="d" :value="d">{{d}}</option>
               </select>
             </label>
-            <a v-if="viewSource(row.url)" class="text-btn" :href="viewSource(row.url)" target="_blank" rel="noopener noreferrer">回查来源<Glyph name="open"/></a>
+          </div>
+          <div class="trail" v-if="row.opportunities?.length || sources(row).length">
+            <div v-if="row.opportunities?.length" class="trail-row">
+              <small>产品机会</small>
+              <button v-for="idea in row.opportunities" :key="idea.id" class="text-btn" @click="viewIdea(idea)">
+                {{idea.name}}<Glyph name="right"/>
+              </button>
+            </div>
+            <div class="trail-row" v-for="(e,index) in sources(row)" :key="index">
+              <small>依据 {{index+1}}</small>
+              <button v-if="e.observation" class="text-btn" @click="viewReview(e)">
+                审阅 #{{e.observation}}<template v-if="e.revision"> · 第 {{e.revision}} 版</template><Glyph name="right"/>
+              </button>
+              <small v-else-if="e.archivedObservation">原审阅 #{{e.archivedObservation}} 待核实，可从审阅中心重新关联</small>
+              <a v-if="sourceUrl(e.url)" class="text-btn" :href="sourceUrl(e.url)" target="_blank" rel="noopener noreferrer" :title="e.url">
+                {{e.title || '回查来源'}}<Glyph name="open"/>
+              </a>
+              <span v-else>{{e.title}}</span>
+            </div>
           </div>
           <div class="fields">
             <label v-for="[key, title, hint] of fields" :key="key">{{title}}
-              <textarea :aria-label="title" :value="row[key] || ''" :placeholder="hint" rows="3"
-                        @input="writeNote(row.url, key, $event)"></textarea>
+              <textarea :disabled="locked" :aria-label="title" :value="row[key] || ''" :placeholder="hint" rows="3"
+                        @input="writeNote(row.id, key, $event)"></textarea>
             </label>
           </div>
         </div>
@@ -133,12 +153,16 @@ function viewSource(url: string) {
 .info{margin-bottom:13px;font-size:13px;color:var(--mute)}
 .export{margin-left:auto;font-size:13px}
 article + article{border-top:1px solid var(--edge)}
-.row-title{display:flex;align-items:center;gap:10px;padding:17px 20px;text-align:left;width:100%;font-weight:600;overflow-wrap:anywhere}
+.row-title{scroll-margin-top:calc(var(--bar,84px) + 12px);display:flex;align-items:center;gap:10px;padding:17px 20px;text-align:left;width:100%;font-weight:600;overflow-wrap:anywhere}
 .row-title:hover{color:var(--green)}
 .row-title .glyph{color:var(--green)}
 .row-title[aria-expanded=true] .glyph{transform:rotate(90deg)}
 .record{padding:0 22px 24px}
 .phase{display:flex;align-items:center;gap:10px;font-size:13px}
+.trail{display:grid;gap:10px;margin-top:18px;padding:12px 14px;background:var(--wash);border-radius:10px}
+.trail-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;font-size:13px;overflow-wrap:anywhere}
+.trail-row .text-btn{white-space:normal;min-width:0;text-align:left;overflow-wrap:anywhere}
+.trail-row .glyph{height:13px;width:13px}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
 .fields label{font-size:13px;font-weight:550}
 textarea{display:block;background:#fafcfb;border-radius:9px;border:1px solid var(--edge);font-size:14px;resize:vertical;line-height:1.7;width:100%;margin-top:6px;padding:12px;font-weight:400}

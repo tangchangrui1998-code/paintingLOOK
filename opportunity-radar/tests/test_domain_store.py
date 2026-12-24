@@ -56,6 +56,27 @@ class DomainTest(unittest.TestCase):
         self.db = database.connect(self.root / "data/radar.sqlite")
         self.addCleanup(self.db.close)
 
+    def test_domain_version_upgrade_preserves_old_manual_override(self):
+        store.sync(self.db, {}, {"repos": [REPO]})
+        self.db.executescript("""
+            DROP TABLE observation_domains;
+            CREATE TABLE observation_domains(item_id INTEGER PRIMARY KEY REFERENCES observations(id),
+                                             automatic TEXT NOT NULL, manual TEXT);
+            INSERT INTO observation_domains VALUES(1,'音频与语音','文档与数据');
+        """)
+        database.initialize(self.root)
+        backup = self.root / "data/backups/pre-domain-versions.sqlite"
+        self.assertTrue(backup.is_file())
+        row = store.get_item(self.db, 1, root=self.root)
+        self.assertEqual((row["domain"], row["domain_version"]), ("文档与数据", 0))
+        store.set_domain(self.db, 1, "", 1, expected_version=0, root=self.root)
+        database.initialize(self.root)
+        with self.assertRaises(store.RevisionConflict):
+            store.set_domain(self.db, 1, "图像与设计", 1, expected_version=0, root=self.root)
+        with closing(sqlite3.connect(backup)) as old:
+            self.assertEqual(old.execute("SELECT * FROM observation_domains").fetchone(),
+                             (1, "音频与语音", "文档与数据"))
+
     def test_empty_table_left_by_older_worker_is_backed_up_before_backfill(self):
         store.sync(self.db, {}, {"repos": [REPO]})
         with self.db:

@@ -1,5 +1,6 @@
 """Scope the local workspace without altering the shared ledger or exported reports."""
 from .. import store
+from ..collectors import feeds
 from ..store import categories
 
 
@@ -90,7 +91,7 @@ def _daily(reviews, domain, lookup):
 
 
 def project(db, payload, domain, *, root=None):
-    """Filter before computing UI counts. Global collection receipts remain unchanged."""
+    """Filter before computing UI counts and scope the collection receipts separately."""
     if domain == "all":
         return payload
     if domain not in categories.DOMAINS:
@@ -103,18 +104,24 @@ def project(db, payload, domain, *, root=None):
 
     discovery = payload["discovery"]
     repos = select("repos", discovery)
+    scoped_discovery = dict(discovery, repos=repos, income=select("income", discovery))
+    status = discovery.get("status", {})
+    if "by_domain" in status:
+        # A successful search in another scope must not clear this scope's failure.
+        scoped_discovery["status"] = status["by_domain"].get(domain, {})
     products = select("products")
     names = {p["name"] for p in products}
     # Feedback changes may point to third-party review URLs. The product
     # name is the durable identity used by intel.load for all revisions.
     return dict(
         payload,
+        sources=feeds.receipts(db, domain) if db is not None else payload.get("sources", []),
         leads=select("leads"),
         needs=select("needs"),
         products=products,
         changes=[r for r in payload["changes"] if r["name"] in names],
         ideas=[r for r in payload["ideas"] if _editorial_domain(r, lookup) == domain],
-        discovery=dict(discovery, repos=repos, income=select("income", discovery)),
+        discovery=scoped_discovery,
         repo_domain_ids=[r["id"] for r in repos],
         reviews=list(_daily(payload["reviews"], domain, lookup)),
         research=[r for r in payload["research"]

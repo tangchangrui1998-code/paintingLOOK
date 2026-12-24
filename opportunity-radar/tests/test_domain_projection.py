@@ -81,6 +81,15 @@ class DomainProjectionTest(TestCase):
         self.assertEqual(result["weekly"], [])
         self.assertEqual(result["reviews"][0]["date"], "2026-12-23")
 
+    def test_discovery_error_survives_a_successful_search_elsewhere(self):
+        status = self.payload["discovery"]["status"]
+        status.update(problems=[], by_domain={VIDEO: dict(problems=["timeout"]), DOCS: dict(problems=[])})
+        video = domains.project(None, self.payload, VIDEO)
+        docs = domains.project(None, self.payload, DOCS)
+        self.assertEqual(video["discovery"]["status"]["problems"], ["timeout"])
+        self.assertEqual(docs["discovery"]["status"]["problems"], [])
+        self.assertIn("by_domain", status)
+
     def test_explicit_focus_keeps_daily_decision_and_zero_finding_days(self):
         mixed, empty = self.payload["reviews"]
         mixed["domain"] = empty["domain"] = VIDEO

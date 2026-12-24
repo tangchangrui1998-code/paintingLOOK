@@ -5,6 +5,12 @@ type Target = {id:string; post:string; target:string; answered:boolean; kind?:'p
 type Pick = {post:string; target:string; topic:string; context:string; draft:string; checked_at:string; domain?:string}
 export type HandOff = { tracked:Target[]; invalid:number; picks:Pick[] }
 
+// Discovery provided normalized Reddit paths but kept the original letter case.
+// GitHub and Hacker News keys must stay unchanged.
+export function targetKey(url:string){
+  return url.startsWith('https://www.reddit.com/r/') ? url.toLowerCase() : url
+}
+
 export function useHandoff(){
   const data = shallowRef<HandOff>()
   const error = ref('')
@@ -32,7 +38,7 @@ export function useHandoff(){
     seq++
   })
   function tracked(url:string){
-    const canonical = url.toLowerCase()
+    const canonical = targetKey(url)
     return data.value?.tracked.find(t=>t.target===canonical) ||
       data.value?.tracked.find(t=>canonical.startsWith(t.post))
   }

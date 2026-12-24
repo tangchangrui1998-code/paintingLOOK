@@ -10,8 +10,7 @@ import DraftBox from './DraftBox.vue'
 const props = defineProps<{inbox:ReplyInbox; target?:string|null}>()
 const {data, unread, busy, loading, refresh, change, error} = props.inbox
 const {notice, flash} = useNotice()
-const {records:drafts, warning, locked} = autosave<Record<string,string>>('radar.reply.drafts.v1', {},
-  x => !!x && typeof x==='object' && !Array.isArray(x) && Object.values(x).every(v=>typeof v==='string'))
+const {records:drafts, warning, locked} = autosave<Record<string,string>>('replies', {})
 const editor = ref<InstanceType<typeof ReplyEditor>>()
 const selected = ref('')
 const filter = ref<'all'|'unread'|'active'|'ended'>('all')
@@ -68,7 +67,7 @@ function saved(id:string){
     selected.value=id
   }
   failure.value=''
-  flash('已保存到本机')
+  flash(item && !item.active ? '已保存到本机，当前不纳入每日核查。' : '已保存到本机')
 }
 async function act(action:Change){
   if (busy.value) return
@@ -171,7 +170,7 @@ async function act(action:Change){
               <button class="text-btn" v-if="count(current)" :disabled="!!busy"
                 @click="act({action:'read',id:current.id,keys:current.replies.filter(r=>r.unread).map(r=>r.key)})">本讨论全部标为已读</button>
             </div>
-            <small>按时间倒序。草稿仅保存在当前浏览器，需自行到 Reddit 发布。</small>
+            <small>按时间倒序。草稿保存在本机数据库，需自行到 Reddit 发布。</small>
             <section v-for="{reply,url,date,note} in timeline" class="event" :class="{unseen:reply?.unread}" :key="url">
               <div class="between">
                 <div class="eg-flex">

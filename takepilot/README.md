@@ -44,6 +44,6 @@ npx wrangler deploy --config wrangler.deploy.jsonc
 ## 统计与删除
 
 - 渠道链接可用 `/?utm_source=reddit#demo`。支持 reddit、discord、youtube、x、github、forum、friend。按标签页会话首次来源归类，未识别的来源记为 other。启用 DNT 或 GPC 时跳过行为统计，预约归入 unknown。
-- visits、started、finished、pricing 分别对应页面打开、启动预检、查看结果和看到价格区。每个会话每项只记一次。signups 为保留的独立邮箱数，testers 为愿意提供去敏清单的人数，yes_19 为回答愿意接受试价的人数。预约没有验证邮箱所有权，也没有实际成交。统计按渠道汇总，不关联个人浏览路径。
+- visits、started、finished、pricing 分别对应页面打开、启动预检、查看结果和看到价格区。按北京时间含今天的 30 个自然日统计，每个会话每项只记一次，以访问事件的日期和渠道为准。窗口内缺少访问事件的会话单列为 orphan_sessions，不计入漏斗。signups 为保留的独立邮箱数，testers 为愿意提供去敏清单的人数，yes_19 为回答愿意接受试价的人数。预约没有验证邮箱所有权，也没有实际成交。统计按渠道汇总，不关联个人浏览路径。
 - 同一邮箱再次提交会保留首次内容。用户可在原浏览器页脚 Privacy & data 中删除本浏览器生成的预约。清空存储或更换设备后，需人工核实邮件请求再删除。数据库事件保留 30 天，预约保留 90 天，线上每天 UTC 03:17 清理到期记录。本机只在启动和运行期间清理。
 - 线上使用每个来源 IP 每分钟 30 次的接口限流。应用表不保存 IP。预约地址、反馈和删除凭证不得放到公开看板或仓库。

@@ -9,6 +9,7 @@ import Sidebar from './components/Sidebar.vue'
 import Settings from './components/Settings.vue'
 import Activity from './components/Activity.vue'
 import ReviewBoard from './components/ReviewBoard.vue'
+import NotebookStatus from './components/NotebookStatus.vue'
 import WorkspacePages from './WorkspacePages.vue'
 import { useInbox } from './engagement/inbox'
 import { useReplyAlerts } from './engagement/useReplyAlerts'
@@ -22,19 +23,20 @@ watch([route, unread], ([page, n]) => {
   document.title = (n ? '(' + n + ') ' : '') + [page.child, page.page.name, '商机雷达'].filter(Boolean).join(' · ')
 }, {immediate:true})
 const { status, error, taskError, busy, canAnalyze, outdated, provider, loadStatus, run, refresh, revision } = useTasks()
-const globalLabel = computed(() => route.value.tab === 'runs' ? '全部领域 · 采集台账' :
-  ['followup','replies'].includes(route.value.tab) ? '全部领域 · 讨论' : '')
+const globalView = computed(() => ['runs','followup','replies'].includes(route.value.tab))
 watch(status, state => { if (state) setDomains(state.domain_counts, state.focus_domain) })
 const invalidFocus = computed(() => status.value?.focus_domain === 'invalid')
 const unclassified = computed(() => domain.value === '未分类')
-const focusHint = computed(() => {
-  if (invalidFocus.value) return '本机关注领域配置有误'
+const focusLabel = computed(() => {
   const focus = status.value?.focus_domain
-  return '自动采集和单独初筛使用' + (!focus || focus === 'all' ? '全部领域' : '「' + focus + '」') + '。'
+  if (invalidFocus.value) return '配置有误'
+  return focus === 'all' ? '全部领域' : focus || '范围未知'
 })
+const focusHint = computed(() => invalidFocus.value ? '本机关注领域配置有误' :
+  '自动采集' + (canAnalyze.value ? '和单独初筛' : '') + '使用本机默认关注领域。可在设置中修改。')
 const scopeHint = computed(() => (unclassified.value
   ? '未分类仅供查看，请选择一个领域或全部领域再采集。'
-  : '手动采集跟随当前选择。') + focusHint.value)
+  : '手动采集跟随浏览选择。') + (globalView.value ? '本页仍展示全部领域。' : '') + '切换不会修改默认关注领域。')
 const collectLabel = computed(() => {
   if (busy.value) return '任务进行中'
   if (unclassified.value) return '未分类仅供查看'
@@ -70,20 +72,32 @@ watch(route, value => {
         <div class="page-head content-width">
           <div class="page-title">
             <button id="open-menu" class="icon-button" aria-label="打开导航" aria-controls="navigation" :aria-expanded="menu" @click="menu=true"><Glyph name="menu"/><i v-if="unread" class="mobile-unread" :title="unread+' 条未读回复'"/></button>
-            <h1>{{section.name}}</h1>
-            <span v-if="globalLabel" class="global-scope">{{globalLabel}}</span>
-            <label v-else-if="route.tab!=='settings' && domainNames.length" class="domain-chooser" :class="{filtered:domain !== 'all'}"
-              :title="'数字是审阅库各领域的线索总数。' + scopeHint">
-              <select v-model="domain" aria-label="所属领域">
+            <div>
+              <h1>{{section.name}}</h1>
+              <span v-if="globalView" class="global-scope">本页全部领域</span>
+            </div>
+            <span v-if="status" class="today"><Glyph name="calendar"/>{{status.today}}<span>北京时间</span></span>
+          </div>
+          <div v-if="route.tab!=='settings' && status" class="actions automatic">
+            <a class="focus-scope" href="#settings" :title="focusHint" :class="{error:invalidFocus}">
+              <span>{{canAnalyze ? '自动采集与单独初筛' : '自动采集'}}</span>
+              <strong>{{focusLabel}}<Glyph name="settings"/></strong>
+            </a>
+            <button v-if="canAnalyze" class="btn" :title="focusHint" :aria-label="'只做初筛 · '+focusLabel"
+              :disabled="!!error || busy || invalidFocus" @click="run({action:'analyze'})">
+              <Glyph name="magic"/>只做初筛
+            </button>
+          </div>
+          <div v-if="route.tab!=='settings'" class="actions manual">
+            <label v-if="domainNames.length" class="domain-chooser" :class="{filtered:domain !== 'all'}"
+              :title="scopeHint + '数字是审阅库各领域的线索总数。'">
+              <span>{{globalView ? '手动采集' : unclassified ? '仅浏览' : '浏览与手动采集'}}</span>
+              <select v-model="domain" :aria-label="globalView ? '手动采集领域' : '浏览与手动采集的所属领域'">
                 <option value="all">全部领域 · {{status?.counts.total.toLocaleString()}}</option>
                 <option v-for="name in domainNames" :key="name" :value="name">{{name}} · {{domainCounts[name]?.toLocaleString()}}</option>
               </select>
               <Glyph name="right"/>
             </label>
-            <span v-if="status" class="today"><Glyph name="calendar"/>{{status.today}}<span>北京时间</span></span>
-          </div>
-          <div v-if="route.tab!=='settings'" class="actions">
-            <button v-if="canAnalyze" class="btn" :title="focusHint" :disabled="!!error || busy || invalidFocus" @click="run({action:'analyze'})"><Glyph name="magic"/>只做初筛</button>
             <button class="btn primary" :title="scopeHint" :disabled="!status || !!error || busy || outdated || invalidFocus || unclassified" @click="run({action:'collect', domain})">
               <Glyph name="sync" :class="{spin:busy}"/>
               {{ collectLabel }}
@@ -95,6 +109,7 @@ watch(route, value => {
         </nav>
       </header>
       <div class="content-width canvas">
+        <NotebookStatus/>
         <ReplyAlerts :alerts="alerts" :inbox="route.tab==='replies'" :count="unread"/>
         <div v-if="error" class="notice error" role="alert">{{error}} <button class="text-btn" @click="loadStatus()">重新连接</button></div>
         <div v-else-if="taskError" class="notice error" role="alert">{{taskError}} <button class="text-btn" @click="taskError=''">知道了</button></div>

@@ -13,32 +13,35 @@ PROJECT = ROOT.parent / "takepilot"
 CACHE = ROOT / "data/validation.json"
 TZ = timezone(timedelta(hours=8))
 CHANNELS = set("reddit discord youtube x github forum friend direct other unknown".split())
-COUNTS = "visits started finished pricing signups testers yes_19 maybe no feedback".split()
+COUNTS = "visits started finished pricing signups testers yes_19 maybe no feedback orphan_sessions".split()
 
 # Attribute a session to its first view, including events that cross midnight.
 # Anonymous events are deliberately never joined to individual requests.
 QUERY = """
 WITH sessions AS (
- SELECT session, MAX(CASE WHEN event='view' THEN channel END) AS channel,
-        MIN(CASE WHEN event='view' THEN created END) AS opened,
-        MAX(event='demo_start') AS started, MAX(event='demo_complete') AS finished,
-        MAX(event='pricing') AS pricing
- FROM events WHERE created > unixepoch('now','-30 days')
- GROUP BY session HAVING MAX(event='view')=1
+ SELECT session, COALESCE(MAX(CASE WHEN event='view' THEN channel END),MIN(channel)) AS channel,
+        COALESCE(MIN(CASE WHEN event='view' THEN created END),MIN(created)) AS opened,
+        MAX(event='view') AS viewed, MAX(event='demo_start') AS started,
+        MAX(event='demo_complete') AS finished, MAX(event='pricing') AS pricing
+ FROM events WHERE created >= unixepoch('now','+8 hours','start of day','-29 days','-8 hours')
+ GROUP BY session
 ), counts AS (
- SELECT date(opened,'unixepoch','+8 hours') day,channel,COUNT(*) visits,
-        SUM(started) started,SUM(finished) finished,SUM(pricing) pricing,
+ SELECT date(opened,'unixepoch','+8 hours') day,channel,SUM(viewed) visits,
+        SUM(viewed*started) started,SUM(viewed*finished) finished,SUM(viewed*pricing) pricing,
+        SUM(1-viewed) orphan_sessions,
         0 signups,0 testers,0 yes_19,0 maybe,0 no,0 feedback
  FROM sessions GROUP BY day, channel
  UNION ALL
- SELECT date(consent_at,'unixepoch','+8 hours') day,channel,0,0,0,0,COUNT(*),
+ SELECT date(consent_at,'unixepoch','+8 hours') day,channel,0,0,0,0,0,COUNT(*),
         SUM(trial),SUM(intent='Yes'),SUM(intent='Maybe'),SUM(intent='No'),
         SUM(length(trim(problem))>0)
- FROM requests WHERE consent_at > unixepoch('now','-30 days') GROUP BY day, channel
+ FROM requests WHERE consent_at >= unixepoch('now','+8 hours','start of day','-29 days','-8 hours')
+ GROUP BY day, channel
 )
 SELECT day,channel,SUM(visits) visits,SUM(started) started,SUM(finished) finished,
        SUM(pricing) pricing,SUM(signups) signups,SUM(testers) testers,
-       SUM(yes_19) yes_19,SUM(maybe) maybe,SUM(no) no,SUM(feedback) feedback
+       SUM(yes_19) yes_19,SUM(maybe) maybe,SUM(no) no,SUM(feedback) feedback,
+       SUM(orphan_sessions) orphan_sessions
 FROM counts GROUP BY day,channel ORDER BY day,channel
 """
 
@@ -49,6 +52,8 @@ def validate(snapshot):
         raise ValueError("Invalid snapshot")
     rows = []
     for row in snapshot["rows"]:
+        # Older local snapshots predate the missing-view diagnostic.
+        row = {"orphan_sessions": 0, **row}
         if row["channel"] not in CHANNELS or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',row['day']):
             raise ValueError("Unexpected dimension")
         if any(type(row[k]) is not int or row[k]<0 for k in COUNTS):

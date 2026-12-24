@@ -102,6 +102,36 @@ class Discovery(unittest.TestCase):
         capture('视频与剪辑', NOW+timedelta(days=1))
         self.assertCountEqual([r['id'] for r in self.load(DAY+timedelta(days=1))], [1, 2])
 
+    def test_empty_success_clears_only_this_scope_and_failure_keeps_old_pool(self):
+        def zero(url):
+            return dict(items=[], total_count=0, incomplete_results=False)
+
+        def capture(domain, fetch):
+            return scout.capture(self.root, NOW, radar.write, fetch, domain=domain)
+
+        video, docs = "视频与剪辑", "文档与数据"
+        capture(video, self.get)
+        self.pools = {'stars': [repo(3, 'three')], 'forks': [repo(4, 'four', 45)]}
+        capture(docs, self.get)
+        def partial(url):
+            if 'sort=forks' in url:
+                raise TimeoutError
+            return zero(url)
+        report = capture(video, partial)
+        self.assertEqual((len(report['problems']), report['sampled']), (1, 0))
+        self.assertCountEqual([r['id'] for r in self.load()], [2, 3, 4])
+        report = capture(video, zero)
+        self.assertEqual((report['problems'], report['sampled']), ([], 0))
+        self.assertCountEqual([r['id'] for r in self.load()], [3, 4])
+        self.assertEqual(scout.latest(self.root/'data/scout', DAY)['scope_ids'][video], [])
+        self.assertEqual(len(capture(docs, lambda _: dict(items=[]))['problems']), 2)
+        self.assertCountEqual([r['id'] for r in self.load()], [3, 4])
+        statuses = scout.load(self.root, DAY, radar.check_url)['status']['by_domain']
+        self.assertEqual(statuses[video], report)
+        self.assertTrue(statuses[docs]['problems'])
+        self.assertFalse(capture(docs, zero)['problems'])
+        self.assertEqual(self.load(), [])
+
     def test_failure_preserves_dates_without_false_growth(self):
         self.run_capture(NOW-timedelta(days=2))
         old = self.pools.pop('stars')

@@ -38,28 +38,30 @@
 - `GET /api/settings/collection` 读取本机默认领域、来源、回看天数和初筛上限。POST 只接受预设领域、来源和合法整数范围，原子更新 `data/focus.json`。保存时和任务共用写锁。文件损坏时禁止启动采集和初筛，设置页显示默认值以供修复。
 - 审阅列表支持同时传入 source 和 domain，先筛选再分页。observation_domains 通过稳定的观察编号关联自动和手动分类，分类变更独立于内容版本与审阅记录。向 `POST /api/observations/{id}/domain` 传 domain 和 revision，空字符串清除手动指定，版本过期返回 409。状态接口的 domain_counts 是全库统计，队列 stage_counts 按当前领域计算。
 - `GET /api/status` 的 focus_domain 来自本机 `data/focus.json`。工作台向 `POST /api/run` 发送 `{"action":"collect","domain":"文档与数据"}` 时，指定领域仅用于这次采集和随后的初筛。允许七个采集领域及 `all`。未传 domain 时按本机关注范围运行，单独的 analyze 不接收 domain。采集器按固定词表缩小查询，初筛候选与失败重试复用审阅库的有效分类，在批量上限前筛选。页面切换领域不写本机配置，离线索引仍包含所有领域。
-- `GET /api/workspace?domain=领域名` 按来源和主题筛选。顶层明确标注 domain 且所有条目都属于该领域的日报保留全文，其他日报显示本领域摘录，周报正文保留在全部领域。显式请求 domain=all 时还会提供实验来源默认领域。无参数接口保留旧快照格式。领域覆盖、实验标签及个人讨论不进入镜像。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。
+- `GET /api/workspace?domain=领域名` 按来源和主题筛选。顶层明确标注 domain 且所有条目都属于该领域的日报保留全文，其他日报显示本领域摘录，周报正文保留在全部领域。显式请求 domain=all 时还会提供实验来源默认领域。无参数接口保留旧快照格式。领域覆盖、实验标签及个人讨论不进入镜像。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。run_scopes 按运行编号记录采集领域。没有关联的历史运行只在全局统计中显示。
 - `GET /api/repo-cases` 读取本机开源案例。对应 POST 只接受数字仓库 ID 和 flag、unflag、request、cancel 操作。新收藏从最近公开样本取值。Codex 通过 [repo_cases.py](backend/repo_cases.py) 查看队列并在查证后写入案例。
 - `GET /api/outreach` 从本机清单中过滤超时和已有跟踪的讨论，并提供原帖、目标与跟踪编号的映射。待回复清单按核对时间保留 24 小时。由 [handoff.py](backend/handoff.py) 负责写入待回复清单及登记核实后的本人评论。不会解析短链、登录或代发。两份清单均独立于日报和镜像。
-- `GET /api/workspace` 从现有资料、SQLite 近 90 天原始线索和快照组成研究数据。首次访问相关模块时读取，任务完成后更新，失败时保留已载入内容并提供重试。与离线导出共享取数逻辑，读取不会重新采集、渲染或发布。实验和匿名跟进笔记只依赖浏览器存储，单独打开无需读取研究资料。
+- `GET /api/workspace` 从现有资料、SQLite 近 90 天原始线索和快照组成研究数据。首次访问相关模块时读取，任务完成后更新，失败时保留已载入内容并提供重试。与离线导出共享取数逻辑，读取不会重新采集、渲染或发布。单份日报解析失败时，工作区在 skipped_reviews 返回异常日期，离线渲染保留上次完整快照。实验和匿名跟进单独加载，不包含在这份响应中。
+- `POST /api/notebooks` 仅限同源本机工作台。启动时 read 读取私人笔记，save 按类别和版本号在一次事务里写入，冲突返回 409。restore 写入前留存一份受影响类别的副本，previous 只读上次副本。请求上限 12 MiB，全部类别的紧凑 JSON 合计上限 10 MiB。数据存于 private_notebooks，避免进入模型和报告。
+- `frontend/src/notebooks.ts` 在挂载工作台前导入缺失类别，保留原 localStorage 副本。提交队列串行写入，刷新中断时使用 sessionStorage 临时保存尚未提交的批次，版本不匹配时保留导出选项。实验和关联机会使用稳定 ID。同一操作提交的机会与实验共用事务，独立类别分开保存。证据快照按 identity、内容指纹、修订版本及原文标题和 URL 重新核对，无法验证的编号降级为 archivedObservation。
 - `GET /api/replies/summary` 仅返回未读标识和异常文件数。`GET /api/replies` 在「我的回复」中读取专用私有记录。`POST /api/replies` 使用同源校验和固定操作，只有 check 会访问 Reddit 公开评论。CLI 日检和页面写入共用 [watches.py](backend/watches.py) 的文件锁和原子替换。seen_reply_urls 用于采集去重，read_keys 用于人工已读，两者独立。具体核查方法见 [MONITOR.md](MONITOR.md)。
-- `GET /validation` 只读本机快照。产品验证中的「同步数据」单独调用 `POST /validation` 读取远程汇总。侧栏切换不会触发远程同步。
+- `GET /validation` 只读本机快照。产品验证中的「同步数据」单独调用 `POST /validation` 读取远程汇总。侧栏切换不会触发远程同步。看板与 report.sql 以北京时间近 30 个自然日的有效访问会话统计演示漏斗，缺少访问的会话单列为 orphan_sessions。
 
 ## 运行约定
 
 - `collect` 按来源落库，生成本机快照，再处理新资料和到期失败。CLI 等待批次完成。工作台收到 HTTP 202 后轮询状态。原看板的拉取按钮在快照完成后返回，模型可在后台继续。
 - `index` 只用本机数据重建观察和普通快照。`render` 还会在有当天研判时更新旧镜像文件。它们均不上传。`analyze` 只读待处理的当前版本并写模型结果。
-- `data/run.lock` 在命令行和网页之间互斥。每个请求使用独立连接，等待远端服务时不保留写事务。中断后重新启动会标记未完成的任务，已写入的证据和结果保留。用户可在采集时审阅。资料版本不一致返回 HTTP 409，需复核后再提交。
+- `data/run.lock` 在命令行和网页之间互斥。每个请求使用独立连接，等待远端服务时不保留写事务。中断后重新启动会标记未完成的任务，已写入的证据和结果保留。用户可在采集时审阅。审阅更新同时核对原文版本与当前用户的 review_version，领域更改另查 manual_version。不一致时返回 HTTP 409，需复核后再提交。
 - 数据库键以原文 URL、仓库 ID 或研究对象名区分。相同的 URL 可同时是原始线索和经核查的需求，不能把观察总数当独立用户数。热度变化留在每日快照，新版内容产生独立初筛。查看 [schema.sql](backend/store/schema.sql)。
 - 用户和 Codex 有独立的追加记录。阶段统计以用户最近一次选择为准，旧版意见会有标记。浏览器只能写用户意见。CLI 明确指定审阅者，依赖本机使用者诚信，不提供多人身份认证。
-- 服务器只绑定 127.0.0.1。不要对公网转发端口。不要上传整个 data 或 reports 目录。数据库、API Key 文件和原看板浏览器笔记未加密。旧版离线文件和本机 HTTP 的浏览器存储相互独立，不自动导入 SQLite。
+- 服务器只绑定 127.0.0.1。不要对公网转发端口。不要上传整个 data 或 reports 目录。数据库、API Key 文件和原看板浏览器笔记未加密。旧版离线文件和本机 HTTP 的浏览器存储相互独立。离线文件需要导出，再在工作台设置中恢复。
 
 ## 扩展与检查
 
 1. 添加新公开源时，在 [sources.py](backend/collectors/sources.py) 注册接收 UTC 起点的函数，返回记录列表和采样说明。每条记录依次包括 HTTPS 链接、带时区的时间、标题、摘要和状态。未知来源默认只留在本机。
 2. 确定允许初筛后，再在 [evidence.py](backend/store/evidence.py) 中限定主机和类型，在 [policy.py](backend/ai/policy.py) 中明确允许的组合。只传来源、类型、限长标题、摘要。不要传整条观察。先补拦截、错误和重复采集测试。
 3. 调整模型时保留 `configured()` 和 `analyze(fields, provider=...)` 接口，升级模板版本，记录模型和版本。不要由模型修改阶段、生成伪造访谈或触发外部行动。既有成功结果不因改模板自动重跑。
-4. 修改数据结构先补旧库迁移和重复执行测试。服务关闭后可在一个独立目录用备份副本演练恢复。不要直接覆盖在线数据库。数据库之外的 intel、reviews、data/scout 和浏览器笔记仍需单独备份。
+4. 修改数据结构先补旧库迁移和重复执行测试。服务关闭后可在一个独立目录用备份副本演练恢复。不要直接覆盖在线数据库。数据库之外的 intel、reviews、data/scout、跟踪 JSON 和未迁入的旧版浏览器副本仍需单独备份。
 
 ## 回归
 
@@ -69,6 +71,7 @@
 python3 -B -m unittest discover -s tests
 (cd frontend && pnpm build)
 node tests/test_workbench.cjs
+node tests/test_local_notebooks.cjs
 python3 -B radar.py index
 node tests/test_research.cjs
 node tests/test_scout.cjs
@@ -76,6 +79,6 @@ node tests/test_outreach.cjs
 node tests/test_followup.cjs
 ```
 
-单独验证跨接口流程可运行 `python3 -B -m unittest tests.test_workflow`。如需手动走查，构建前端后运行 `python3 -B -m tests.test_workflow --browser`，打开终端输出的随机端口地址。临时环境使用虚构采集、模型响应及预约数据，测试时不要打开外部原文或官网。按 Ctrl+C 停止后临时数据库自动清理，浏览器笔记仍保留在该测试地址下。
+单独验证跨接口流程可运行 `python3 -B -m unittest tests.test_workflow`。如需手动走查，构建前端后运行 `python3 -B -m tests.test_workflow --browser`，打开终端输出的随机端口地址。临时环境使用虚构采集、模型响应及预约数据，测试时不要打开外部原文或官网。按 Ctrl+C 停止后临时数据库及其中的测试笔记自动清理。
 
 开发时先运行 `python3 -B serve.py`，再在 frontend 目录运行 `pnpm dev`，访问 http://127.0.0.1:5173/app/ 。开发服务把 API 代理到 8769，连接同一本机库。测试审阅写入应使用临时库。

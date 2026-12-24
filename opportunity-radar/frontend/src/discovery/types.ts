@@ -36,7 +36,7 @@ export interface DiscoveryData {
   today?: string
   discovery?: {
     repos?: Repository[]
-    status?: { problems?: string[]; attempt?: string }
+    status?: { problems?: string[]; attempt?: string; sampled?: number; domain?: string }
   }
 }
 

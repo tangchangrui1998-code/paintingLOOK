@@ -1,0 +1,96 @@
+// Simulated local reports, browser and SQLite responses only. Called by test_workbench.cjs.
+const assert = require('node:assert/strict')
+
+module.exports = async function linkage(browser,{origin,mock}) {
+  const {state,routeHandler,workspace,errors} = mock()
+  state.workspaceReads = 1
+  const second = 'https://example.org/issues/2'
+  workspace.ideas.push({
+    name:'已有机会',topic:'批量',test:'验证另一种假设',stage:'待调查',risk:'',stop:'',target:'',
+    links:[state.item.url, second],
+  })
+  const page = await browser.newPage({offline:true,serviceWorkers:'block',locale:'zh-CN'})
+  page.setDefaultTimeout(4500)
+  page.on('pageerror',err=>errors.push(err.message))
+  await page.route('**/*',routeHandler)
+  const button = name => page.getByRole('button',{name, exact:true})
+  const field = name => page.getByLabel(name,{exact:true})
+  const card = name => page.locator('.mk-card').filter({has:page.getByRole('heading',{name,exact:true})})
+  const dialog = page.getByRole('dialog',{name:'关联研究资料'})
+  const entry = page.locator('.records article')
+  const trail = page.locator('.records .trail')
+  const personal = '核对缺片'
+  await page.goto(origin+'/app/#review')
+  await button('深度调研').click()
+  await field('审阅笔记').fill('保留草稿')
+  await button('关联机会或实验').click()
+  await dialog.getByLabel('机会名称').fill(personal)
+  await button('创建并查看机会').click()
+  await field(personal+' 阶段').selectOption('值得验证')
+  await field(personal+' 笔记').fill('这是一条合成笔记')
+  await card(personal).getByText('加入实验',{exact:true}).click()
+  await field('验证动作').fill('只核对，不重跑')
+  await trail.getByText(/审阅 #1/).click()
+  await button('关联机会或实验').waitFor()
+  assert.equal(await field('审阅笔记').inputValue(),'保留草稿')
+  assert.equal(await button('深度调研').getAttribute('aria-pressed'),'true')
+  await button('关联机会或实验').click()
+  await dialog.getByLabel('选择关联操作').selectOption('new')
+  await dialog.getByLabel('实验名称').fill('另一种验证')
+  await button('创建实验').click()
+  await field('验证动作').fill('询问替代方案')
+  assert.equal(await entry.count(),2)
+  await entry.filter({hasText:personal}).locator('.row-title').click()
+  assert.equal(await field('验证动作').inputValue(),'只核对，不重跑')
+  await trail.getByText(personal).click()
+  await field(personal+' 笔记').waitFor()
+  assert.equal(await field(personal+' 笔记').inputValue(),'这是一条合成笔记')
+  assert.equal(await field(personal+' 阶段').inputValue(),'值得验证')
+  // Attach an existing card to the second hypothesis, preserving all of its sources.
+  await card('已有机会').getByText('更多关联').click()
+  await dialog.getByLabel('目标实验').selectOption({index:1})
+  await button('关联并查看实验').click()
+  await trail.getByText('已有机会').waitFor()
+  assert.equal(await trail.locator('a[href="'+second+'"]').count(),1)
+  assert.equal(await field('验证动作').inputValue(),'询问替代方案')
+  assert.equal(await entry.count(),2)
+  await trail.getByText(/审阅 #1/).click()
+  await button('关联机会或实验').click()
+  await page.setViewportSize({width:320,height:620})
+  await dialog.getByLabel('产品机会').selectOption('已有机会')
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'modal overflow')
+  await button('关联并查看机会').click()
+  await card('已有机会').getByText(/审阅 #1/).waitFor()
+  await card('已有机会').getByText('已加入实验').click()
+  await trail.getByText('已有机会').waitFor()
+  assert.equal(await field('验证动作').inputValue(),'询问替代方案')
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'record overflow')
+  const saved = state.books.experiments.value
+  assert.equal(new Set(saved.map(row => row.id)).size,2)
+  assert.equal(saved[0].evidence.find(e=>e.observation===1).identity,state.item.identity)
+  assert.equal(saved[0].evidence.find(e=>e.observation===1).fingerprint,state.item.fingerprint)
+  assert.equal(saved[0].url, saved[1].url)
+  assert.equal(saved[0].opportunities.length,1)
+  assert.equal(state.books.opportunities.value[saved[0].opportunities[0].id].name,'已有机会')
+  // Simulate restoring a standalone experiment file without the original idea notebook.
+  delete state.books.opportunities
+  await page.reload()
+  await entry.filter({hasText:personal}).locator('.row-title').click()
+  await trail.getByText(personal).click()
+  await card(personal).getByText('已加入实验').click()
+  assert.equal(await field('验证动作').inputValue(),'只核对，不重跑')
+  // An old backup can have an origin and an ID from a different local index.
+  // Even if a legacy API returns that ID unchanged, never link by number alone.
+  state.books.experiments.value=[{id:'old',name:'旧实验',phase:'待调查',url:second,origin:'review/1',
+    evidence:[{observation:1,revision:1,url:second,title:'旧原文'}]}]
+  await page.setViewportSize({width:1280,height:800})
+  await page.reload()
+  await trail.getByText(/原审阅 #1 待核实/).waitFor()
+  assert.equal(await trail.getByRole('button',{name:/审阅 #1/}).count(),0)
+  assert.equal(await trail.locator('a[href="'+second+'"]').count(),1)
+  await page.goto(origin+'/app/#review')
+  await page.locator('.evidence').getByText('加入实验',{exact:true}).waitFor()
+  assert.equal(await page.locator('.evidence').getByText('已加入实验').count(),0)
+  assert.deepEqual(errors,[])
+  await page.close()
+}

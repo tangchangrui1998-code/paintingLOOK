@@ -2,33 +2,55 @@
 from datetime import datetime, timedelta
 from collections import Counter
 import json
+import re
 
 from ..common import ROOT, TZ, check_url, stamp, write
-from ..collectors import scout
+from ..collectors import feeds, scout
 from . import intel, outreach, research_library
 import validation
 
 
-def load_reviews(folder):
+def _review(path):
+    datetime.strptime(path.stem, "%Y-%m-%d")
+    report = json.loads(path.read_text(encoding="utf8"))
+    for key in ("decision", "coverage"):
+        assert_text(report[key])
+    if not isinstance(report["items"], list) or len(report["items"]) > 3:
+        raise ValueError("expected 0–3 findings")
+    for item in report["items"]:
+        for key in ("topic", "problem", "alternative", "payment", "next"):
+            assert_text(item[key])
+        for key in ("name", "target", "domain"):
+            if key in item and not isinstance(item[key], str):
+                raise ValueError("invalid finding metadata")
+        if item["verdict"] not in ("观察", "验证", "放弃"):
+            raise ValueError("unknown verdict")
+        if not isinstance(item["links"], list) or not item["links"]:
+            raise ValueError("evidence required")
+        for link in item["links"]:
+            if not isinstance(link, list) or len(link) != 2:
+                raise ValueError("invalid evidence")
+            label, url = link
+            assert_text(label)
+            assert_text(url)
+            check_url(url)
+    # Reject non-finite numbers and malformed Unicode even in optional fields.
+    json.dumps(report, allow_nan=False, ensure_ascii=False).encode("utf8")
+    return dict(report, date=path.stem)
+
+
+def load_reviews(folder, *, skipped=None):
+    """The CLI validator stays strict. The workspace reports bad days individually."""
     reviews = []
     for path in sorted(folder.glob("????-??-??.json"), reverse=True):
-        datetime.strptime(path.stem, "%Y-%m-%d")
-        report = json.loads(path.read_text(encoding="utf8"))
-        for key in ("decision", "coverage"):
-            assert_text(report[key])
-        if not isinstance(report["items"], list) or len(report["items"]) > 3:
-            raise ValueError("expected 0–3 findings")
-        for item in report["items"]:
-            for key in ("topic", "problem", "alternative", "payment", "next"):
-                assert_text(item[key])
-            if item["verdict"] not in ("观察", "验证", "放弃"):
-                raise ValueError("unknown verdict")
-            if not item["links"]:
-                raise ValueError("evidence required")
-            for label, url in item["links"]:
-                assert_text(label)
-                check_url(url)
-        reviews.append(dict(report, date=path.stem))
+        try:
+            reviews.append(_review(path))
+        except (OSError, ValueError, TypeError, LookupError, RecursionError, OverflowError):
+            if skipped is None:
+                raise
+            # Report the affected date only. Never return file contents, paths or exception text.
+            skipped.append(path.stem if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", path.stem)
+                           else "无效日期")
     return reviews
 
 
@@ -48,16 +70,17 @@ def markdown(review):
 
 def _report_data(db, now, root, ledger):
     """Shared facts for the offline export and the local app. No writes or network calls."""
-    reviews = load_reviews(root/"reviews")
-    sources = [dict(r) for r in db.execute("""
-        SELECT * FROM runs WHERE id IN (SELECT max(id) FROM runs GROUP BY source)
-        ORDER BY source""")]
+    skipped = []
+    reviews = load_reviews(root/"reviews", skipped=skipped)
+    sources = feeds.receipts(db)
     leads = [dict(r) for r in db.execute("""
         SELECT * FROM leads WHERE published>=? AND published<=? ORDER BY published DESC""",
         (stamp(now-timedelta(days=90)), stamp(now)))]
     # Keep evidence from the web separate from unreviewed API matches.
     data = {"reviews": reviews, "sources": sources, "leads": leads,
             "generated": now.astimezone(TZ).strftime("%Y-%m-%d %H:%M")}
+    if skipped:
+        data["skipped_reviews"] = skipped
     data.update(ledger, clock=stamp(now))
     cases=root/'intel/reelpreflight.json'
     data['cases']=json.loads(cases.read_text(encoding='utf8')) if cases.exists() else []
@@ -82,10 +105,13 @@ def workspace(db, now, root=ROOT):
 
 
 def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
+    """Return dates blocking publication before touching any export."""
     reports = root/"reports"
     if ledger is None:
         ledger = intel.load(root/"intel",now.astimezone(TZ).date(),check_url)
     data = _report_data(db, now, root, ledger)
+    if data.get("skipped_reviews"):
+        return data["skipped_reviews"]
     reviews, leads, sources = data["reviews"], data["leads"], data["sources"]
     write(reports/"weekly.md", intel.week(ledger))
     write(reports/"research.json", json.dumps(ledger,ensure_ascii=False,indent=2))
@@ -126,7 +152,8 @@ def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
     # In particular, the preliminary collect and manual pulls cannot publish it.
     if finalize and reviews and reviews[0]['date'] == data['today']:
         mirror = dict(data, mirror=True, sources=[
-            dict(r, detail=r["detail"] if r["ok"] else "采集失败，详情请在本机查看")
+            dict({k:v for k,v in r.items() if k not in ("domain", "last_success")},
+                 detail=r["detail"] if r["ok"] else "采集失败，详情请在本机查看")
             for r in sources])
         body = json.dumps(mirror, ensure_ascii=False).replace("<", "\\u003c")
         page = template.replace("__DATA__", body)
@@ -136,3 +163,4 @@ def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
     print("Last 24h:", dict(Counter(x["source"] for x in daily)))
     print("90 days:", len(leads), "raw matches |", len(reviews), "reports")
     print(reports/"index.html")
+    return []

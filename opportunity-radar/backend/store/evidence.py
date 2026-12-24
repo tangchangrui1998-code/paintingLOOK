@@ -5,6 +5,8 @@ notebook, tracking file, collector metadata or raw account object is ingested.
 """
 from dataclasses import dataclass
 from datetime import date, datetime
+from hashlib import sha256
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -31,6 +33,15 @@ class Evidence:
     # Public editorial label used only for local classification. Exclude it
     # from version comparison and the machine extraction payload.
     domain_hint: str = ""
+
+
+def fingerprint(row):
+    """Compare evidence across indexes whose revision counters start independently."""
+    values = [row[key] for key in ("identity", "source", "kind", "url", "title", "excerpt")]
+    # A repository's date is the local sampling day, not part of its content.
+    if row["kind"] != "开源仓库":
+        values.append(row["date"])
+    return sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
 def _host(url):
