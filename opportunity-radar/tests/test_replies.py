@@ -1,7 +1,7 @@
 """Private reply inbox contract. All records and request bodies are synthetic."""
 from datetime import datetime, timedelta
 from email.message import Message
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +16,7 @@ from backend.web import api
 
 
 BASE = "https://www.reddit.com/r/sample/comments/abc123/comment/"
+POST = "https://www.reddit.com/r/sample/comments/topic123/"
 INBOX = "/api/replies"
 SUMMARY = INBOX + "/summary"
 
@@ -195,6 +196,82 @@ class ReplyContractTest(unittest.TestCase):
         resumed = next(t for t in self.get()["threads"] if t["id"] == "001")
         self.assertTrue(resumed["active"])
         self.assertEqual(resumed["until"], self.day(10))
+
+    def post_fields(self):
+        return dict(action="add_post", topic="我的模拟帖子", domain="文档与数据",
+                    url=POST, day=self.day(0), until=self.day(7))
+
+    def test_post_root_is_distinct_and_never_exposes_share_metadata(self):
+        fields = self.post_fields()
+        shared = "https://old.reddit.com/r/Sample/comments/Topic123/a_title-1/?ref=private-marker#private-marker"
+        before = self.path.read_bytes()
+        old, new = self.post(**dict(fields, url=shared))["threads"]
+        self.assertEqual((old["kind"], new["kind"]), ("comment", "post"))
+        self.assertEqual((new["comment_url"], new["post_url"], new["parent_url"]), (POST, POST, ""))
+        self.assertTrue(new["active"])
+        self.assertEqual(new["domain"], fields["domain"])
+        self.assertNotIn("private-marker", self.path.with_name("reelpreflight-watch-002.json").read_text())
+        self.assertNotIn("topic123", json.dumps(self.get("/api/workspace")))
+        for url in (POST, POST[:-1], POST.replace("www.", "m.") + "slug", POST.replace("www.", "")):
+            self.post(409, **dict(fields, url=url))
+        self.post(409, **dict(fields, action="add", url=POST + "comment/child1/"))
+        self.post(409, **dict(fields, url=BASE.removesuffix("comment/")))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(len(self.get()["threads"]), 2)
+
+    def test_reject_post_comment_confusion_and_untrusted_urls(self):
+        fields = self.post_fields()
+        for url in (POST + "comment/child/", POST + "title/child/", POST + "comment/",
+                    "https://www.reddit.com/r/sample/s/code", POST + "foo%2Fbar",
+                    POST.replace("https:", "http:"), POST.replace(".com/", ".com.invalid/"),
+                    POST.replace("www.", "account@www."), POST + "../", POST + "title\\more"):
+            with self.subTest(url=url):
+                self.post(400, **dict(fields, url=url))
+        for wrong in (dict(action="add"), dict(day=self.day(1)), dict(until=self.day(-1)),
+                      dict(body="never store the draft"), dict(domain="unknown")):
+            self.post(400, **dict(fields, **wrong))
+        self.assertEqual(len(self.get()["threads"]), 1)
+
+    def test_post_replies_checks_and_continuations_stay_on_their_own_thread(self):
+        old, new = self.post(**self.post_fields())["threads"]
+        ident = new["id"]
+        own = POST + "comment/own/"
+        self.post(action="continue", id=ident, day=self.day(0), url=own, note="已补充信息")
+        self.post(400, action="continue", id=ident, day=self.day(0), url=BASE+"wrong/", note="不同帖子")
+        self.post(400, action="continue", id=ident, day=self.day(0), url=POST, note="须填写评论")
+        with self.assertRaises(ValueError):
+            watches.record(self.root, ident, dict(status="ok", replies=[dict(url=BASE+"other/")]))
+        first = dict(kind="direct", parent_url="", url=POST+"comment/first/")
+        nested = dict(kind="nested", parent_url=own, url=POST+"comment/next/")
+        report = dict(status="ok", replies=[first, nested, dict(url=own)])
+        with patch.object(watches.reddit_replies, "fetch_replies", return_value=report) as fetch:
+            result = self.post(action="check", id=ident)
+            self.post(429, action="check", id=ident)
+            fetch.assert_called_once_with(POST)
+        self.assertEqual(result["threads"][0], old)
+        self.assertEqual(len(result["unread_keys"]), 2)
+        replies = result["threads"][1]["replies"]
+        self.assertEqual({r["url"]:r["parent_url"] for r in replies}, {first["url"]:"", nested["url"]:own})
+        self.post(action="read", id=ident, keys=result["unread_keys"])
+        self.assertEqual(self.get(SUMMARY)["unread_keys"], [])
+        self.post(action="pause", id=ident, paused=True)
+        self.post(400, action="check", id=ident)
+        self.post(action="extend", id=ident, until=self.day(10))
+        self.assertTrue(self.get()["threads"][1]["active"])
+
+    def test_daily_cli_reports_root_kind_and_accepts_verified_top_level_reply(self):
+        self.post(**self.post_fields())
+        output = StringIO()
+        with patch.object(watches, "ROOT", self.root), patch("sys.argv", ["watches", "due"]), patch("sys.stdout", output):
+            watches.main()
+        old, new = json.loads(output.getvalue())["threads"]
+        self.assertEqual(old["kind"], "comment")
+        self.assertEqual((new["kind"], new["comment_url"]), ("post", POST))
+        report = dict(status="ok", replies=[dict(kind="direct", url=POST+"comment/incoming/")])
+        with (patch.object(watches, "ROOT", self.root), patch("sys.argv", ["watches", "record", new["id"]]),
+              patch("sys.stdin", StringIO(json.dumps(report))), patch("sys.stdout", StringIO())):
+            watches.main()
+        self.assertEqual(len(self.get(SUMMARY)["unread_keys"]), 1)
 
     def test_reject_unsafe_or_ambiguous_writes(self):
         before = self.path.read_bytes()

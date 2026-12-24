@@ -1,4 +1,4 @@
-"""Public comment reader tests. All network objects are synthetic."""
+"""Public post and comment reader tests. All network objects are synthetic."""
 import http.client
 import json
 import unittest
@@ -9,6 +9,8 @@ from backend.collectors.reddit_replies import fetch_replies
 BASE = "https://www.reddit.com/r/TestSub/comments/post1/comment/"
 TARGET = "longid123456789"
 URL = BASE + TARGET + "/"
+POST = "https://www.reddit.com/r/testsub/comments/post1/"
+POST_COMMENTS = POST + "comment/"
 FAIL = {"status": "unavailable", "replies": []}
 
 
@@ -28,6 +30,16 @@ def tree(*children):
     return [listing(post), listing(root)]
 
 
+def post_tree(*children, **changes):
+    post = tree()[0]["data"]["children"][0]
+    post["data"].update({"author": "test_owner", "selftext": "Example", **changes})
+    return [listing(post), listing(*children)]
+
+
+def direct(cid, **changes):
+    return comment(cid, parent_id="t3_post1", **changes)
+
+
 class PublicCommentTests(unittest.TestCase):
     def setUp(self):
         patcher = patch("backend.collectors.reddit_replies.http.client.HTTPSConnection")
@@ -39,9 +51,9 @@ class PublicCommentTests(unittest.TestCase):
         self.headers = {"Content-Type": "application/json; charset=utf-8"}
         self.response.getheader.side_effect = self.headers.get
 
-    def read(self, payload):
+    def read(self, payload, url=URL):
         self.response.read.return_value = json.dumps(payload).encode()
-        return fetch_replies(URL)
+        return fetch_replies(url)
 
     def test_fixed_public_request(self):
         self.assertEqual(self.read(tree()), {"status": "ok", "replies": []})
@@ -61,6 +73,61 @@ class PublicCommentTests(unittest.TestCase):
                      URL.replace(TARGET, "abc/123"), URL.replace(TARGET, ""), None, []):
             self.assertEqual(fetch_replies(path), FAIL)
         self.https.assert_not_called()
+
+    def test_only_normalized_post_url_is_requested(self):
+        for path in (POST + "?x=y", POST + "slug/", POST + "#frag", POST.rstrip("/"),
+                     POST.replace("testsub", "a"*33), POST.replace("post1", "x"*33),
+                     POST.replace("www.", "old."), POST.replace("https:", "http:"),
+                     POST.replace(".com", ".com.example"), POST.replace("testsub", "%2Fprivate")):
+            self.assertEqual(fetch_replies(path), FAIL)
+        self.https.assert_not_called()
+        self.assertEqual(self.read(post_tree(num_comments=0), POST), {"status": "ok", "replies": []})
+        self.https.assert_called_once_with("www.reddit.com", timeout=8)
+        self.conn.request.assert_called_once()
+        args, kwargs = self.conn.request.call_args
+        self.assertEqual(args, ("GET", "/r/testsub/comments/post1/.json?limit=100&raw_json=1"))
+        self.assertEqual(set(kwargs["headers"]), {"Accept", "Cache-Control", "User-Agent"})
+        self.response.read.assert_called_once_with(1_048_577)
+        self.conn.close.assert_called_once()
+
+    def test_post_direct_and_nested_replies_exclude_authors_and_untrusted_content(self):
+        nested = comment("next", "own", created_utc=1730000020)
+        own = direct("own", author="TEST_OWNER", replies=listing(nested))
+        first = direct("first", permalink="https://example.invalid/override")
+        second = direct("other", created_utc=1730000010)
+        flagged = direct("alsoown", is_submitter=True)
+        result = self.read(post_tree(second, own, first, flagged, num_comments=5), POST)
+        self.assertEqual(result, {"status": "ok", "replies": [
+            dict(url=POST_COMMENTS + "first/", kind="direct", parent_url="", posted_at="2024-10-27T03:33:20+00:00"),
+            dict(url=POST_COMMENTS + "other/", kind="direct", parent_url="", posted_at="2024-10-27T03:33:30+00:00"),
+            dict(url=POST_COMMENTS + "next/", kind="nested", parent_url=POST_COMMENTS + "own/",
+                 posted_at="2024-10-27T03:33:40+00:00"),
+        ]})
+
+    def test_post_excludes_foreign_branches_and_reports_truncation(self):
+        for bad in [comment("unrelated"), direct("x", link_id="t3_other"),
+                    direct("wrong", subreddit="other", replies=listing(comment("child", "wrong"))),
+                    direct("malformed", subreddit=None), direct("ambiguous", author=" test_owner "),
+                    direct("first"), direct("deleted", body="[deleted]"), direct("x"*33),
+                    {"kind": "more", "data": {"count": 10}}]:
+            result = self.read(post_tree(direct("first"), bad), POST)
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual([item["url"] for item in result["replies"]], [POST_COMMENTS + "first/"])
+        self.assertEqual(self.read(post_tree(num_comments=3), POST), {"status": "partial", "replies": []})
+        paged = post_tree()
+        paged[1]["data"]["after"] = "next"
+        self.assertEqual(self.read(paged, POST), {"status": "partial", "replies": []})
+
+    def test_post_requires_verified_author_and_thread(self):
+        for change in (dict(id="another"), dict(subreddit="other"), dict(author=None),
+                       dict(author="[deleted]"), dict(author_is_blocked=True), dict(selftext="[unavailable]")):
+            self.assertEqual(self.read(post_tree(direct("test"), **change), POST), FAIL)
+        for change in [dict(selftext="[deleted]"), dict(removed_by_category="moderator")]:
+            self.assertEqual(self.read(post_tree(**change), POST), {"status": "deleted", "replies": []})
+        for change in [dict(locked=True), dict(archived=True)]:
+            self.assertEqual(self.read(post_tree(**change), POST), {"status": "locked", "replies": []})
+        self.response.status = 403
+        self.assertEqual(self.read(post_tree(), POST), FAIL)
 
     def test_only_public_metadata_and_not_my_own_turns(self):
         final = comment("followup", "mine", created_utc=1730000020)

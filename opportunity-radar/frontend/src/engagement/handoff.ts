@@ -1,7 +1,7 @@
 import { computed, onActivated, onDeactivated, ref, shallowRef } from 'vue'
 import { api, explain } from '../api'
 
-type Target = {id:string; post:string; target:string; answered:boolean}
+type Target = {id:string; post:string; target:string; answered:boolean; kind?:'post'|'comment'}
 type Pick = {post:string; target:string; topic:string; context:string; draft:string; checked_at:string; domain?:string}
 export type HandOff = { tracked:Target[]; invalid:number; picks:Pick[] }
 

@@ -18,7 +18,9 @@ from .collectors import reddit_replies
 from .store.categories import DOMAINS
 
 NAME = re.compile(r"reelpreflight-watch-([0-9]{3,9})\.json")
-COMMENT = re.compile(r"/r/([a-zA-Z0-9_]{1,32})/comments/([a-zA-Z0-9]{1,32})/[\w-]+/([a-zA-Z0-9]{1,32})/?")
+THREAD = r"/r/([a-zA-Z0-9_]{1,32})/comments/([a-zA-Z0-9]{1,32})"
+POST = re.compile(THREAD + r"(?:/([\w-]+))?/?")
+COMMENT = re.compile(THREAD + r"/[\w-]+/([a-zA-Z0-9]{1,32})/?")
 STATES = ("ok", "partial", "unavailable", "locked", "deleted")
 CHECK_LOCK = threading.Lock()
 MAX_SIZE = 2_000_000
@@ -52,20 +54,37 @@ def _time(value):
     return when.astimezone(TZ).isoformat(timespec="seconds")
 
 
-def permalink(value, post=None):
-    """Normalize desktop, mobile and old permalink forms. No redirects or arbitrary hosts."""
+def _reddit_link(value, pattern):
+    """Accept only explicit Reddit permalinks. Never follow redirects or store share metadata."""
     if not isinstance(value, str) or len(value) > 2048 or re.search(r"[\s\\\x00-\x1f<>]", value):
-        raise ValueError("use comment permalink")
+        raise ValueError("use Reddit permalink")
     url = urlsplit(value)
-    match = COMMENT.fullmatch(url.path)
+    match = pattern.fullmatch(url.path)
     if (url.scheme != "https" or not match or
             url.netloc.lower() not in ("reddit.com", "www.reddit.com", "old.reddit.com", "m.reddit.com")):
-        raise ValueError("use comment permalink")
-    sub, thread, comment = (v.lower() for v in match.groups())
-    base = f"https://www.reddit.com/r/{sub}/comments/{thread}/"
+        raise ValueError("use Reddit permalink")
+    sub, thread, tail = match.groups()
+    return f"https://www.reddit.com/r/{sub.lower()}/comments/{thread.lower()}/", tail
+
+
+def postlink(value):
+    base, slug = _reddit_link(value, POST)
+    if slug and slug.lower() == "comment":
+        raise ValueError("missing comment id")
+    return base
+
+
+def comment_links(value):
+    base, comment = _reddit_link(value, COMMENT)
+    return base, base + "comment/" + comment.lower() + "/"
+
+
+def permalink(value, post=None):
+    """A comment is always required for an existing comment watch or continuation."""
+    base, url = comment_links(value)
     if post and base != post:
         raise ValueError("different post")
-    return base + "comment/" + comment + "/"
+    return url
 
 
 def _rows(values):
@@ -89,14 +108,21 @@ def _reply(item, post, own):
 
 
 def _project(data, today):
+    """Allowlist every returned field. A collector seeing a reply does not mark it read."""
     # Existing tracking files predate cross-domain support and belong to ReelPreflight.
     domain = data.get("domain", "视频与剪辑")
     if domain not in DOMAINS:
         raise ValueError("unknown domain")
-    """Allowlist every returned field. A collector seeing a reply does not mark it read."""
-    url = permalink(data["comment_url"])
-    post = url.split("/comment/")[0] + "/"
-    parent = permalink(data["parent_url"], post) if data.get("parent_url") else ""
+    # comment_url is also the root link used by older daily-check clients.
+    kind = data.get("kind", "comment")
+    if kind == "post" and not data.get("parent_url"):
+        post = url = postlink(data["comment_url"])
+        parent = ""
+    elif kind == "comment":
+        post, url = comment_links(data["comment_url"])
+        parent = permalink(data["parent_url"], post) if data.get("parent_url") else ""
+    else:
+        raise ValueError("invalid watch root")
     day = _date(data["posted_day_bjt"])
     until = _date(data["until"]) if "until" in data else day + timedelta(days=7)
     mine = [dict(url=permalink(x["url"], post), day=_date(x["day"]).isoformat(),
@@ -141,7 +167,7 @@ def _project(data, today):
     if type(paused) is not bool:
         raise ValueError("invalid pause")
     finished = bool(checks and checks[0]["status"] in ("locked", "deleted"))
-    return dict(id=data["id"], domain=domain, topic=_text(data["topic"], 120, required=True),
+    return dict(id=data["id"], kind=kind, domain=domain, topic=_text(data["topic"], 120, required=True),
                 comment_url=url, post_url=post, parent_url=parent,
                 verified_at=_time(data["verified_at"]) if data.get("verified_at") else "",
                 visibility=_text(data.get("visibility", "")), baseline=_text(data.get("baseline", "")),
@@ -208,10 +234,14 @@ def _save(path, data):
     write(path, raw)
 
 
-def _unique_url(root, url):
+def _unique_url(root, url, *, new_root=False):
     for item in inbox(root)["threads"]:
         if url == item["comment_url"] or any(x["url"] == url for x in item["mine"]):
             raise Duplicate("already tracked")
+        # A whole-post watch covers every branch. Multiple comment-only roots are still fine.
+        if new_root and (url == item["post_url"] or
+                         (item["kind"] == "post" and url.startswith(item["post_url"]))):
+            raise Duplicate("overlapping post and comment watches")
 
 
 def record(root, ident, report, *, manual=False):
@@ -271,24 +301,31 @@ def _check(root, ident):
 
 def change(root, payload, *, parent_url=""):
     op = payload.get("action")
-    fields = {"add": {"topic", "day", "url", "until"}, "continue": {"id", "day", "url", "note"},
+    add = {"topic", "day", "url", "until"}
+    fields = {"add": add, "add_post": add | {"domain"},
+              "continue": {"id", "day", "url", "note"},
               "pause": {"id", "paused"}, "extend": {"id", "until"},
               "read": {"id", "keys"}, "check": {"id"}}
     if op == "add" and "domain" in payload:
         fields["add"].add("domain")
-        if payload["domain"] not in DOMAINS:
-            raise ValueError("unknown domain")
     if not isinstance(op, str) or op not in fields or set(payload) != fields[op] | {"action"}:
         raise ValueError("unknown command")
+    if "domain" in payload and payload["domain"] not in DOMAINS:
+        raise ValueError("unknown domain")
     ident = payload.get("id")
     if op == "check":
         _check(root, ident)
     else:
         today = datetime.now(TZ).date()
         with _writer(root):
-            if op == "add":
-                url = permalink(payload["url"])
-                _unique_url(root, url)
+            if op in ("add", "add_post"):
+                if op == "add_post":
+                    if parent_url:
+                        raise ValueError("a post cannot have a parent")
+                    url = postlink(payload["url"])
+                else:
+                    post, url = comment_links(payload["url"])
+                _unique_url(root, url, new_root=True)
                 first = _date(payload["day"])
                 if first > today or _date(payload["until"]) < today:
                     raise ValueError("invalid dates")
@@ -298,8 +335,10 @@ def change(root, payload, *, parent_url=""):
                 data = dict(id=ident, domain=payload.get("domain", "未分类"), topic=_text(payload["topic"], 120, required=True),
                             comment_url=url, posted_day_bjt=first.isoformat(), until=payload["until"],
                             checks=[], seen_reply_urls=[])
-                if parent_url:
-                    data["parent_url"] = permalink(parent_url, url.split("/comment/")[0] + "/")
+                if op == "add_post":
+                    data["kind"] = "post"
+                elif parent_url:
+                    data["parent_url"] = permalink(parent_url, post)
             else:
                 path, data = _get(root, ident)
                 obj = _project(data, today)
@@ -337,7 +376,7 @@ def main():
         if args.action == "due":
             feed = inbox(ROOT)
             print(json.dumps({"invalid": feed["invalid"], "threads": [
-                dict(id=t["id"], comment_url=t["comment_url"], mine=[m["url"] for m in t["mine"]],
+                dict(id=t["id"], kind=t["kind"], comment_url=t["comment_url"], mine=[m["url"] for m in t["mine"]],
                      until=t["until"], known=[r["url"] for r in t["replies"]],
                      pending_summary=[r["url"] for r in t["replies"] if not r["summary"]])
                 for t in feed["threads"] if t["active"]

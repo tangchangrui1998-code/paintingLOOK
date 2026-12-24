@@ -10,6 +10,7 @@ export type Reply = {
   summary:string; impact:string; draft:string; posted_at:string; detected:string
 }
 export type Thread = {
+  kind?:'post'|'comment'
   domain?:string
   id:string; topic:string; comment_url:string; post_url:string; parent_url:string; posted_day_bjt:string
   verified_at:string; visibility:string; baseline:string; until:string; active:boolean; paused:boolean
@@ -18,7 +19,7 @@ export type Thread = {
 export type Summary = { unread_keys:string[]; invalid:number }
 export type Inbox = Summary & { today:string; threads:Thread[] }
 export type Change =
-  | {action:'add'; url:string; topic:string; day:string; until:string; domain:string}
+  | {action:'add'|'add_post'; url:string; topic:string; day:string; until:string; domain:string}
   | {action:'continue'; id:string; url:string; day:string; note:string}
   | {action:'check'; id:string}
   | {action:'pause'; id:string; paused:boolean}

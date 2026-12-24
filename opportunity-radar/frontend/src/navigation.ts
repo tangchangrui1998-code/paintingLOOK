@@ -26,7 +26,9 @@ export const sections = [
     { id: 'validation', name: '验证中心', icon: 'verify', tabs: [
       ['validation', '产品验证'], ['experiments', '实验记录'],
     ] },
-    { id: 'outreach', name: '获客中心', icon: 'people', tabs: [] },
+    { id: 'outreach', name: '获客中心', icon: 'people', tabs: [
+      ['outreach', '参与讨论'], ['posts', '主动发帖'],
+    ] },
     { id: 'followup', name: '讨论跟进', icon: 'chat', tabs: [
       ['followup', '我的跟进'], ['replies', '我的回复'],
     ] },

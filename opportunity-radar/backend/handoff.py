@@ -6,18 +6,17 @@ import sys
 
 from . import watches
 from .common import ROOT, TZ, write
-from .reports.outreach import identify
 from .store.categories import DOMAINS
 
 FILE = "data/outreach-picks.json"
 
 
 def _target(url):
-    parsed = identify(url)
-    if not parsed or parsed[0] != "Reddit":
-        raise ValueError("expected Reddit post or comment permalink")
-    target = parsed[2].lower()
-    return target.split("/comment/")[0].rstrip("/") + "/", target
+    try:
+        return watches.comment_links(url)
+    except ValueError:
+        post = watches.postlink(url)
+        return post, post
 
 
 def _pick(item, now):
@@ -64,7 +63,7 @@ def prepare(root, items):
 def feed(root):
     # Never return the user's comments, notes or identifiers to the public dashboard.
     result = watches.inbox(root)
-    tracked = [dict(id=t["id"], post=t["post_url"], target=t["parent_url"],
+    tracked = [dict(id=t["id"], kind=t["kind"], post=t["post_url"], target=t["parent_url"],
                     answered=bool(t["replies"])) for t in result["threads"]]
     existing = {t["post"] for t in tracked}
     path = root / FILE
@@ -93,7 +92,8 @@ def register(root, item):
         if url in {thread["comment_url"], *(m["url"] for m in thread["mine"])}:
             return thread["id"]
     for thread in threads:
-        if target in {r["url"] for r in thread["replies"]}:
+        if (thread["kind"] == "post" and thread["post_url"] == post
+                or target in {r["url"] for r in thread["replies"]}):
             watches.change(root, dict(action="continue", id=thread["id"], day=item["day"],
                                       url=url, note=item["topic"]))
             return thread["id"]

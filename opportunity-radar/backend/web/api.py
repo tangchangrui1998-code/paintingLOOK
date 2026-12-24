@@ -173,7 +173,7 @@ def post(request, root):
         try:
             return 200, watches.change(root, _body(request))
         except watches.Duplicate:
-            return _error("这条评论已在跟踪列表中。", 409)
+            return _error("已有跟踪记录覆盖这个主帖或评论。请在原讨论中继续跟进。", 409)
         except watches.Cooldown:
             return _error("刚刚检查过这条讨论，请间隔 1 分钟再试。", 429)
         except BlockingIOError:
@@ -181,7 +181,7 @@ def post(request, root):
         except LookupError:
             return _error("未找到跟踪记录，请重新读取。", 404)
         except (ValueError, TypeError, AttributeError, OverflowError, RecursionError):
-            return _error("请检查日期、跟踪状态和 Reddit 评论永久链接。续贴须来自同一原帖。")
+            return _error("请检查日期、跟踪状态及 Reddit 永久链接。发帖用主帖地址，追问用同帖评论地址。")
         except OSError:
             return _error("无法保存，请检查本机文件权限。", 503)
     match = REVIEW_PATH.fullmatch(request.path)

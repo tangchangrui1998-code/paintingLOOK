@@ -16,7 +16,7 @@ from . import api
 
 STATS_LOCK = threading.Lock()
 PORT = 8769
-HEALTH = {"app": "opportunity-radar", "api": 7}
+HEALTH = {"app": "opportunity-radar", "api": 8}
 ASSET = re.compile(r"/app/assets/([a-zA-Z0-9_-]+\.(js|css))")
 
 

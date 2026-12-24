@@ -103,6 +103,7 @@ async function act(action:Change){
           </div>
           <div class="eg-flex">
             <button class="text-btn" :disabled="!!busy || loading" @click="refresh"><Glyph name="sync"/>刷新记录</button>
+            <a class="text-btn" href="#posts"><Glyph name="note"/>登记主帖</a>
             <button class="btn primary" :disabled="!!busy" @click="editor?.open('add')">＋ 跟踪新讨论</button>
           </div>
         </div>
@@ -127,7 +128,7 @@ async function act(action:Change){
           <div class="surface eg-list" aria-label="我的讨论" ref="list">
             <button v-for="t in shown" :key="t.id" class="eg-ticket" :aria-current="current.id===t.id"
               @click="selected=t.id;failure=''">
-              <span class="between"><small>{{community(t)}}</small><b v-if="count(t)" class="reply-badge">{{count(t)}}</b></span>
+              <span class="between"><small>{{community(t)}}{{t.kind==='post'?' · 我的主帖':''}}</small><b v-if="count(t)" class="reply-badge">{{count(t)}}</b></span>
               <strong>{{t.topic}}</strong><small>{{t.domain}}</small>
               <span class="between">
                 <span class="badge" :class="{watch:t.active}">{{state(t)}}</span>
@@ -147,9 +148,9 @@ async function act(action:Change){
             </div>
             <h2 class="eg-gap">{{current.topic}}</h2>
             <div class="eg-flex links">
-              <a class="btn primary" :href="current.comment_url" target="_blank" rel="noopener noreferrer">我的评论 <Glyph name="open"/></a>
+              <a class="btn primary" :href="current.comment_url" target="_blank" rel="noopener noreferrer">{{current.kind==='post'?'我的主帖':'我的评论'}} <Glyph name="open"/></a>
               <a v-if="current.parent_url" :href="current.parent_url" target="_blank" rel="noopener noreferrer">上级评论</a>
-              <a :href="current.post_url" target="_blank" rel="noopener noreferrer">原帖</a>
+              <a v-if="current.kind!=='post'" :href="current.post_url" target="_blank" rel="noopener noreferrer">原帖</a>
               <button class="text-btn" :disabled="!!busy" @click="editor?.open('continue', current)">＋ 记录我的追问</button>
             </div>
             <div class="eg-soft between last-check">
@@ -191,9 +192,9 @@ async function act(action:Change){
               </details>
             </section>
             <section class="event">
-              <div class="eg-flex"><b>我已回复</b><small>{{current.posted_day_bjt}}</small></div>
+              <div class="eg-flex"><b>{{current.kind==='post'?'我已发帖':'我已回复'}}</b><small>{{current.posted_day_bjt}}</small></div>
               <p v-if="current.baseline && current.checks.length">{{current.baseline}}</p>
-              <a class="text-btn" :href="current.comment_url" target="_blank" rel="noopener noreferrer">查看最初评论 <Glyph name="open"/></a>
+              <a class="text-btn" :href="current.comment_url" target="_blank" rel="noopener noreferrer">{{current.kind==='post'?'查看我的主帖':'查看最初评论'}} <Glyph name="open"/></a>
             </section>
             <details class="eg-row" v-if="current.checks.length">
               <summary>检查记录 · {{current.checks.length}} 天</summary>
@@ -207,7 +208,7 @@ async function act(action:Change){
         <section v-else class="eg-panel eg-body">
           <h3>{{threads.length?'没有匹配的讨论':'还没有跟踪的讨论'}}</h3>
           <button v-if="threads.length" class="text-btn eg-gap" @click="reset()">清除筛选</button>
-          <p v-else>在 Reddit 发布评论后，复制这条评论的永久链接，点击「跟踪新讨论」。</p>
+          <p v-else>在 Reddit 发布评论后，用「跟踪新讨论」登记评论。发布主帖请前往<a href="#posts">主动发帖</a>。</p>
         </section>
       </template>
       <ReplyEditor ref="editor" :inbox="inbox" :scope="scope" @saved="saved"/>

@@ -39,6 +39,9 @@ def sandbox():
             id="001", topic="虚构讨论 · 批量导出检查", posted_day_bjt=day, comment_url=comments+"start/",
             parent_url=comments+"parent/", checks=[], seen_reply_urls=[])))
         def fake_replies(link):
+            if link == "https://www.reddit.com/r/example/comments/own1/":
+                return dict(status="ok", replies=[dict(
+                    url=link+"comment/direct1/", parent_url="", kind="direct", posted_at=stamp(now))])
             branch = link.rstrip("/").rsplit("/", 1)[0]
             return dict(status="ok", replies=[dict(
                 url=branch+"/reply01/", parent_url=link, kind="direct", posted_at=stamp(now),
@@ -169,13 +172,39 @@ class WorkflowTest(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_post_registration_and_reply_alert(self):
+        with sandbox() as (server, _):
+            self.port = server.server_port
+            thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
+            thread.start()
+            try:
+                today = self.request("/api/replies")["today"]
+                url = "https://www.reddit.com/r/example/comments/own1/"
+                entry = dict(action="add_post", topic="检查虚构镜头", url=url+"a_post/?ref=demo",
+                             domain="视频与剪辑", day=today, until=today)
+                result = self.request("/api/replies", entry)
+                post, = [t for t in result["threads"] if t["kind"] == "post"]
+                self.assertEqual(post["post_url"], url)
+                self.assertFalse(post["checks"])
+                self.request("/api/replies", entry, 409)
+                result = self.request("/api/replies", dict(action="check", id=post["id"]))
+                key, = result["unread_keys"]
+                self.assertEqual(self.request("/api/replies/summary")["unread_keys"], [key])
+                handoff, = [r for r in self.request("/api/outreach")["tracked"] if r["post"] == url]
+                self.assertEqual((handoff["kind"], handoff["answered"]), ("post", True))
+                self.request("/api/replies", dict(action="read", id=post["id"], keys=[key]))
+                self.assertEqual(self.request("/api/replies/summary")["unread_keys"], [])
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_collect_analyze_review_and_validate(self):
         with sandbox() as (server, upstream):
             self.port = server.server_port
             thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
             thread.start()
             try:
-                self.assertEqual(self.request("/health")["api"], 7)
+                self.assertEqual(self.request("/health")["api"], 8)
                 self.assertEqual(self.request("/api/repo-cases")["items"], [])
                 self.request("/api/repo-cases", {"action": "flag", "id": 404}, 404)
                 self.assertEqual(self.request("/api/outreach")["tracked"][0]["id"], "001")

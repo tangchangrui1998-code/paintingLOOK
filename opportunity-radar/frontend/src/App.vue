@@ -15,8 +15,7 @@ import { useReplyAlerts } from './engagement/useReplyAlerts'
 import ReplyAlerts from './engagement/ReplyAlerts.vue'
 
 const { route, section } = useNavigation()
-const inReplies = computed(() => route.value.tab === 'replies')
-const inbox = useInbox(inReplies)
+const inbox = useInbox(computed(() => ['replies','posts'].includes(route.value.tab)))
 const { unread, keys, ready, unavailable } = inbox
 const alerts = useReplyAlerts(keys, ready)
 watch([route, unread], ([page, n]) => {
@@ -96,7 +95,7 @@ watch(route, value => {
         </nav>
       </header>
       <div class="content-width canvas">
-        <ReplyAlerts :alerts="alerts" :inbox="inReplies" :count="unread"/>
+        <ReplyAlerts :alerts="alerts" :inbox="route.tab==='replies'" :count="unread"/>
         <div v-if="error" class="notice error" role="alert">{{error}} <button class="text-btn" @click="loadStatus()">重新连接</button></div>
         <div v-else-if="taskError" class="notice error" role="alert">{{taskError}} <button class="text-btn" @click="taskError=''">知道了</button></div>
         <div v-if="outdated" class="notice error" role="alert">本机服务版本过旧，请重启雷达后再采集或初筛。</div>

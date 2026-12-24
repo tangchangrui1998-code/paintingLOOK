@@ -555,6 +555,7 @@ async function checkSettings(browser, width) {
   assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
   const browser = await chromium.launch({args: ['--disable-background-networking']})
   try {
+    await require('./post_editor.cjs')(browser, {origin, mock, date})
     await require('./reply_editor.cjs')(browser, {origin, mock, date, previous})
     for (const width of [1280, 768, 390, 320]) await check(browser, width)
     for (const width of [1280, 390]) await checkOutreach(browser, width)

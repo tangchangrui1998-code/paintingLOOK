@@ -76,3 +76,23 @@ class HandoffTest(unittest.TestCase):
         self.prepare(dict(self.row, draft='visit https://example.invalid'))
         self.assertEqual(api.get(self.root, '/api/outreach')[0], 503)
         self.assertEqual(api.get(self.root, '/api/outreach?file=other')[0], 404)
+
+    def test_own_post_hides_same_post_picks_and_keeps_later_comments_together(self):
+        post = BASE.removesuffix("comment/")
+        handoff.prepare(self.root, [self.row])
+        today = self.registration["day"]
+        thread, = watches.change(self.root, dict(action="add_post", url=post+"my_title/",
+            topic="我的主帖", domain="视频与剪辑", day=today, until=today))["threads"]
+        result = handoff.feed(self.root)
+        self.assertEqual(result["picks"], [])
+        tracked, = result["tracked"]
+        self.assertEqual(tracked["kind"], "post")
+        self.assertEqual(tracked["post"], post)
+        self.assertNotIn("我的主帖", json.dumps(result, ensure_ascii=False))
+        self.assertEqual(handoff.register(self.root, self.registration), thread["id"])
+        self.assertEqual(handoff.register(self.root, self.registration), thread["id"])
+        record, = watches.inbox(self.root)["threads"]
+        self.assertEqual([x["url"] for x in record["mine"]], [self.registration["url"]])
+        self.assertFalse(handoff.feed(self.root)["tracked"][0]["answered"])
+        watches.record(self.root, thread["id"], dict(status="ok", replies=[dict(url=BASE+"new/", kind="direct")]))
+        self.assertTrue(handoff.feed(self.root)["tracked"][0]["answered"])

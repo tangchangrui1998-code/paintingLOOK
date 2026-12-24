@@ -102,7 +102,13 @@ function invite(x: Discussion) {
 <template>
   <div class="eg-stack">
     <section class="eg-panel">
-      <div class="between"><h2>待回复</h2><a class="text-btn" href="#replies">我的回复 <Glyph name="right"/></a></div>
+      <div class="between">
+        <h2>待回复</h2>
+        <div class="eg-flex">
+          <a class="text-btn" href="#replies">我的回复 <Glyph name="right"/></a>
+          <a class="btn primary" href="#posts"><Glyph name="note"/>写新帖</a>
+        </div>
+      </div>
       <p class="eg-warn" v-if="handoffError">{{handoffError}} <button class="text-btn" @click="refreshHandoff">重试</button></p>
       <p class="eg-caption" v-else-if="!handoff">正在核对跟踪记录…</p>
       <template v-else-if="ready.length">
@@ -193,7 +199,7 @@ function invite(x: Discussion) {
           <dt>{{item.action}}</dt><dd>{{item.advice}}</dd>
         </dl>
         <div v-if="thread" class="between eg-soft eg-gap">
-          <span>该帖已有跟踪记录 · {{thread.answered?'收到回应':'已回复'}}</span>
+          <span>{{thread.kind==='post'?'我的主帖':'该帖已有跟踪记录'}} · {{thread.answered?'收到回应':thread.kind==='post'?'已发帖':'已回复'}}</span>
           <a class="text-btn" :href="'#replies?thread='+thread.id">继续讨论 <Glyph name="right"/></a>
         </div>
         <div class="between ac-draft-head">

@@ -34,7 +34,8 @@ const issues = computed(()=>{
     if (link.value.error) fields.url = link.value.error
     if (!validDate(day.value)) fields.day = '请填写回复日期。'
     else if (day.value>today) fields.day = '回复日期不能晚于今天。'
-    else if (current.value && day.value<current.value.posted_day_bjt) fields.day = '不能早于最初的回复日期。'
+    else if (current.value && day.value<current.value.posted_day_bjt)
+      fields.day = current.value.kind==='post' ? '不能早于发帖日期。' : '不能早于最初的回复日期。'
   }
   if (mode.value!=='continue') {
     if (!validDate(until.value)) fields.until = '请填写截止日期。'
