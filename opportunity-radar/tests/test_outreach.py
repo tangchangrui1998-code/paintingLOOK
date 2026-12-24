@@ -82,6 +82,26 @@ class QueueTest(unittest.TestCase):
         row=rows(cases=[case(note='镜头另记弃用原因',topic='命名核对',focus=False)])[0]
         self.assertEqual((row['topic'],row['action']),('废片与版本','先调研'))
 
+    def test_questions_follow_the_specific_comment_not_the_category(self):
+        partial=case(POST+'part/',topic='废片与版本',note='片段只有部分可用',
+                     question='With six usable seconds, how did you decide whether to try again?')
+        versions=case(POST+'takes/',topic='废片与版本',note='一条镜头有多个版本',
+                      question='How did you choose which take to use for the trailer?')
+        entries=rows(cases=[partial,versions])
+        self.assertEqual({x['url']:x['question'] for x in entries},
+                         {outreach.identify(c['url'])[2]:c['question'] for c in [partial,versions]})
+        self.assertTrue(all(x['topic']=='废片与版本' for x in entries))
+
+    def test_fallback_question_does_not_assume_a_reported_failure_or_workflow(self):
+        for topic in outreach.TOPICS:
+            with self.subTest(topic=topic):
+                candidate=case(topic=topic,note='核对原文',question='')
+                default=rows(cases=[candidate])[0]['question']
+                self.assertTrue(default.endswith('?'))
+                self.assertNotRegex(default.lower(), r'you (?:ruled out|mark)|last batch|the interruption|the size mismatch|were approved')
+                for invalid in ['Thank you for reporting rejected takes. What did you do?', 'Open https://example.invalid now?']:
+                    self.assertEqual(rows(cases=[dict(candidate,question=invalid)])[0]['question'], default)
+
     def test_unsafe_sources_and_data(self):
         for url in ('javascript:void(0)','http://github.com/u/r/issues/1',
                     'https://evil.invalid/r/test/comments/123/','https://me@github.com/u/r/issues/1'):

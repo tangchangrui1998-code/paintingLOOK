@@ -115,7 +115,7 @@ function mock() {
     if (pathname === '/api/settings/collection') return json({...state.collection, available, domains})
     if (pathname === '/api/replies/summary') return json({unread_keys:[], invalid:0})
     if (pathname === '/api/repo-cases') return json({items:[]})
-    if (pathname === '/api/outreach') return json({tracked:[], picks:[], invalid:0})
+    if (pathname === '/api/outreach') return json(state.handoff || {tracked:[], picks:[], invalid:0})
     if (pathname === '/api/workspace') {
       if (++state.workspaceReads === 1) return json({error:'模拟资料暂不可用'}, 503)
       return json(workspace)
@@ -143,7 +143,71 @@ function mock() {
     errors.push('Unexpected path ' + pathname)
     return route.abort()
   }
-  return {routeHandler, errors, state}
+  return {routeHandler, errors, state, workspace}
+}
+
+async function checkOutreach(browser, width) {
+  const {routeHandler, errors, state, workspace} = mock()
+  const post = 'https://www.reddit.com/r/Example/comments/abc/'
+  const comment = post + 'comment/first/'
+  const other = post + 'comment/second/'
+  const base = {date, recorded:date, channel:'Reddit', community:'r/Example', topic:'废片与版本',
+    note:'部分可用', action:'先调研', priority:'高', angle:'提问', reason:'模拟讨论', advice:'核对原文', curated:true}
+  const first = 'How did you decide whether those six seconds were enough?'
+  const second = 'How did you choose between takes for the trailer?'
+  const checked = 'Six seconds can be a tight cut. What did you end up keeping?'
+  const pick = {post:post.toLowerCase(), target:comment.toLowerCase(), domain:'视频与剪辑',
+    checked_at:new Date().toISOString(), topic:'模拟核对', context:'仅此条评论', draft:checked}
+  workspace.outreach = [
+    {...base, url:comment, question:first},
+    {...base, url:other, note:'多版剪辑', question:second},
+    {...base, url:post, topic:'预览验收', note:'片段回到了开头', question:'What did you do when it looped back?'},
+    {...base, url:'https://github.com/example/demo/issues/1', channel:'GitHub', action:'仅研究', question:'Can you preview the output?'},
+  ]
+  state.workspaceReads = 1
+  state.handoff = {tracked:[], picks:[pick], invalid:0}
+  const page = await browser.newPage({offline:true, serviceWorkers:'block', viewport:{width,height:900}})
+  page.setDefaultTimeout(4500)
+  page.on('pageerror', err=>errors.push(err.message))
+  await page.route('**/*',routeHandler)
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.testCopy=s}}}))
+  await page.goto(origin+'/app/#outreach')
+  const draft = page.getByLabel('英文草稿',{exact:true})
+  const select = i=>page.locator('.ac-item').nth(i).click()
+  async function checkCopy(value) {
+    assert.equal(await draft.inputValue(),value)
+    await page.locator('.ac-detail .ac-actions button.action').click()
+    assert.equal(await page.evaluate(()=>window.testCopy),value)
+  }
+  await checkCopy(checked)
+  assert.equal(await page.locator('.pick [lang=en]').textContent(),checked)
+  await select(1)
+  await checkCopy(second)
+  await select(2)
+  await checkCopy(workspace.outreach[2].question)
+  await select(3)
+  await checkCopy(workspace.outreach[3].question)
+  assert.equal(await page.locator('.ac-invite').count(),0)
+  await select(0)
+  await draft.fill('')
+  assert.ok(await page.locator('.ac-detail .ac-actions button.action').isDisabled())
+  await draft.fill('My own wording')
+  await page.reload()
+  await checkCopy('My own wording')
+  await page.getByRole('button',{name:'恢复原稿'}).click()
+  await checkCopy(checked)
+  pick.checked_at = new Date(Date.now()-25*3600e3).toISOString()
+  await page.reload()
+  await checkCopy(first)
+  assert.equal(await page.locator('.pick').count(),0)
+  state.handoff = {invalid:0, picks:[], tracked:[{post:pick.post, target:pick.target, id:'001', answered:false}]}
+  await page.reload()
+  await page.locator('a[href="#replies?thread=001"]').waitFor()
+  assert.equal(await draft.count(),0)
+  assert.deepEqual(state.posts,[])
+  assert.deepEqual(errors,[])
+  await page.close()
+  console.log('获客草稿与讨论跟进回归通过，宽度 '+width)
 }
 
 async function check(browser, width) {
@@ -493,6 +557,7 @@ async function checkSettings(browser, width) {
   try {
     await require('./reply_editor.cjs')(browser, {origin, mock, date, previous})
     for (const width of [1280, 768, 390, 320]) await check(browser, width)
+    for (const width of [1280, 390]) await checkOutreach(browser, width)
     for (const width of [1280, 320]) await checkSettings(browser, width)
   } finally {
     await browser.close()

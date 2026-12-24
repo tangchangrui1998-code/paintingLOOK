@@ -186,7 +186,8 @@ async function act(action:Change){
               <a class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">{{reply?'查看回复并继续讨论':'查看我的追问'}} <Glyph name="open"/></a>
               <details v-if="reply">
                 <summary>{{reply.draft?'查看建议与编辑英文追问':'写英文追问'}}</summary>
-                <DraftBox label="英文追问草稿" :value="drafts[reply.key]" :initial="reply.draft" :disabled="locked" @edit="drafts[reply.key]=$event"/>
+                <DraftBox label="英文追问草稿" :value="drafts[reply.key]" :initial="reply.draft" :disabled="locked"
+                  @edit="drafts[reply.key]=$event" @reset="delete drafts[reply.key]"/>
               </details>
             </section>
             <section class="event">

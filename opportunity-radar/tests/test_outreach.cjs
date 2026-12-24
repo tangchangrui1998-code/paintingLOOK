@@ -32,16 +32,28 @@ const {pathToFileURL}=require('node:url')
    const d={today:'2099-02-03',generated:'2099-02-03 09:00',clock:'2099-02-03T01:00:00Z',
      leads:[],sources:[],reviews:[],products:[],needs:[],ideas:[],weekly:[],changes:[],cases:[],
      validation:{synced:'2099-02-03T09:00:00+08:00',rows:[{...metrics,channel:'reddit'},{...metrics,channel:'direct',visits:40},{...metrics,channel:'unknown',visits:10},{...metrics,channel:'x',day:'2099-02-03'}]},
-     outreach:[base,{...base,topic:'预览验收',priority:'中',action:'先调研',url:'https://example.invalid/second',recorded:null},
+     outreach:[base,{...base,topic:'废片与版本',question:'Which take did you use in the trailer?',priority:'中',action:'先调研',url:'https://example.invalid/second',recorded:null},
      {...base,channel:'GitHub',action:'仅研究',date:'2099-01-20',url:'https://example.invalid/old',recorded:null}]}
    const fixture=html.replace(/(id="payload">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+JSON.stringify(d)+b)
    // New execution context for the synthetic file without writing it to disk.
    await page.route('file://**/reports/index.html',r=>r.fulfill({contentType:'text/html',body:fixture}))
    await page.reload()
    assert.equal(await page.locator('.ac-item').count(),2)
+   const draft=page.getByLabel('英文草稿',{exact:true})
+   const copy=page.locator('.ac-detail > .ac-actions .action')
+   assert.equal(await draft.inputValue(),base.question)
+   await page.locator('.ac-item').nth(1).click()
+   assert.equal(await draft.inputValue(),d.outreach[1].question)
+   await copy.click()
+   assert.equal(await page.evaluate(()=>window.testCopy),d.outreach[1].question)
+   await draft.fill('Edited')
+   await page.getByRole('button',{name:'恢复原稿'}).click()
+   assert.equal(await draft.inputValue(),d.outreach[1].question)
+   assert.equal(await page.evaluate(url=>JSON.parse(localStorage.getItem('radar.reelpreflight.outreach.v1'))[url]?.draft,d.outreach[1].url),undefined)
+   await page.locator('.ac-item').first().click()
    if(width<=760){
     await page.locator('.ac-pager button').last().click()
-    assert.equal(await page.locator('.ac-detail h2').textContent(),'预览验收')
+    assert.equal(await page.locator('.ac-detail h2').textContent(),'废片与版本')
     await page.locator('.ac-pager button').first().click()
     assert.equal(await page.locator('.ac-detail h2').textContent(),'批量生成')
    }
@@ -70,7 +82,7 @@ const {pathToFileURL}=require('node:url')
    await page.getByLabel('讨论平台').selectOption({label:'GitHub'})
    assert.equal(await page.locator('.ac-invite').count(),0)
    await page.getByLabel('讨论平台').selectOption({index:0})
-   await page.getByLabel('搜索讨论或场景').fill('预览')
+   await page.getByLabel('搜索讨论或场景').fill('废片')
    assert.equal(await page.locator('.ac-item').count(),1)
    await page.getByLabel('搜索讨论或场景').fill('')
    await page.getByLabel('参与建议').selectOption({label:'先调研'})

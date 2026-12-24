@@ -5,24 +5,24 @@ from urllib.parse import urlsplit
 
 BJ = timezone(timedelta(hours=8))
 DAYS = 30
-# A priority is about research fit, never purchasing intent.
+# Topics describe our hypotheses. A fallback question must work even for a keyword hit.
 TOPICS = {
-    '废片与版本': ('文件齐全也可能没有可交付的版本。', '问清弃用原因记在哪里，以及重新选片时如何避免误用。',
-        'When you last had several takes of a shot, how did you mark the ones you ruled out so you wouldn’t pick them again later?'),
-    '漏片核对': ('输出缺失与镜头清单核对直接相关。', '问对方如何确认缺片、定位提示词，以及上次花了多久。',
-        'The last time an output was missing, how did you work out which prompt to run again?'),
+    '废片与版本': ('文件齐全也可能没有可交付的版本。', '先问如何决定保留或重做，再了解是否需要记录版本。',
+        'How do you decide whether to keep a take or try another one?'),
+    '漏片核对': ('输出缺失与镜头清单核对直接相关。', '先确认是否遇到漏片，再问怎样定位缺失的镜头。',
+        'How do you check whether every shot has a usable clip?'),
     '命名核对': ('自动后缀可能影响提示词与成片的对应。', '先确认现有命名规则能否直接解决核对问题。',
-        'How did you match the files back to the shot list after the last batch added its own suffixes?'),
+        'How do you match each output file to the prompt that generated it?'),
     '批量生成': ('批量排队后可能有逐项验收的需求。', '先问队列结束后的核对过程，别预设对方漏了片。',
-        'After your last batch finished, how did you check which prompts produced a usable video?'),
+        'When a batch finishes, how do you check which clips you can use?'),
     '中断恢复': ('中断后的补跑可能造成重复生成。', '确认队列历史能否定位未完成的任务。',
-        'After the interruption, what helped you tell which jobs had already saved a usable clip?'),
-    '预览验收': ('试片通过与最终交付是两个不同步骤。', '问如何追踪通过预览但还没完成放大的镜头。',
-        'How did you keep track of which previews were approved but still needed a final render?'),
-    '尺寸预检': ('错误尺寸可能影响整批任务。', '问清错误在入队前还是渲染后被发现。',
-        'On your last run, when did you notice the size mismatch, and what did you have to redo?'),
-    '替代方案': ('现有工具可能已解决问题。', '弄清脚本或插件已经覆盖的步骤，记录反证。',
-        'Which parts of checking a batch does your current setup already handle well?'),
+        'If a batch stops midway, how do you tell which jobs need to run again?'),
+    '预览验收': ('预览有机会提前发现问题。', '问清在哪一步检查效果，以及怎样决定下一步。',
+        'At what point do you check whether a clip works in the sequence?'),
+    '尺寸预检': ('错误尺寸可能影响整批任务。', '先了解是否检查尺寸，以及在哪一步检查。',
+        'Do you check the output dimensions before rendering, or only once you have the result?'),
+    '替代方案': ('现有工具可能已解决问题。', '了解目前用了哪些办法、是否已经够用。',
+        'What, if anything, do you use to check the results of a batch?'),
 }
 RULES = [
     ('废片与版本',r'废片|弃用|全被拒|没有可用版本|rejected takes|unusable (?:clips|takes)|mark.*(?:bad|rejected) takes'),
@@ -36,6 +36,19 @@ RULES = [
 CONTEXT = re.compile(r'comfyui|wan2[._]2|videohelpersuite|batch.{0,25}(?:video|clip)|(?:video|clip).{0,30}batch|shot list|镜头|提示词|出片|视频生成',re.I)
 REQUEST = re.compile(r'how (?:do|can|would)|any(?:one| way| tool)|looking for|need (?:help|a tool)|求助|怎么|如何|希望|寻找',re.I)
 PROMO = re.compile(r'\bshow hn\b|i (?:built|made|launched)|check out my|launching my|发布自己的|自荐',re.I)
+
+
+def _question(value, fallback):
+    # Only a standalone question belongs in a case. Full replies are target-specific
+    # and live in the local handoff, never in a generic topic template.
+    if not isinstance(value, str):
+        return fallback
+    value = value.strip()
+    if not re.fullmatch(r"[A-Za-z][^@<>\r\n?!]{5,330}\?", value):
+        return fallback
+    if re.search(r'\.\s|://|www\.|(?:\d[ -]?){10,}|[/\\](?:users|home|root)[/\\]', value, re.I):
+        return fallback
+    return value
 
 
 def identify(url):
@@ -105,9 +118,8 @@ def queue(data):
         topic=next((name for name,pattern in RULES if re.search(pattern,text,re.I)),case.get('topic'))
         if topic not in TOPICS:
             continue
-        why,angle,question=TOPICS[topic]
-        if isinstance(case.get('question'),str) and case['question']:
-            question=case['question']
+        why,angle,fallback=TOPICS[topic]
+        question=_question(case.get('question'),fallback)
         # Never interpolate raw posts, contact information or handles into a draft.
         note=case.get('note') or need.get('note')
         if not note:
@@ -115,8 +127,6 @@ def queue(data):
             note=ref+' 提及'+('队列异常' if topic=='中断恢复' else topic)+'。打开原文确认是否影响交付。'
         if re.search(r'@|https?://|(?:\d[ -]?){10,}|[/\\](?:users|home|root)[/\\]',note,re.I):
             note='摘要可能含联系方式或路径，请核对原文。'
-        if not re.fullmatch(r"[A-Za-z][^@<>\n]{5,330}\?",question) or re.search(r'://|www\.|(?:\d[ -]?){10,}|[/\\](?:users|home|root)[/\\]',question,re.I):
-            question=TOPICS[topic][2]
         fresh=age<7
         priority='高' if fresh and curated and (topic in ('废片与版本','漏片核对','中断恢复','命名核对') or case.get('focus') or REQUEST.search(text)) else '中'
         if not fresh or not curated or topic in ('预览验收','尺寸预检','替代方案'):

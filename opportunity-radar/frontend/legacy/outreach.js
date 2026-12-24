@@ -103,10 +103,10 @@ function outreach(){
   const reset=add(actions,'button','恢复原稿','ac-text')
   const hint=add(actions,'small','')
   hint.setAttribute('role','status')
-  function edit(){persist(x,{[key]:draft.value});hint.textContent='';copy.disabled=!draft.value.trim()}
-  draft.oninput=edit
+  function edit(value){persist(x,{[key]:value});hint.textContent='';copy.disabled=!draft.value.trim()}
+  draft.oninput=()=>edit(draft.value)
   copy.disabled=!draft.value.trim()
-  reset.onclick=()=>{draft.value=initial;edit()}
+  reset.onclick=()=>{draft.value=initial;edit(undefined)}
   copy.onclick=async()=>{
    const value=draft.value.trim()
    if(!value)return
@@ -145,19 +145,13 @@ function outreach(){
   }
   const row=add(detail,'div','','heading ac-draft-head')
   const research=x.action==='仅研究'
-  add(row,'h3',research?'英文访谈问题':'英文回复草稿')
+  add(row,'h3',research?'英文访谈问题':'英文参考问题 · 需核对')
   const stage=select(row,'当前跟进状态',stages,()=>{
    persist(x,{stage:stage.value})
    draw()
   })
   stage.value=stageOf(x)
-  const openings={
-   '批量生成':"One thing I’d try is numbering the prompts and using the same numbers in the output filenames. I’m researching how creators check batches like this.",
-   '废片与版本':"Your point about keeping track of rejected takes caught my eye. I’m researching how people manage multiple versions of a shot.",
-   '预览验收':"Reviewing a low-res pass first makes sense. I’m researching how people track shots between that pass and the final render."
-  }
-  const lead=research?'':((x.curated&&openings[x.topic])||"I’m researching how creators check their video batches.")+' '
-  editor(x,detail,lead+x.question,'draft','英文草稿')
+  editor(x,detail,x.question,'draft','英文草稿')
   if(x.action==='可交流'){
    const more=add(detail,'details','','ac-invite')
    add(more,'summary','对方主动询问工具时 · 备选回复')

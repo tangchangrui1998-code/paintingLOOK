@@ -66,7 +66,7 @@ function pick(x:Discussion, paging = false) {
   }
 }
 const saved = ref(false)
-function edit(field:keyof Entry, value:string) {
+function edit(field:keyof Entry, value?:string) {
   const x = item.value
   if (locked || !x) return
   records.value[x.url] = {...entry(x),[field]:value}
@@ -82,15 +82,18 @@ const metrics = computed(() => {
   return {rollup:{'渠道访问':tracked.visits, '完成演示':tracked.finished, '预约':tracked.signups, '接受 $19 试价':tracked.yes_19},
     other:totals(rows.filter(r=>!tagged.includes(r))), channels:byChannel(tagged), updated:bjTime(snapshot.value.synced).slice(5)}
 })
-const openings: Record<string,string> = {
-  '批量生成':"One thing I’d try is numbering the prompts and using the same numbers in the output filenames. I’m researching how creators check batches like this.",
-  '废片与版本':"Your point about keeping track of rejected takes caught my eye. I’m researching how people manage multiple versions of a shot.",
-  '预览验收':"Reviewing a low-res pass first makes sense. I’m researching how people manage shots between that pass and the final render.",
-}
-function draft(x: Discussion) {
-  if (x.action === '仅研究') return x.question
-  return ((x.curated && openings[x.topic]) || 'I’m researching how creators check their video batches.') + ' ' + x.question
-}
+// A tracked post may cover many comments. A reviewed draft belongs to one target only.
+const checkedReply = computed(() => {
+  const x = item.value
+  if (!x || thread.value || x.channel !== 'Reddit' || x.action === '仅研究') return
+  return ready.value.find(p => p.target === x.url.toLowerCase())
+})
+const draftTitle = computed(() => {
+  if (thread.value) return '跟进状态'
+  if (item.value?.action === '仅研究') return '英文访谈问题'
+  if (item.value && entry(item.value).draft !== undefined) return '本机草稿 · 需核对'
+  return checkedReply.value ? '英文回复 · 已核对原文' : '英文参考问题 · 需核对'
+})
 function invite(x: Discussion) {
   const tag = x.channel === 'Reddit' ? 'reddit' : 'forum'
   return "I’m building ReelPreflight to check a shot list against rendered files. Here’s a demo with sample filenames, no upload required. The desktop checker isn’t available yet. Would this catch the gaps in your workflow?\n"+site+'?utm_source='+tag
@@ -194,16 +197,19 @@ function invite(x: Discussion) {
           <a class="text-btn" :href="'#replies?thread='+thread.id">继续讨论 <Glyph name="right"/></a>
         </div>
         <div class="between ac-draft-head">
-          <h3>{{thread?'跟进状态':item.action==='仅研究'?'英文访谈问题':'英文参考草稿 · 需核对'}}</h3>
+          <h3>{{draftTitle}}</h3>
           <select aria-label="当前跟进状态" :disabled="locked || !!thread" :value="stageOf(item)" @change="edit('stage',($event.target as HTMLSelectElement).value)">
             <option v-for="s in stages" :key="s">{{s}}</option>
           </select>
         </div>
-        <DraftBox v-if="!thread && handoff && !handoffError" label="英文草稿" :disabled="locked" :initial="draft(item)" :value="entry(item).draft" @edit="edit('draft',$event)"/>
+        <DraftBox v-if="!thread && handoff && !handoffError" label="英文草稿" :disabled="locked"
+          :initial="checkedReply?.draft ?? item.question" :value="entry(item).draft"
+          @edit="edit('draft',$event)" @reset="edit('draft')"/>
         <details v-if="!thread && handoff && !handoffError && item.action==='可交流'" class="eg-row ac-invite">
           <summary>对方主动询问工具时 · 备选回复</summary>
           <p class="eg-caption">先核对社区规则。链接带渠道标记，不能归因到某位用户。</p>
-          <DraftBox label="工具介绍草稿" :disabled="locked" :initial="invite(item)" :value="entry(item).invite" @edit="edit('invite',$event)"/>
+          <DraftBox label="工具介绍草稿" :disabled="locked" :initial="invite(item)" :value="entry(item).invite"
+            @edit="edit('invite',$event)" @reset="edit('invite')"/>
         </details>
         <details class="eg-row" :open="['收到回应','已回复'].includes(stageOf(item))">
           <summary>跟进备注 · 仅本机</summary>
