@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onActivated, ref, watch } from 'vue'
 import Glyph from '../components/Glyph.vue'
-import { editExperiment, experiments, exportExperiments, jumpTo, phases, storageError, type Experiment } from './experiments'
+import { editExperiment, scopeExperiments as experiments, exportExperiments, jumpTo, phases, storageError, type Experiment } from './experiments'
+import { domain, domainNames } from '../domains'
 
 defineProps<{ day: string }>()
 const fields = [
@@ -32,7 +33,14 @@ onActivated(findSaved)
 function filterChanged() {
   opened.value = filtered.value[0]?.url
 }
-watch([query, filter], filterChanged, {flush: 'sync'})
+watch([query, filter, domain], filterChanged, {flush: 'sync'})
+
+function assign(row:Experiment,event:Event) {
+  const el=event.target as HTMLSelectElement
+  saved.value=editExperiment(row.url, {domain:el.value})
+  if(!saved.value) el.value=row.domain || '未分类'
+  else if (domain.value !== 'all') filterChanged()
+}
 
 function setPhase(item: Experiment, event: Event) {
   const menu = event.target as HTMLSelectElement
@@ -71,7 +79,7 @@ function viewSource(url: string) {
         <option v-for="phase of phases" :key="phase">{{phase}}</option>
       </select>
       <small role="status">{{filtered.length}} 项实验</small>
-      <button class="btn export" @click="exportExperiments(day)">导出实验 JSON</button>
+      <button class="btn export" @click="exportExperiments(day)">{{domain==='all'?'导出实验 JSON':'导出本领域实验 JSON'}}</button>
     </div>
     <section v-if="filtered.length" aria-label="实验列表" class="surface records">
       <article v-for="row in filtered" :key="row.url">
@@ -84,10 +92,15 @@ function viewSource(url: string) {
           </button>
         </h3>
         <div v-if="opened===row.url" class="record">
-          <div class="between">
+          <div class="between" style="flex-wrap:wrap;gap:10px">
             <label class="phase">调整阶段
               <select :value="row.phase" aria-label="调整阶段" @change="setPhase(row, $event)">
                 <option v-for="phase of phases" :key="phase">{{phase}}</option>
+              </select>
+            </label>
+            <label v-if="domainNames.length" class="phase">实验领域
+              <select :value="row.domain || '未分类'" aria-label="实验领域" @change="assign(row,$event)">
+                <option v-for="d in domainNames" :key="d" :value="d">{{d}}</option>
               </select>
             </label>
             <a v-if="viewSource(row.url)" class="text-btn" :href="viewSource(row.url)" target="_blank" rel="noopener noreferrer">回查来源<Glyph name="open"/></a>

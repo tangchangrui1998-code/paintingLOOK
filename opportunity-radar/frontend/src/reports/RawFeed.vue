@@ -20,7 +20,7 @@ function reset() {term.value=''; channel.value=''; days.value=90}
   <div class="feed">
     <div class="sources">
       <span v-for="s in data.sources" :key="s.source" :title="s.detail">
-        <i class="dot" :class="{bad:!s.ok}"/>{{s.source}} · {{s.ok ? '新增 '+s.added : '采集失败'}} · {{localTime(s.started)}}
+        <i class="dot" :class="{bad:!s.ok}"/>{{s.source}} · {{s.ok ? '上次采集新增 '+s.added : '采集异常'}} · {{localTime(s.started)}}
       </span>
     </div>
     <p v-for="s in data.sources.filter(s=>!s.ok||s.detail.includes('截断'))" :key="s.source" class="error">{{s.source}} · {{s.detail}}</p>

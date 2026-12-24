@@ -9,6 +9,7 @@ export const actions = {
 } as const
 
 export type Stage = keyof typeof stages
+export type TaskRequest = { action: 'collect'; domain: string } | { action: 'analyze' }
 export type Review = { stage: Stage; note: string; revision: number }
 export type Run = {
   id: number
@@ -21,6 +22,7 @@ export type Run = {
 
 export interface Observation {
   domain?: string
+  domain_source?: 'manual' | 'auto'
   intro_zh?: string
   intro_source?: string
   id: number
@@ -44,6 +46,8 @@ export interface Observation {
 }
 
 export interface Status {
+  focus_domain?: string
+  domain_counts?: Record<string,number>
   today: string
   running: boolean
   ai: {
@@ -77,7 +81,8 @@ export interface Filters {
   size: number
 }
 
-export type Results = {items: Observation[]; total: number; sources: string[]; domains?: string[]}
+export type Results = {items: Observation[]; total: number; sources: string[]; domains?: string[]
+  domain_counts?: Record<string,number>; stage_counts?: Status['counts']}
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -108,16 +113,18 @@ export const api = {
   replySummary: () => request<import('./engagement/inbox').Summary>('replies/summary'),
   replies: () => request<import('./engagement/inbox').Inbox>('replies'),
   updateReplies: (change: import('./engagement/inbox').Change) => post<import('./engagement/inbox').Inbox>('replies',change),
-  workspace: () => request<import('./workspace').WorkspaceData>('workspace'),
+  workspace: (domain: string) => request<import('./workspace').WorkspaceData>('workspace?domain=' + encodeURIComponent(domain)),
   status: () => request<Status>('status'),
   runs: () => request<{items: Run[]}>('runs'),
-  start: (action: 'collect' | 'analyze') => post<unknown>('run', {action}),
+  start: (task: TaskRequest) => post<unknown>('run', task),
   observations: (filters: Filters, signal: AbortSignal) => {
     const query = new URLSearchParams()
     for (const [name, value] of Object.entries(filters)) query.set(name, String(value))
     return request<Results>('observations?' + query, {signal})
   },
   observation: (id: number) => request<Observation>(`observations/${id}`),
+  classify: (id: number, domain: string, revision: number) =>
+    post<Observation>(`observations/${id}/domain`, {domain, revision}),
   review: (id: number, {stage, note, revision}: Review) =>
     post<Observation>(`observations/${id}/review`, {stage, note, revision}),
 }

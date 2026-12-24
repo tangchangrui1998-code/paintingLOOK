@@ -7,6 +7,7 @@ import sys
 from . import watches
 from .common import ROOT, TZ, write
 from .reports.outreach import identify
+from .store.categories import DOMAINS
 
 FILE = "data/outreach-picks.json"
 
@@ -20,8 +21,11 @@ def _target(url):
 
 
 def _pick(item, now):
-    if not isinstance(item, dict) or set(item) != {"target", "topic", "context", "draft", "checked_at"}:
+    if not isinstance(item, dict) or set(item) - {"domain"} != {"target", "topic", "context", "draft", "checked_at"}:
         raise ValueError("incomplete handoff")
+    domain = item.get("domain", "视频与剪辑")
+    if domain not in DOMAINS:
+        raise ValueError("unknown domain")
     post, target = _target(item["target"])
     checked = datetime.fromisoformat(item["checked_at"])
     if not checked.tzinfo or checked > now:
@@ -33,7 +37,7 @@ def _pick(item, now):
             re.search(r"@|https?://|www\.|[/\\](?:users|home|private)[/\\]|(?:\d[ -]?){10,}|(?:sk-|ghp_|github_pat_)\w{6,}",
                       " ".join((topic, context, draft)), re.I)):
         raise ValueError("unsafe draft")
-    return dict(post=post, target=target, topic=topic, context=context,
+    return dict(post=post, target=target, topic=topic, context=context, domain=domain,
                 draft=draft, checked_at=checked.astimezone(TZ).isoformat(timespec="seconds"))
 
 
@@ -75,7 +79,7 @@ def feed(root):
 
 def register(root, item):
     """Input has been verified by the human or Codex. Do not resolve untrusted URLs here."""
-    if not isinstance(item, dict) or set(item) != {"url", "target", "topic", "day"}:
+    if not isinstance(item, dict) or set(item) - {"domain"} != {"url", "target", "topic", "day"}:
         raise ValueError("confirmed target and own permalink required")
     post, target = _target(item["target"])
     url = watches.permalink(item["url"], post)
@@ -94,8 +98,11 @@ def register(root, item):
                                       url=url, note=item["topic"]))
             return thread["id"]
     until = datetime.now(TZ).date() + timedelta(days=7)
+    domain = item.get("domain")
+    if "domain" not in item:
+        domain = next((p["domain"] for p in feed(root)["picks"] if p["post"] == post), "未分类")
     data = watches.change(root, dict(action="add", url=url, topic=item["topic"], day=item["day"],
-                                     until=until.isoformat()), parent_url=target if post != target else "")
+                                     domain=domain, until=until.isoformat()), parent_url=target if post != target else "")
     return next(t["id"] for t in data["threads"] if t["comment_url"] == url)
 
 

@@ -2,14 +2,24 @@
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { aiLabels, api, explain, stages, type Filters, type Observation, type Results, type Status } from '../api'
 import { useReviews } from '../useReviews'
+import { domain } from '../domains'
 import EvidencePanel from './EvidencePanel.vue'
+import InlineTranslation from './InlineTranslation.vue'
 import Glyph from './Glyph.vue'
 
 const props = defineProps<{ status?: Status; refresh: number }>()
-const emit = defineEmits<{ saved: [] }>()
+const emit = defineEmits<{ saved: []; classified: [] }>()
 const tabs = { all: '全部', ...stages }
-const filters = reactive<Filters>({stage: 'all', ai: 'all', q: '', source: 'all', domain: 'all', page: 1, size: 30})
+const filters = reactive<Filters>({stage: 'all', ai: 'all', q: '', source: 'all', domain: domain.value, page: 1, size: 30})
 const results = ref<Results>({total: 0, items: [], sources: []})
+const counts = computed(() => results.value.stage_counts || (domain.value === 'all' ? props.status?.counts : undefined))
+watch(domain, value => {
+  filters.domain = value
+  pinned.value = undefined
+  detail.value = false
+  results.value = {total:0,items:[],sources:results.value.sources}
+  loading.value = true
+})
 const pages = computed(() => Math.max(1, Math.ceil(results.value.total / filters.size)))
 const selected = ref<number>()
 const pinned = ref<Observation>()
@@ -29,13 +39,14 @@ let controller: AbortController | undefined
 
 function reset() {
   filters.q = ''
-  filters.ai = filters.stage = filters.source = filters.domain = 'all'
+  filters.ai = filters.stage = filters.source = 'all'
+  domain.value = 'all'
 }
 
 function showReady() {
   backToList()
   filters.q = ''
-  filters.stage = filters.source = filters.domain = 'all'
+  filters.stage = filters.source = 'all'
   filters.page = 1
   filters.ai = 'ready'
 }
@@ -107,6 +118,28 @@ async function refreshDraft(id: number, open = false) {
   }
 }
 
+const classifying = ref(0)
+const classError = ref('')
+async function classify(item:Observation, target:string) {
+  if (classifying.value || saving.has(item.id)) return
+  classifying.value = item.id
+  classError.value = ''
+  try {
+    const updated = await api.classify(item.id, target, item.revision)
+    if (pinned.value?.id === item.id) pinned.value = updated
+    window.clearTimeout(toastTimer)
+    saved.value = (target ? '已归入' : '已恢复自动分类 · ') + updated.domain
+    toastTimer = window.setTimeout(() => { saved.value = '' }, 2800)
+    emit('classified')
+    await load()
+  } catch (cause) {
+    classError.value = explain(cause)
+    await load()
+  } finally {
+    classifying.value = 0
+  }
+}
+
 function select(id: number) {
   pinned.value = undefined
   selected.value = id
@@ -142,7 +175,7 @@ onUnmounted(() => {
       <div class="tabs" role="group" aria-label="我的审阅进度">
         <button v-for="(label, key) in tabs" :key="key" :aria-pressed="filters.stage === key"
                 @click="filters.stage=key">{{label}}
-          <small v-if="status">{{status.counts[key === 'all' ? 'total' : key].toLocaleString()}}</small>
+          <small v-if="counts">{{counts[key === 'all' ? 'total' : key].toLocaleString()}}</small>
         </button>
       </div>
       <div class="filters">
@@ -154,10 +187,6 @@ onUnmounted(() => {
           <option value="all">全部来源</option>
           <option v-for="source in results.sources" :key="source" :value="source">{{source}}</option>
         </select>
-        <select v-if="results.domains?.length" v-model="filters.domain" aria-label="所属领域" title="根据仓库简介、标题和摘录初步分类，可能有误">
-          <option value="all">全部领域</option>
-          <option v-for="domain in results.domains" :key="domain" :value="domain">{{domain}}</option>
-        </select>
         <select v-model="filters.ai" aria-label="初筛状态">
           <option value="all">全部初筛状态</option>
           <option v-for="(label, key) in aiLabels" :key="key" :value="key">{{label}}</option>
@@ -165,6 +194,7 @@ onUnmounted(() => {
       </div>
     </div>
     <div v-if="error" class="notice error" role="alert">{{error}}<button class="text-btn" @click="load()">重新加载</button></div>
+    <div v-if="classError" class="notice error" role="alert">{{classError}}<button class="text-btn" @click="classError=''">关闭</button></div>
     <div v-if="hiddenDrafts.length" class="notice">
       另有 {{hiddenDrafts.length}} 份草稿不在当前列表
       <button class="text-btn" @click="refreshDraft(hiddenDrafts[0], true)">找回草稿</button>
@@ -180,14 +210,15 @@ onUnmounted(() => {
           </div>
         </div>
         <div ref="list" class="list">
-          <button v-for="item in results.items" :key="item.id" class="observation"
-                  :aria-current="item.id === selected" @click="select(item.id)">
-            <span class="between"><b>{{item.source}}</b><time>{{item.date}}</time></span>
-            <span class="title">{{item.title}}</span>
-            <span v-if="item.intro_zh && item.intro_zh!==item.title" class="intro" :title="item.intro_zh">
-              <small v-if="item.intro_source && item.intro_source!=='待补充'">{{item.intro_source}} · </small>{{item.intro_zh}}
-            </span>
-            <span class="meta">
+          <div v-for="item in results.items" :key="item.id" class="entry" :class="{current:item.id === selected}">
+            <button class="observation" :aria-current="item.id === selected" @click="select(item.id)">
+              <span class="between"><b>{{item.source}}</b><time>{{item.date}}</time></span>
+              <span class="title">{{item.title}}</span>
+              <span v-if="item.intro_zh && item.intro_zh!==item.title" class="intro" :title="item.intro_zh">
+                <small v-if="item.intro_source && item.intro_source!=='待补充'">{{item.intro_source}} · </small>{{item.intro_zh}}
+              </span>
+            </button>
+            <div class="meta">
               <span :class="['badge', item.reviews.user?.stage || 'pending']">
                 {{ stages[item.reviews.user?.stage || 'pending'] }}
               </span>
@@ -196,8 +227,9 @@ onUnmounted(() => {
               <span v-else-if="drafts.has(item.id)" class="draft">{{saving.has(item.id) ? '保存中…' : '草稿'}}</span>
               <span v-else-if="item.ai_status === 'ready'" class="ok"><Glyph name="magic"/>已初筛</span>
               <span v-else-if="item.ai_status === 'failed'" class="error">初筛失败</span>
-            </span>
-          </button>
+              <InlineTranslation :item="item" compact/>
+            </div>
+          </div>
         </div>
       </section>
       <div class="selected">
@@ -210,7 +242,7 @@ onUnmounted(() => {
           </template>
         </div>
         <EvidencePanel :key="active.id" :item="active" :draft="drafts.get(active.id)" :error="errors.get(active.id)"
-          :saving="saving.has(active.id)" @save="save" @draft="edit"/>
+          :saving="saving.has(active.id)" :classifying="!!classifying" @classify="classify" @save="save" @draft="edit"/>
       </div>
     </div>
     <section v-else-if="!error" class="empty surface">
@@ -241,10 +273,12 @@ select{max-width:154px}
 .pager{padding:10px 12px 10px 18px}
 .pager > div{color:var(--mute);font-size:12px;gap:6px}
 .list{max-height:clamp(275px,100dvh - 296px,1100px);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--edge);scrollbar-width:thin;scrollbar-color:#ccdcd5 transparent}
-.observation{display:grid;gap:7px;width:100%;text-align:left;padding:14px 18px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
-.observation:last-child{border-bottom:0}
-.observation:hover{background:#f6faf9}
-.observation[aria-current=true]{background:#edf7f2;box-shadow:inset 3px 0 var(--green)}
+.entry{position:relative;padding:14px 18px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+.entry:last-child{border-bottom:0}
+.entry:hover{background:#f6faf9}
+.entry.current{background:#edf7f2;box-shadow:inset 3px 0 var(--green)}
+.observation{display:grid;gap:7px;width:100%;text-align:left;margin-bottom:7px}
+.observation::after{content:'';position:absolute;inset:0}
 .observation:focus-visible{outline-offset:-3px}
 .observation .between{font-size:12px;color:var(--green)}
 time{color:var(--mute);white-space:nowrap}
@@ -265,13 +299,13 @@ time{color:var(--mute);white-space:nowrap}
 }
 @media(min-width:741px) and (max-width:920px){
   .panes{grid-template-columns:minmax(242px,36%) minmax(0,1fr);gap:12px}
-  .observation,.pager{padding-inline:12px}
+  .entry,.pager{padding-inline:12px}
 }
 @media(max-width:740px){
   .panes{display:block}
   .queue{position:static}
   .list{max-height:max(380px,100dvh - 360px)}
-  .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px}
+  .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:6px}
   .search{grid-column:1/-1}
   select{max-width:100%;width:100%;padding-inline:5px}
   .search input{flex:1}
@@ -285,7 +319,7 @@ time{color:var(--mute);white-space:nowrap}
 }
 @media(max-width:380px){
   .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .search{grid-column:auto;padding-inline:6px;gap:4px}
+  .search{padding-inline:6px;gap:4px}
   .search input{width:100%}
 }
 @media(max-width:580px){

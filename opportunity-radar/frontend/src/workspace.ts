@@ -21,6 +21,7 @@ export interface Publication {
 }
 
 export interface WorkspaceData extends MarketData, Omit<Dataset, 'leads' | 'today'> {
+  experiment_domains?: Record<string,string>
   generated: string
   leads: (Lead & {published:string; source:string})[]
   reviews: Daily[]

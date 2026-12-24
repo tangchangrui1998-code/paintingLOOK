@@ -34,7 +34,9 @@
 
 - `/app/` 中的主导航只挂载一次。子页面使用 URL 片段，日报日期、需求类别和付费口径可作为片段参数。侧栏高亮跟随父菜单，移动端抽屉关闭后将焦点还给导航按钮。
 - 审阅中心读取 `GET /api/observations` 及单条详情，向 `POST /api/observations/{id}/review` 提交原文版本和意见。运行记录使用 `GET /api/runs`。所有模块共享 `GET /api/status` 和 `POST /api/run`。
-- 审阅列表支持同时传入 source 和 domain，先筛选再分页。[categories.py](backend/store/categories.py) 根据本机现有材料给出领域、中文简介和来源。它不改原始观察或触发模型。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。
+- 审阅列表支持同时传入 source 和 domain，先筛选再分页。observation_domains 通过稳定的观察编号关联自动和手动分类，分类变更独立于内容版本与审阅记录。向 `POST /api/observations/{id}/domain` 传 domain 和 revision，空字符串清除手动指定，版本过期返回 409。状态接口的 domain_counts 是全库统计，队列 stage_counts 按当前领域计算。
+- `GET /api/status` 的 focus_domain 来自本机 `data/focus.json`。工作台向 `POST /api/run` 发送 `{"action":"collect","domain":"文档与数据"}` 时，指定领域仅用于这次采集和随后的初筛。允许七个采集领域及 `all`。未传 domain 时按本机关注范围运行，单独的 analyze 不接收 domain。采集器按固定词表缩小查询，初筛候选与失败重试复用审阅库的有效分类，在批量上限前筛选。页面切换领域不写本机配置，离线索引仍包含所有领域。
+- `GET /api/workspace?domain=领域名` 按来源和主题筛选。顶层明确标注 domain 且所有条目都属于该领域的日报保留全文，其他日报显示本领域摘录，周报正文保留在全部领域。显式请求 domain=all 时还会提供实验来源默认领域。无参数接口保留旧快照格式。领域覆盖、实验标签及个人讨论不进入镜像。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。
 - `GET /api/repo-cases` 读取本机开源案例。对应 POST 只接受数字仓库 ID 和 flag、unflag、request、cancel 操作。新收藏从最近公开样本取值。Codex 通过 [repo_cases.py](backend/repo_cases.py) 查看队列并在查证后写入案例。
 - `GET /api/outreach` 从本机清单中过滤超时和已有跟踪的讨论，并提供原帖、目标与跟踪编号的映射。待回复清单按核对时间保留 24 小时。由 [handoff.py](backend/handoff.py) 负责写入待回复清单及登记核实后的本人评论。不会解析短链、登录或代发。两份清单均独立于日报和镜像。
 - `GET /api/workspace` 从现有资料、SQLite 近 90 天原始线索和快照组成研究数据。首次访问相关模块时读取，任务完成后更新，失败时保留已载入内容并提供重试。与离线导出共享取数逻辑，读取不会重新采集、渲染或发布。实验和匿名跟进笔记只依赖浏览器存储，单独打开无需读取研究资料。

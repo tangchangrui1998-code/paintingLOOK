@@ -1,15 +1,17 @@
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api, explain } from '../api'
+import { inScope } from '../domains'
 
 export type CaseAction = 'flag' | 'unflag' | 'request' | 'cancel'
 type Study = { date:string; product:string; design:string; distribution:string; monetization:string;
   limits:string; test:string; urls:string[] }
-export type RepoCase = { id:number; name:string; intro:string; day:string; flagged:boolean;
+export type RepoCase = { id:number; name:string; intro:string; day:string; flagged:boolean; domain?:string;
   requested:string; study:Study|null }
 export type CaseFeed = {items:RepoCase[]}
 
 // Unlike browser-only experiment notes, these flags must be visible to the local daily review.
 const items = shallowRef<RepoCase[]>([])
+const scoped = computed(()=>items.value.filter(item=>inScope(item.domain)))
 const byId = computed(()=>new Map(items.value.map(item=>[item.id,item])))
 const error = ref('')
 const ready = ref(false)
@@ -54,7 +56,7 @@ export function useCases(){
   onActivated(enter)
   onDeactivated(leave)
   onUnmounted(leave)
-  return { items, byId, ready, error, busy, refresh }
+  return { items:scoped, byId, ready, error, busy, refresh }
 }
 export const caseBusy = busy
 export const caseIndex = byId

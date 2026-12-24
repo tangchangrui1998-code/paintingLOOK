@@ -5,6 +5,14 @@ CREATE TABLE IF NOT EXISTS observations (
     revision INTEGER NOT NULL CHECK(revision > 0)
 );
 
+-- Classifications follow the stable observation, never an individual version.
+-- NULL means there is no manual override. An explicit 未分类 is a valid override.
+CREATE TABLE IF NOT EXISTS observation_domains (
+    item_id INTEGER PRIMARY KEY REFERENCES observations(id),
+    automatic TEXT NOT NULL,
+    manual TEXT
+);
+
 -- Immutable content versions. A new version invalidates only the machine draft.
 CREATE TABLE IF NOT EXISTS observation_evidence (
     item_id INTEGER NOT NULL REFERENCES observations(id),

@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { api, ApiError, explain, type Status } from './api'
+import { api, ApiError, explain, type Status, type TaskRequest } from './api'
 
 /** One task monitor survives section changes. Only job changes invalidate the research library. */
 export function useTasks() {
@@ -38,12 +38,12 @@ export function useTasks() {
       if (current === requestNumber) error.value = explain(cause)
     }
   }
-  async function run(action: 'collect' | 'analyze') {
-    if (!status.value || error.value || busy.value || outdated.value || (action === 'analyze' && !canAnalyze.value)) return
+  async function run(task: TaskRequest) {
+    if (!status.value || error.value || busy.value || outdated.value || (task.action === 'analyze' && !canAnalyze.value)) return
     starting.value = true
     taskError.value = ''
     try {
-      await api.start(action)
+      await api.start(task)
       await loadStatus(true)
     } catch (cause) {
       // A conflict or rate limit does not mean the service is offline.

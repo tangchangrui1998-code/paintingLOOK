@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { domain } from '../domains'
 import type { WorkspaceData } from '../workspace'
 import { within } from '../market/types'
 import SignalChart from '../market/SignalChart.vue'
@@ -21,7 +22,7 @@ const earlier = computed(() => props.data.needs.filter(n => within(n.date, props
         <details v-for="([day, text], i) in data.weekly" :key="day" :open="i===0">
           <summary>{{day}} 周分析</summary><p>{{text}}</p>
         </details>
-        <p v-if="!data.weekly.length" class="muted">尚无归档周报</p>
+        <p v-if="!data.weekly.length" class="muted">{{domain==='all'?'尚无归档周报':'切换到「全部领域」查看综合周报。'}}</p>
       </section>
     </div>
     <h2>本周需求证据</h2>

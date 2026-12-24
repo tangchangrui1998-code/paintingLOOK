@@ -6,6 +6,7 @@ import json
 import re
 from urllib.parse import urlencode
 
+from .domain_queries import selected
 from .sources import fetch
 
 API = "https://api.github.com"
@@ -71,10 +72,16 @@ def read(path, default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
 
-def search(pool, day, get):
+def search(pool, day, get, domain="all"):
     label, stars, sort, size = pool
     q = f'created:{day-timedelta(days=29)}..{day} stars:{stars} fork:false archived:false is:public'
+    if domain != 'all':
+        term = 'video OR ComfyUI OR ffmpeg' if domain == '视频与剪辑' else selected(domain)[0].issue
+        q = f'{term} in:name,description {q}'
     result = get(API+'/search/repositories?'+urlencode(dict(q=q,sort=sort,order='desc',per_page=size)))
+    if (domain != 'all' and not result['items'] and result.get('total_count') == 0
+            and result.get('incomplete_results') is False):
+        return []
     if not result['items'] or result.get('incomplete_results'):
         raise ValueError('empty or incomplete search')
     records = []
@@ -97,23 +104,28 @@ def latest(folder, day):
                  if p.stem <= str(day)), {})
 
 
-def capture(root, now, write, get=fetch):
+def capture(root, now, write, get=fetch, *, domain="all"):
     """One file per Beijing day. Carry stale pools with their original dates."""
     day = now.astimezone(BJ).date()
     folder = root/'data/scout'
-    previous = latest(folder, day).get('repos', [])
+    path = folder/f'{day}.json'
+    today = read(path, {})
+    snapshot = today or latest(folder, day)
+    previous = snapshot.get('repos', [])
     previous_by_id = {row['id']:row for row in previous}
+    prior_scopes = snapshot.get('scope_ids', {})
+    previous_ids = set(prior_scopes.get(domain, ())) if prior_scopes else set(previous_by_id)
     problems, fresh, stale = [], {}, {}
     watch = read(root/'intel/watch.json', [])
     with ThreadPoolExecutor(max_workers=4) as workers:
-        queries = [(pool[0],workers.submit(search,pool,day,get)) for pool in POOLS]
+        queries = [(pool[0],workers.submit(search,pool,day,get,domain)) for pool in POOLS]
         for label,query in queries:
             try:
                 for row in query.result():
                     fresh[row['id']] = row
             except Exception as exc:
                 problems.append(label+' · '+type(exc).__name__)
-                stale.update({r['id']:r for r in previous if r['pool']==label})
+                stale.update({r['id']:r for r in previous if r['pool']==label and r['id'] in previous_ids})
         # Two watchlist slots and two rotating slots per pool. Cap anonymous API use.
         targets = [r for r in fresh.values() if r['name'] in watch][:2]
         for label,*_ in POOLS:
@@ -132,8 +144,17 @@ def capture(root, now, write, get=fetch):
         if old and 'sample' not in row:
             row['sample'] = old
     if fresh:
-        records = list({**stale,**fresh}.values())
-        write(folder/f'{day}.json',json.dumps(dict(repos=records), ensure_ascii=False))
+        # Replace only this query's sample. A second domain must not displace
+        # the morning run, or count a shared repository twice.
+        scopes = today.get('scope_ids', {})
+        if today and not scopes:
+            scopes['all'] = list(previous_by_id)
+        batch = {**stale, **fresh}
+        scopes[domain] = list(batch)
+        retained = {key:previous_by_id[key] for name, ids in scopes.items()
+                    if name != domain for key in ids if key in previous_by_id}
+        records = list({**retained, **batch}.values())
+        write(path, json.dumps(dict(repos=records, scope_ids=scopes), ensure_ascii=False))
     status = dict(attempt=now.astimezone(BJ).isoformat(timespec='minutes'), problems=problems,
                   sampled=len(fresh), checked=sum('sample' in r and r['sample']['day']==str(day)
                                                    for r in fresh.values()))

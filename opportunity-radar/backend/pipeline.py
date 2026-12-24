@@ -4,6 +4,7 @@ import threading
 
 from . import ai, config, database, store
 from .collectors import feeds, scout
+from .collectors.domain_queries import COLLECTION_DOMAINS, focus
 from .common import ROOT, TZ, UTC, check_url, run_lock, stamp
 from .reports import intel, snapshot
 
@@ -20,13 +21,17 @@ def runs(db, limit=40):
 
 
 def status(db, root=ROOT):
+    try:
+        domain = focus(root)
+    except (ValueError, OSError, RecursionError):
+        domain = "invalid"
     recent = runs(db, 1)
     sources = [dict(row) for row in db.execute("""
         SELECT source,started,ok,added FROM runs WHERE id IN (
           SELECT max(id) FROM runs GROUP BY source) ORDER BY source""")]
     for source in sources:
         source["ok"] = bool(source["ok"])
-    return dict(today=datetime.now(TZ).date().isoformat(),
+    return dict(today=datetime.now(TZ).date().isoformat(), focus_domain=domain,
                 ai=config.load_provider(root).public(),
                 counts=store.counts(db), sources=sources,
                 running=bool(recent and recent[0]["status"] == "running"),
@@ -50,20 +55,20 @@ def _index(db, root, now, finalize):
     return added
 
 
-def _collect(db, root, days):
+def _collect(db, root, days, domain):
     before = db.execute("SELECT coalesce(max(id),0) FROM runs").fetchone()[0]
-    feeds.collect(db, datetime.now(UTC), days)
-    discovery = feeds.refresh_scout(datetime.now(UTC), root)
+    feeds.collect(db, datetime.now(UTC), days, domain=domain)
+    discovery = feeds.refresh_scout(datetime.now(UTC), root, domain=domain)
     rows = db.execute("SELECT source,ok,added FROM runs WHERE id>?", (before,)).fetchall()
     return dict(added=sum(r["added"] for r in rows), discovery=discovery,
                 failed=[r["source"] for r in rows if not r["ok"]])
 
 
-def _analyze(db, limit, job_id, provider):
+def _analyze(db, limit, job_id, provider, domain, root):
     """Never let the adapter see saved notes, outbound links or private ledger data."""
     ready = failed = 0
     stop = ""
-    for item in store.claim_candidates(db, limit):
+    for item in store.claim_candidates(db, limit, domain=domain, root=root):
         fields = {k: item[k] for k in ("source", "kind", "title", "excerpt")}
         try:
             result = ai.analyze(fields, provider=provider)
@@ -82,10 +87,15 @@ def _analyze(db, limit, job_id, provider):
     return f"初筛完成 {ready} 条，失败 {failed} 条{stop}", bool(failed)
 
 
-def _work(db, job_id, root, action, days, limit, use_ai, indexed):
+def _work(db, job_id, root, action, days, limit, use_ai, indexed, domain):
     result, parts, partial = {}, [], False
+    if action in ("collect", "analyze"):
+        # A workbench selection belongs to this run only, including its AI batch.
+        if domain is None:
+            domain = focus(root)
+        parts.append("全部领域" if domain == "all" else domain)
     if action == "collect":
-        result = _collect(db, root, days)
+        result = _collect(db, root, days, domain)
         parts.append(f"新增原始线索 {result['added']} 条")
         sample = result["discovery"]
         parts.append(f"仓库采样 {sample['sampled']} 个，抽查 {sample['checked']} 个")
@@ -109,7 +119,7 @@ def _work(db, job_id, root, action, days, limit, use_ai, indexed):
             parts.append("模型初筛未启用，保留待初筛资料")
             partial |= action == "analyze"
         else:
-            note, failures = _analyze(db, limit, job_id, provider)
+            note, failures = _analyze(db, limit, job_id, provider, domain, root)
             parts.append(note)
             partial |= failures
 
@@ -117,10 +127,13 @@ def _work(db, job_id, root, action, days, limit, use_ai, indexed):
     return result
 
 
-def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None, indexed=None):
+def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None, indexed=None,
+            domain=None):
     """Persist each phase independently. No DB transaction spans a network request."""
     if action not in ("collect", "analyze", "index", "render"):
         raise ValueError("unknown action")
+    if domain is not None and (action != "collect" or domain not in COLLECTION_DOMAINS):
+        raise ValueError("invalid collection domain")
     if not (1 <= days <= 14 and 1 <= limit <= 2000):
         raise ValueError("invalid range")
     with run_lock(root):
@@ -134,7 +147,7 @@ def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None
             if started:
                 started(job_id)
             try:
-                result = _work(db, job_id, root, action, days, limit, use_ai, indexed)
+                result = _work(db, job_id, root, action, days, limit, use_ai, indexed, domain)
             except BaseException as exc:
                 db.rollback()
                 with db:
@@ -147,7 +160,7 @@ def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None
             return result
 
 
-def start(action, root=ROOT, *, wait_for_index=False):
+def start(action, root=ROOT, *, wait_for_index=False, domain=None):
     """Wait only for the lock and durable receipt, never for external requests."""
     from concurrent.futures import Future
     if wait_for_index and action != "collect":
@@ -157,7 +170,7 @@ def start(action, root=ROOT, *, wait_for_index=False):
 
     def worker():
         try:
-            execute(action, root, started=accepted.set_result,
+            execute(action, root, domain=domain, started=accepted.set_result,
                     indexed=indexed.set_result if indexed else None)
         except Exception as exc:
             if not accepted.done():

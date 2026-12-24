@@ -23,7 +23,7 @@ class RevisionConflict(Exception):
     """The evidence changed between reading the item and submitting a decision."""
 
 
-def migrate(db):
+def migrate(db, *, root=None):
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
@@ -33,7 +33,19 @@ def migrate(db):
     if columns and not {"revision", "user_revision", "codex_revision"} <= columns:
         schema = "DROP VIEW IF EXISTS observation_current;\n" + schema
     with db:
-        db.executescript("BEGIN;\n" + schema + "\nCOMMIT;")
+        db.executescript("BEGIN;\n" + schema)
+        # Backfill the latest version exactly once, including observations which
+        # are no longer present in the current feeds. Roll back DDL on failure.
+        summaries = categories.descriptions(root)
+        missing = db.execute("""
+            SELECT o.id, o.identity, e.title, e.excerpt, e.url
+            FROM observations o JOIN observation_evidence e
+              ON e.item_id=o.id AND e.revision=o.revision
+            WHERE NOT EXISTS (SELECT 1 FROM observation_domains d WHERE d.item_id=o.id)
+        """)
+        db.executemany("INSERT INTO observation_domains(item_id, automatic) VALUES (?,?)",
+                       ((r["id"], categories.automatic(summaries.get(r["identity"], ""),
+                                                       r["title"], r["excerpt"], r["url"])) for r in missing))
 
 
 def _eligible(item):
@@ -63,15 +75,27 @@ def sync(db, ledger, discovery):
                 result = db.execute("INSERT INTO observations(identity,revision) VALUES (?,1)", (item.identity,))
                 item_id, revision = result.lastrowid, 1
                 added += 1
+                changed = True
             else:
                 # Scouting dates track the sampling day, not publication. A
                 # missing feed can leave only an older repository snapshot.
                 repository = item.kind == "开源仓库"
                 if repository and item.date < previous["date"]:
                     continue
-                if previous[3:] == content and (repository or item.date == previous["date"]):
-                    continue
-                item_id, revision = previous["id"], previous["revision"] + 1
+                changed = previous[3:] != content or (not repository and item.date != previous["date"])
+                item_id = previous["id"]
+            # A revised Chinese introduction or classifier may change only the
+            # automatic classification. Never enqueue new analysis for that.
+            automatic = categories.automatic(item.domain_hint, item.title, item.excerpt, item.url)
+            db.execute("""
+                INSERT INTO observation_domains(item_id, automatic) VALUES (?, ?)
+                ON CONFLICT(item_id) DO UPDATE SET automatic=excluded.automatic
+                WHERE automatic<>excluded.automatic
+            """, (item_id, automatic))
+            if not changed:
+                continue
+            if previous is not None:
+                revision = previous["revision"] + 1
                 db.execute("UPDATE observations SET revision=? WHERE id=?", (revision, item_id))
             db.execute("""
                 INSERT INTO observation_evidence
@@ -81,16 +105,20 @@ def sync(db, ledger, discovery):
     return added
 
 
-def counts(db):
+def _stats(rows):
     stats = dict.fromkeys(("total", *STAGES, "ready", "failed"), 0)
-    for stage, ai_status, n in db.execute("""
-        SELECT stage, ai_status, count(*) FROM observation_current GROUP BY stage, ai_status
-    """):
+    for stage, ai_status, n in rows:
         stats["total"] += n
         stats[stage] += n
         if ai_status in ("ready", "failed"):
             stats[ai_status] += n
     return stats
+
+
+def counts(db):
+    return _stats(db.execute("""
+        SELECT stage, ai_status, count(*) FROM observation_current GROUP BY stage, ai_status
+    """))
 
 
 def _item(row):
@@ -109,14 +137,71 @@ def _positive(value, maximum=2**63 - 1):
     return value
 
 
-_REVIEW_ROWS = " FROM observation_current JOIN (SELECT id,identity FROM observations) USING(id)"
+def _assignments(db, summaries):
+    # Newly curated Chinese descriptions can appear between index runs. Keep
+    # the read path read-only, and keep manual assignments above both sources.
+    auto = "d.automatic"
+    if summaries:
+        hints = {key: categories.classify(text, "", "")[0] for key, text in summaries.items()}
+        db.create_function("radar_hint", 1, hints.get)
+        auto = "NULLIF(radar_hint(o.identity), '未分类'), d.automatic"
+    return f"""
+        SELECT o.id, o.identity, COALESCE(d.manual, {auto}) AS domain,
+               CASE WHEN d.manual IS NULL THEN 'auto' ELSE 'manual' END AS domain_source
+        FROM observations o JOIN observation_domains d ON d.item_id=o.id
+    """
+
+
+def _review_rows(db, summaries):
+    return " FROM observation_current JOIN (" + _assignments(db, summaries) + ") USING(id)"
+
+
+def domains_by_url(db, *, root=None):
+    """Shared evidence URLs prefer manual, then classified, then newer entries."""
+    assignments = _assignments(db, categories.descriptions(root))
+    return dict(db.execute(f"""
+        SELECT e.url, domain FROM ({assignments}) a
+        JOIN observations o ON o.id=a.id
+        JOIN observation_evidence e ON e.item_id=o.id AND e.revision=o.revision
+        ORDER BY domain_source='manual', domain<>'未分类', e.date, o.id
+    """))
+
+
+def domain_counts(db, *, root=None):
+    assignments = _assignments(db, categories.descriptions(root))
+    result = dict.fromkeys(categories.DOMAINS, 0)
+    result.update(db.execute(f"SELECT domain, count(*) FROM ({assignments}) GROUP BY domain"))
+    return result
+
+
+def _describe(row, summaries):
+    result = categories.describe(_item(row), summaries.get(row["identity"], ""))
+    result.update(domain=row["domain"], domain_source=row["domain_source"])
+    return result
 
 
 def get_item(db, item_id, *, root=None):
-    row = db.execute("SELECT *" + _REVIEW_ROWS + " WHERE id=?", (_positive(item_id),)).fetchone()
+    summaries = categories.descriptions(root)
+    row = db.execute("SELECT *" + _review_rows(db, summaries) + " WHERE id=?", (_positive(item_id),)).fetchone()
     if row is None:
         return None
-    return categories.describe(_item(row), categories.descriptions(root).get(row["identity"], ""))
+    return _describe(row, summaries)
+
+
+def set_domain(db, item_id, domain, revision, *, root=None):
+    """Set or clear the override only if the displayed evidence is still current."""
+    if domain not in ("", *categories.DOMAINS):
+        raise ValueError("invalid domain")
+    with db:
+        result = db.execute("""
+            UPDATE observation_domains SET manual=?
+            WHERE item_id=(SELECT id FROM observations WHERE id=? AND revision=?)
+        """, (domain or None, _positive(item_id), _positive(revision)))
+        if not result.rowcount:
+            if db.execute("SELECT 1 FROM observations WHERE id=?", (item_id,)).fetchone():
+                raise RevisionConflict("observation changed since it was opened")
+            raise LookupError("unknown observation")
+        return get_item(db, item_id, root=root)
 
 
 def history(db, item_id):
@@ -152,21 +237,16 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
     if domain not in ("all", *categories.DOMAINS):
         raise ValueError("invalid domain")
     summaries = categories.descriptions(root)
+    review_rows = _review_rows(db, summaries)
     conditions, values = [], []
     if unreviewed_by is not None:
         if unreviewed_by not in REVIEWERS:
             raise ValueError("invalid reviewer")
         conditions.append(unreviewed_by + "_revision IS NOT revision")
-    for column, value in (("stage", stage), ("source", source), ("ai_status", ai)):
+    for column, value in (("stage", stage), ("source", source), ("ai_status", ai), ("domain", domain)):
         if value != "all":
             conditions.append(column + "=?")
             values.append(value)
-    if domain != "all":
-        # Apply the same local rules to the whole selection before counting and paging.
-        db.create_function("radar_domain", 3, lambda identity, title, excerpt:
-                           categories.classify(summaries.get(identity, ""), title, excerpt)[0])
-        conditions.append("radar_domain(identity,title,excerpt)=?")
-        values.append(domain)
     if q.strip():
         # Literal text search: '%' and '_' do not act as wildcard operators.
         db.create_function("radar_intro", 1, lambda identity: summaries.get(identity, ""))
@@ -178,12 +258,18 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
         """)
         values.append(q.strip())
     where = " WHERE " + " AND ".join(conditions) if conditions else ""
-    total = db.execute("SELECT count(*)" + _REVIEW_ROWS + where, values).fetchone()[0]
-    rows = db.execute("SELECT *" + _REVIEW_ROWS + where +
+    groups = db.execute("SELECT domain, stage, ai_status, count(*)" + review_rows +
+                        " GROUP BY domain, stage, ai_status").fetchall()
+    totals = dict.fromkeys(categories.DOMAINS, 0)
+    for group, _, _, n in groups:
+        totals[group] += n
+    stages = _stats(r[1:] for r in groups if domain == "all" or r["domain"] == domain)
+    total = db.execute("SELECT count(*)" + review_rows + where, values).fetchone()[0]
+    rows = db.execute("SELECT *" + review_rows + where +
                       " ORDER BY date DESC,id DESC LIMIT ? OFFSET ?", (*values, size, (page - 1) * size))
     sources = db.execute("SELECT DISTINCT source FROM observation_current ORDER BY source")
-    return {"total": total, "domains": list(categories.DOMAINS),
-            "items": [categories.describe(_item(r), summaries.get(r["identity"], "")) for r in rows],
+    return {"total": total, "domains": list(categories.DOMAINS), "domain_counts": totals, "stage_counts": stages,
+            "items": [_describe(r, summaries) for r in rows],
             "sources": [s[0] for s in sources]}
 
 
@@ -208,19 +294,23 @@ def review(db, item_id, reviewer, stage, note, revision=None, *, root=None):
         return get_item(db, item_id, root=root)
 
 
-def claim_candidates(db, limit):
+def claim_candidates(db, limit, *, domain="all", root=None):
     """Prefer new material. Reserve one slot in larger batches for overdue retries."""
     _positive(limit, 2000)
     cutoff = stamp(datetime.now(UTC) - timedelta(days=1))
-    pending = db.execute("""
-        SELECT * FROM observation_current WHERE ai_status='pending'
+    rows, clause, args = " FROM observation_current", "", ()
+    if domain != "all":
+        rows = _review_rows(db, categories.descriptions(root))
+        clause, args = " AND domain=?", (domain,)
+    pending = db.execute(f"""
+        SELECT *{rows} WHERE ai_status='pending'{clause}
         ORDER BY date DESC,id DESC LIMIT ?
-    """, (limit,)).fetchall()
+    """, (*args, limit)).fetchall()
     retry_slots = max(int(limit > 1), limit - len(pending))
-    retries = db.execute("""
-        SELECT * FROM observation_current WHERE ai_status='failed' AND analyzed_at<=?
+    retries = db.execute(f"""
+        SELECT *{rows} WHERE ai_status='failed' AND analyzed_at<=?{clause}
         ORDER BY analyzed_at,id LIMIT ?
-    """, (cutoff, retry_slots)).fetchall()
+    """, (cutoff, *args, retry_slots)).fetchall()
     return [_item(r) for r in pending[:limit - len(retries)] + retries]
 
 

@@ -13,7 +13,7 @@ from backend.collectors import feeds
 from backend.common import run_lock, stamp
 
 
-def fake_feed(since):
+def fake_feed(since, *, domain):
     return [
         (f"https://github.com/test/project/issues/{i}", stamp(since + timedelta(days=1)),
          "batch exports " + str(i), "two clips were missing", "open")
@@ -51,6 +51,47 @@ class Fixture(unittest.TestCase):
 
 
 class PipelineTest(Fixture):
+    def test_personal_focus_applies_to_collection_and_separate_analysis(self):
+        self.enable_fixture()
+        path = self.root / "data/focus.json"
+        path.parent.mkdir()
+        path.write_text('{"domain":"视频与剪辑"}')
+        def mixed(since, *, domain):
+            self.assertEqual(domain, "视频与剪辑")
+            rows, note = fake_feed(since, domain=domain)
+            rows[1] = (*rows[1][:2], "PDF export", "spreadsheet", "open")
+            return rows, note
+        with patch.object(feeds, "SOURCES", {"GitHub": mixed}):
+            result = self.run_job()
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(feeds.refresh_scout.call_args.kwargs["domain"], "视频与剪辑")
+        self.assertIn("视频与剪辑", result["summary"])
+        self.assertEqual(self.model.call_count, 1)
+        self.assertNotIn("PDF", self.model.call_args.args[0]["title"])
+        self.run_job("analyze")
+        self.assertEqual(self.model.call_count, 1)
+        with database.session(self.root) as db:
+            self.assertEqual(pipeline.status(db, self.root)["focus_domain"], "视频与剪辑")
+        path.write_text('{"domain":"all"}')
+        self.run_job("analyze")
+        self.assertEqual(self.model.call_count, 2)
+        self.assertEqual(self.model.call_args.args[0]["title"], "PDF export")
+
+    def test_invalid_focus_cannot_expand_a_job(self):
+        self.enable_fixture()
+        path = self.root / "data/focus.json"
+        path.parent.mkdir()
+        for text in ("{", "null", '{"domain":"unknown"}', '{"domain":"未分类"}'):
+            path.write_text(text)
+            with self.assertRaises(ValueError):
+                self.run_job()
+        self.model.assert_not_called()
+        feeds.refresh_scout.assert_not_called()
+        self.run_job("index")
+        with database.session(self.root) as db:
+            self.assertEqual(pipeline.status(db, self.root)["focus_domain"], "invalid")
+            self.assertEqual(db.execute("SELECT count(*) FROM runs").fetchone()[0], 0)
+
     def test_automatic_backup_and_repeated_index(self):
         folder = self.root / "data"
         folder.mkdir()
@@ -130,7 +171,7 @@ class PipelineTest(Fixture):
             self.assertIsNotNone(last["finished"])
 
     def test_partial_source(self):
-        def fail(_):
+        def fail(_, *, domain):
             raise TimeoutError("untrusted content")
         with patch.object(feeds, "SOURCES", {"GitHub": fake_feed, "test": fail}):
             result = self.run_job()

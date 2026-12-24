@@ -2,7 +2,7 @@
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue'
 import Glyph from '../components/Glyph.vue'
 import SaveExperiment from '../discovery/SaveExperiment.vue'
-import { experiments } from '../discovery/experiments'
+import { scopeExperiments as experiments } from '../discovery/experiments'
 import { bjTime } from '../engagement/shared'
 import { sourceUrl } from '../market/types'
 import type { WorkspaceData } from '../workspace'

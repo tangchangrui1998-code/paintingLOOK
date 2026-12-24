@@ -1,14 +1,50 @@
-"""Local HTTP contract over a real loopback socket and disposable SQLite database."""
+"""Local HTTP contracts using in-memory requests or a disposable loopback server."""
 from contextlib import closing
+from email.message import Message
 from http.client import HTTPConnection
+from io import BytesIO
 import json
 from threading import Event, Thread
 from time import monotonic, sleep
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch, sentinel
 
 from backend import database, pipeline, store
 from backend.common import run_lock
+from backend.web import api
 from backend.web.server import Dashboard, ThreadingHTTPServer
 from tests.test_pipeline import EXTRACT, Fixture
+
+
+class RunContractTest(TestCase):
+    def post(self, **fields):
+        body = json.dumps(fields, ensure_ascii=False).encode()
+        headers = Message()
+        headers["Content-Type"] = "application/json"
+        headers["Content-Length"] = str(len(body))
+        request = SimpleNamespace(path="/api/run", rfile=BytesIO(body), headers=headers,
+                                  server=SimpleNamespace())
+        return api.post(request, sentinel.root)
+
+    def test_manual_collection_passes_one_off_domain_and_preserves_legacy_default(self):
+        for fields in ({"domain": "文档与数据"}, {"domain": "all"}, {}):
+            with self.subTest(fields=fields), patch.object(pipeline, "start", return_value=7) as start:
+                self.assertEqual(self.post(action="collect", **fields), (202, {"id": 7}))
+                start.assert_called_once()
+                self.assertEqual(start.call_args.args, ("collect", sentinel.root))
+                self.assertEqual(start.call_args.kwargs.get("domain"), fields.get("domain"))
+
+    def test_invalid_collection_scopes_never_start_a_task(self):
+        invalid = [dict(action="collect", domain=value)
+                   for value in (None, "", "未分类", "unknown", True, 1, ["all"], {})]
+        invalid.extend([dict(action="collect", domain="all", extra=True),
+                        dict(action="analyze", domain="视频与剪辑")])
+        with patch.object(pipeline, "start") as start, patch.object(api.ai, "configured", return_value=True):
+            for fields in invalid:
+                with self.subTest(fields=fields):
+                    self.assertEqual(self.post(**fields)[0], 400)
+            start.assert_not_called()
 
 
 class ApiTest(Fixture):

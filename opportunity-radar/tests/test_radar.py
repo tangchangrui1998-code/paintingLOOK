@@ -32,9 +32,9 @@ class RadarTest(unittest.TestCase):
                                               self.now+timedelta(minutes=1))]),(0,0))
 
     def test_partial_failure(self):
-        def failed(_):
+        def failed(_, *, domain):
             raise TimeoutError("test")
-        with patch.object(feeds,'SOURCES',{'GitHub':lambda _: ([self.row],'ok'),'Other':failed}):
+        with patch.object(feeds,'SOURCES',{'GitHub':lambda _, domain: ([self.row],'ok'),'Other':failed}):
             self.assertEqual(radar.collect(self.db,self.now,7),1)
         self.assertEqual(self.db.execute("SELECT count(*) FROM leads").fetchone()[0],1)
         self.assertEqual(self.db.execute("SELECT sum(ok) FROM runs").fetchone()[0],1)

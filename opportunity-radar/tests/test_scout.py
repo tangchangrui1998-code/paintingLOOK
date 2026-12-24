@@ -88,6 +88,20 @@ class Discovery(unittest.TestCase):
         self.assertEqual(len(list((self.root/'data/scout').glob('20*.json'))),3)
         self.assertEqual(self.load(DAY-timedelta(days=7))[0]['name'],'example/one')
 
+    def test_manual_scope_preserves_same_day_automatic_sample(self):
+        def capture(domain, now=NOW):
+            return scout.capture(self.root, now, radar.write, self.get, domain=domain)
+        capture('视频与剪辑')
+        self.pools['stars'] = [repo(3,'three')]
+        self.assertEqual(capture('文档与数据')['sampled'], 2)
+        self.assertCountEqual([r['id'] for r in self.load()], [1, 2, 3])
+        self.pools['stars'] = [repo(4,'four')]
+        capture('文档与数据')
+        self.assertCountEqual([r['id'] for r in self.load()], [1, 2, 4])
+        self.pools.pop('stars')
+        capture('视频与剪辑', NOW+timedelta(days=1))
+        self.assertCountEqual([r['id'] for r in self.load(DAY+timedelta(days=1))], [1, 2])
+
     def test_failure_preserves_dates_without_false_growth(self):
         self.run_capture(NOW-timedelta(days=2))
         old = self.pools.pop('stars')

@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import Glyph from '../components/Glyph.vue'
 import { addExperiment, savedLinks, storageError } from './experiments'
 
-const props = defineProps<{ title: string; url?: string; note?: string }>()
+const props = defineProps<{ title: string; url?: string; note?: string; domain?:string }>()
 const saved = computed(() => !!props.url && savedLinks.value.has(props.url))
 const failed = ref(false)
 function save() {
-  if (props.url) failed.value = !addExperiment(props.title, props.url, props.note)
+  if (props.url) failed.value = !addExperiment(props.title, props.url, props.note, props.domain)
 }
 </script>
 

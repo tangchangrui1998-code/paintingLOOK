@@ -1,9 +1,11 @@
 import { computed, readonly, ref } from 'vue'
+import { domain, experimentDomains, inScope } from '../domains'
 
 const key = 'radar.v1.experiments'
 export const phases = ['待调查', '验证中', '准备开发', '开发中', '推广中', '有成交', '已搁置'] as const
 type Phase = typeof phases[number]
 export interface Experiment {
+  domain?: string
   name: string
   url: string
   phase: Phase
@@ -17,6 +19,7 @@ export interface Experiment {
 const list = ref<Experiment[]>([])
 const message = ref('')
 export const experiments = readonly(list)
+export const scopeExperiments = computed(()=>experiments.value.filter(row=>inScope(row.domain)))
 export const storageError = readonly(message)
 export const savedLinks = computed(() => new Set(list.value.map(x => x.url)))
 export const jumpTo = ref('')
@@ -58,12 +61,18 @@ function persist(update: (rows: Experiment[]) => void) {
   }
 }
 
-export function addExperiment(name: string, url: string, trial = '') {
+export function addExperiment(name: string, url: string, trial = '', label?:string) {
+  const inferred = label || (domain.value !== 'all' ? domain.value :
+    experimentDomains.value[url] || experimentDomains.value[url.replace(/\/issues\/\d+\/?$/, '')])
   const ok = persist(rows => {
     const index = rows.findIndex(x => x.url === url)
-    rows.unshift(index < 0 ? { name, url, trial, phase: phases[0] } : rows.splice(index, 1)[0])
+    const row = index < 0 ? { name, url, trial, phase: phases[0], domain:inferred } : rows.splice(index, 1)[0]!
+    if (!row.domain && inferred) row.domain = inferred
+    rows.unshift(row)
   })
   if (ok) {
+    const saved = list.value[0]
+    if (saved && !inScope(saved.domain)) domain.value = 'all'
     jumpTo.value = url
     location.hash = 'experiments'
   }
@@ -79,7 +88,7 @@ export function editExperiment(url: string, change: Partial<Omit<Experiment, 'na
 }
 
 export function exportExperiments(day: string) {
-  const blob = new Blob([JSON.stringify(list.value, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify(scopeExperiments.value, null, 2)], { type: 'application/json' })
   const anchor = document.createElement('a')
   anchor.href = URL.createObjectURL(blob)
   anchor.download = 'experiments-' + day + '.json'

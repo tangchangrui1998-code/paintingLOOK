@@ -2,10 +2,18 @@
 import { computed } from 'vue'
 import { aiLabels, localTime, stages, type Observation, type Review } from '../api'
 import Glyph from './Glyph.vue'
+import InlineTranslation from './InlineTranslation.vue'
 import SaveExperiment from '../discovery/SaveExperiment.vue'
+import { domainNames } from '../domains'
 
-const props = defineProps<{item: Observation; draft?: Review; saving: boolean; error?: string}>()
-const emit = defineEmits<{save: [id: number]; draft: [id: number, draft?: Review]}>()
+const props = defineProps<{item: Observation; draft?: Review; saving: boolean; error?: string; classifying:boolean}>()
+const emit = defineEmits<{save: [id: number]; draft: [id: number, draft?: Review]; classify:[item:Observation,domain:string]}>()
+function classify(event:Event) {
+  const select = event.target as HTMLSelectElement
+  const value = select.value
+  select.value = props.item.domain || ''
+  emit('classify', props.item, value)
+}
 const codex = computed(() => props.item.reviews.codex)
 const original = computed<Review>(() => props.item.reviews.user || {stage: 'pending', note: '', revision: props.item.revision})
 const current = computed(() => props.draft || original.value)
@@ -31,17 +39,24 @@ function edit(change: Partial<Review>) {
       <span class="source">{{item.source}}<small>{{item.kind}} · {{item.date}} · 第 {{item.revision}} 版</small></span>
       <div v-if="url" class="references">
         <a class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">查看原文<Glyph name="open"/></a>
-        <SaveExperiment :url="url" :title="item.title"/>
+        <SaveExperiment :url="url" :title="item.title" :domain="item.domain"/>
       </div>
     </div>
     <h2>{{ item.title }}</h2>
     <div v-if="item.domain" class="overview">
-      <span class="badge" title="根据仓库简介、标题和摘录初步分类，可能有误">{{item.domain}} · 规则分类</span>
+      <div class="classification">
+        <select :value="item.domain" @change="classify" :disabled="classifying || saving" aria-label="调整这条线索的领域" title="更改后立即保存，新版本会保留你的选择">
+          <option v-for="d in domainNames" :key="d" :value="d">{{d}}</option>
+        </select>
+        <small>{{item.domain_source==='manual'?'手动指定':'自动分类'}}</small>
+        <button v-if="item.domain_source==='manual'" class="text-btn" :disabled="classifying || saving" @click="emit('classify',item,'')">恢复自动</button>
+      </div>
       <span v-if="item.intro_zh && item.intro_source!=='模型初筛' && item.intro_zh!==item.title && item.intro_zh!==item.excerpt">
         <small v-if="item.intro_source && item.intro_source!=='待补充'">{{item.intro_source}} · </small>{{item.intro_zh}}
       </span>
     </div>
     <div v-if="item.excerpt" class="excerpt">{{item.excerpt}}</div>
+    <InlineTranslation :item="item"/>
     <section class="analysis">
       <div class="between">
         <h3><Glyph name="magic"/>模型初筛</h3>
@@ -108,6 +123,9 @@ function edit(change: Partial<Review>) {
 .evidence .text-btn{white-space:nowrap}
 .evidence h2{font-size:clamp(19px,1.6vw,24px);line-height:1.35;margin:12px 0}
 .overview{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap;color:#466158;font-size:13px;margin-bottom:10px}
+.classification{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.classification select{background:#eaf5f1;color:#1e584c;border:1px solid #d2e8e0;border-radius:7px;font-size:13px;padding:4px 6px}
+.classification small{color:var(--mute)}
 .excerpt,.codex p{white-space:pre-wrap;line-height:1.75;color:#445652}
 .excerpt{max-height:220px;overflow:auto}
 .analysis{background:#f3f8f6;border:1px solid #e2ede7;border-radius:10px;padding:16px;margin:20px 0 24px;color:#334d44}

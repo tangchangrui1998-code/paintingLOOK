@@ -2,6 +2,7 @@
 import { nextTick, onDeactivated, ref } from 'vue'
 import type { Change, ReplyInbox, Thread } from './inbox'
 import { explain } from '../api'
+import { domain, domainNames } from '../domains'
 import { privateText } from './follow'
 
 const props = defineProps<{inbox:ReplyInbox}>()
@@ -12,12 +13,14 @@ const mode = ref<'add'|'continue'|'extend'>('add')
 const title = {add:'跟踪新讨论', continue:'记录我的追问', extend:'调整跟踪截止日'}
 const day = ref(''), until = ref(''), url = ref(''), topic = ref(''), note = ref('')
 const error = ref('')
+const category = ref('未分类')
 const {data, busy, change} = props.inbox
 
 async function open(action:typeof mode.value, item?:Thread) {
   if (!data.value) return
   mode.value = action
   current.value = item
+  category.value = domain.value === 'all' ? '未分类' : domain.value
   error.value = url.value = topic.value = note.value = ''
   day.value = data.value.today
   const start = item && item.until > day.value ? item.until : day.value
@@ -40,7 +43,7 @@ async function save() {
   const before = new Set(data.value.threads.map(t => t.id))
   const entry = {url:url.value.trim(),day:day.value}
   const action:Change = mode.value==='add'
-    ? {action:'add', ...entry, topic:topic.value.trim(), until:until.value}
+    ? {action:'add', ...entry, topic:topic.value.trim(), until:until.value, domain:category.value}
     : mode.value==='continue' ? {action:'continue', id, ...entry, note:note.value.trim()}
     : {action:'extend', id, until:until.value}
   try {
@@ -65,6 +68,7 @@ async function save() {
           <input required maxlength="2048" type="url" v-model="url" placeholder="https://www.reddit.com/r/…/comments/…/comment/…/">
         </label>
         <p class="eg-caption">打开自己的评论后复制地址栏链接。分享短链 /s/ 需要先在浏览器里打开。{{mode==='continue'?'请填写当前讨论下自己发布的后续评论。':''}}</p>
+        <label v-if="mode==='add'">讨论领域<select v-model="category"><option v-for="d of domainNames" :key="d" :value="d">{{d}}</option></select></label>
         <label>回复日期<input type="date" v-model="day" required :max="data?.today" :min="current?.posted_day_bjt"></label>
         <label v-if="mode==='continue'">追问要点（可选）<textarea v-model="note" rows="2" maxlength="300" placeholder="用自己的话简述，不记录账号和联系方式"></textarea></label>
       </template>

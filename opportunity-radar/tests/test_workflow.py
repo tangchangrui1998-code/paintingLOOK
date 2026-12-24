@@ -10,9 +10,10 @@ from threading import Thread
 from time import monotonic, sleep
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 import validation
-from backend import config, database
+from backend import config, database, pipeline
 from backend.ai import deepseek
 from backend.collectors import feeds, reddit_replies
 from backend.common import ROOT, TZ, UTC, stamp, write
@@ -59,7 +60,7 @@ def sandbox():
             return data
 
         model = config.Provider("custom", "test-model", "https://example.invalid/v1", "test-only")
-        with patch.object(feeds, "SOURCES", {"GitHub": lambda start: ([issue], "fixture")}), \
+        with patch.object(feeds, "SOURCES", {"GitHub": lambda start, domain: ([issue], "fixture")}), \
                 patch.object(reddit_replies, "fetch_replies", side_effect=fake_replies), \
                 patch.object(feeds, "refresh_scout", return_value=dict(problems=[], sampled=0, checked=0)), \
                 patch.object(config, "load_provider", return_value=model), \
@@ -84,8 +85,8 @@ class WorkflowTest(unittest.TestCase):
                 self.assertEqual(response.getheader("Cache-Control"), "no-store")
                 return json.load(response)
 
-    def job(self, action):
-        receipt = self.request("/api/run", {"action": action}, 202)
+    def job(self, action, **options):
+        receipt = self.request("/api/run", {"action": action, **options}, 202)
         deadline = monotonic() + 5
         while self.request("/api/status")["running"]:
             self.assertLess(monotonic(), deadline)
@@ -93,6 +94,80 @@ class WorkflowTest(unittest.TestCase):
         latest = self.request("/api/runs")["items"][0]
         self.assertEqual(latest["id"], receipt["id"])
         self.assertEqual(latest["status"], "ok", latest)
+        return latest
+
+    def test_manual_collection_scope_does_not_change_next_automatic_run(self):
+        with sandbox() as (server, upstream):
+            self.port = server.server_port
+            focus = server.root / "data/focus.json"
+            original = '{"domain":"视频与剪辑"}'
+            write(focus, original)
+            calls = []
+
+            def mixed(start, *, domain):
+                calls.append(domain)
+                when = stamp(start + timedelta(hours=1))
+                return [(f"https://github.com/example/demo/issues/{i}", when, title, "", "open")
+                        for i, title in enumerate(("PDF export", "Video export", "Audio export"), 1)], "fixture"
+
+            thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
+            thread.start()
+            try:
+                with patch.object(feeds, "SOURCES", {"GitHub": mixed}):
+                    manual = self.job("collect", domain="文档与数据")
+                    self.assertIn("文档与数据", manual["summary"])
+                    self.assertEqual(self.request("/api/status")["focus_domain"], "视频与剪辑")
+                    self.assertEqual(self.request("/api/observations?ai=ready")["items"][0]["title"], "PDF export")
+                    self.request("/api/run", dict(action="collect", domain="all"), 429)
+                    automated = pipeline.execute("collect", server.root)
+                    self.assertIn("视频与剪辑", automated["summary"])
+                    self.assertEqual(self.request("/api/observations?ai=pending")["items"][0]["title"], "Audio export")
+                    server.next_run = 0
+                    self.assertIn("全部领域", self.job("collect", domain="all")["summary"])
+                    self.assertEqual(self.request("/api/status")["counts"]["ready"], 3)
+                    self.assertEqual(calls, ["文档与数据", "视频与剪辑", "all"])
+                    self.assertEqual([c.kwargs["domain"] for c in feeds.refresh_scout.call_args_list], calls)
+                    self.assertEqual(upstream.call_count, 3)
+                    self.assertEqual(focus.read_text(), original)
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_workspace_domain_move_and_reset(self):
+        with sandbox() as (server, upstream):
+            self.port = server.server_port
+            thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
+            thread.start()
+            try:
+                self.job("collect")
+                first = self.request("/api/observations")["items"][0]
+                base = f"/api/observations/{first['id']}/domain"
+                scope = "?domain=" + quote("文档与数据")
+                data = self.request("/api/workspace" + scope)
+                self.assertFalse(data["leads"])
+                self.assertFalse(data["cases"])
+                self.assertIsNone(data["validation"])
+                self.assertIn("experiment_domains", self.request("/api/workspace?domain=all"))
+                self.request("/api/workspace?domain=no-such", expected=400)
+                self.request("/api/workspace?domain=all&domain=all", expected=400)
+                fields = dict(domain="文档与数据", revision=first["revision"])
+                self.request(base, dict(fields, revision=9999), 409)
+                self.request(base, dict(fields, extra="bad"), 400)
+                self.request(base, dict(fields, domain="all"), 400)
+                self.assertEqual(self.request(base, fields)["domain_source"], "manual")
+                queue = self.request("/api/observations" + scope)
+                self.assertEqual(queue["total"], 1)
+                self.assertEqual(queue["stage_counts"]["total"], 1)
+                self.assertEqual(self.request("/api/status")["domain_counts"]["文档与数据"], 1)
+                self.assertEqual(self.request("/api/workspace"+scope)["leads"][0]["url"], first["url"])
+                restored = self.request(base, dict(fields, domain=""))
+                self.assertEqual(restored["domain_source"], "auto")
+                self.assertEqual(restored["domain"], first["domain"])
+                self.assertEqual(first["analysis"], restored["analysis"])
+                upstream.assert_called_once()
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_collect_analyze_review_and_validate(self):
         with sandbox() as (server, upstream):
@@ -100,7 +175,7 @@ class WorkflowTest(unittest.TestCase):
             thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
             thread.start()
             try:
-                self.assertEqual(self.request("/health")["api"], 5)
+                self.assertEqual(self.request("/health")["api"], 6)
                 self.assertEqual(self.request("/api/repo-cases")["items"], [])
                 self.request("/api/repo-cases", {"action": "flag", "id": 404}, 404)
                 self.assertEqual(self.request("/api/outreach")["tracked"][0]["id"], "001")

@@ -37,6 +37,14 @@ class HandoffTest(unittest.TestCase):
         self.assertEqual(handoff.prepare(self.root, []), 0)
         self.assertFalse(handoff.feed(self.root)['picks'])
 
+    def test_domain_follows_verified_target(self):
+        handoff.prepare(self.root, [dict(self.row, domain="音频与语音")])
+        self.assertEqual(handoff.feed(self.root)["picks"][0]["domain"], "音频与语音")
+        handoff.register(self.root, self.registration)
+        self.assertEqual(watches.inbox(self.root)["threads"][0]["domain"], "音频与语音")
+        with self.assertRaises(ValueError):
+            handoff.prepare(self.root, [dict(self.row, domain="invalid")])
+
     def test_prepared_to_published_to_continuation(self):
         self.prepare(self.row)
         self.assertEqual(handoff.feed(self.root)['picks'][0]['target'], BASE+'parent/')

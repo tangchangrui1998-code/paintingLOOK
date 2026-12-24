@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const paths = {
+  translate: 'M3 5h12M9 2v3m3 0C11 11 7 15 3 17M5 9c1 2 3 4 6 6m1 6 5-12 5 12m-8-4h6',
   rail: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18M16 9l-3 3 3 3',
   calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1M12 14h1M16 14h1M8 17h1M12 17h1',
   arrow: 'M4 12h16M14 6l6 6-6 6',

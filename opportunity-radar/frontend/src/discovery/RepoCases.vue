@@ -39,6 +39,7 @@ const visible=computed(()=>items.value.filter(x=>!filter.value || (filter.value=
       <div class="between">
         <div class="filters">
           <h2><a :href="repoUrl(item.name)" target="_blank" rel="noopener noreferrer">{{item.name}}</a></h2>
+          <small>{{item.domain}}</small>
           <span class="badge" :class="{ready:item.study}">{{item.study?'已拆解':item.requested?'等待拆解':'已关注'}}</span>
         </div>
         <CaseActions :id="item.id" :name="item.name" in-library/>
@@ -51,7 +52,7 @@ const visible=computed(()=>items.value.filter(x=>!filter.value || (filter.value=
         </dl>
         <div class="filters">
           <SourceLink v-for="(link,i) in item.study.urls" :key="link" :url="link">依据 {{i+1}}</SourceLink>
-          <SaveExperiment :title="item.name" :url="repoUrl(item.name)" :note="item.study.test"/>
+          <SaveExperiment :title="item.name" :url="repoUrl(item.name)" :domain="item.domain" :note="item.study.test"/>
         </div>
       </template>
     </article>

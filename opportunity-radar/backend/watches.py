@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from .common import ROOT, TZ, write
 from .collectors import reddit_replies
+from .store.categories import DOMAINS
 
 NAME = re.compile(r"reelpreflight-watch-([0-9]{3,9})\.json")
 COMMENT = re.compile(r"/r/([a-zA-Z0-9_]{1,32})/comments/([a-zA-Z0-9]{1,32})/[\w-]+/([a-zA-Z0-9]{1,32})/?")
@@ -88,6 +89,10 @@ def _reply(item, post, own):
 
 
 def _project(data, today):
+    # Existing tracking files predate cross-domain support and belong to ReelPreflight.
+    domain = data.get("domain", "视频与剪辑")
+    if domain not in DOMAINS:
+        raise ValueError("unknown domain")
     """Allowlist every returned field. A collector seeing a reply does not mark it read."""
     url = permalink(data["comment_url"])
     post = url.split("/comment/")[0] + "/"
@@ -136,7 +141,7 @@ def _project(data, today):
     if type(paused) is not bool:
         raise ValueError("invalid pause")
     finished = bool(checks and checks[0]["status"] in ("locked", "deleted"))
-    return dict(id=data["id"], topic=_text(data["topic"], 120, required=True),
+    return dict(id=data["id"], domain=domain, topic=_text(data["topic"], 120, required=True),
                 comment_url=url, post_url=post, parent_url=parent,
                 verified_at=_time(data["verified_at"]) if data.get("verified_at") else "",
                 visibility=_text(data.get("visibility", "")), baseline=_text(data.get("baseline", "")),
@@ -269,6 +274,10 @@ def change(root, payload, *, parent_url=""):
     fields = {"add": {"topic", "day", "url", "until"}, "continue": {"id", "day", "url", "note"},
               "pause": {"id", "paused"}, "extend": {"id", "until"},
               "read": {"id", "keys"}, "check": {"id"}}
+    if op == "add" and "domain" in payload:
+        fields["add"].add("domain")
+        if payload["domain"] not in DOMAINS:
+            raise ValueError("unknown domain")
     if not isinstance(op, str) or op not in fields or set(payload) != fields[op] | {"action"}:
         raise ValueError("unknown command")
     ident = payload.get("id")
@@ -286,7 +295,7 @@ def change(root, payload, *, parent_url=""):
                 numbers = [int(m[1]) for p in (root / "data").iterdir() if (m := NAME.fullmatch(p.name))]
                 ident = str(max(numbers, default=0) + 1).zfill(3)
                 path = root / "data" / f"reelpreflight-watch-{ident}.json"
-                data = dict(id=ident, topic=_text(payload["topic"], 120, required=True),
+                data = dict(id=ident, domain=payload.get("domain", "未分类"), topic=_text(payload["topic"], 120, required=True),
                             comment_url=url, posted_day_bjt=first.isoformat(), until=payload["until"],
                             checks=[], seen_reply_urls=[])
                 if parent_url:

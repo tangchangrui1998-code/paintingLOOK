@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onDeactivated, ref, shallowRef } from 'vue'
+import { computed, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { domain } from '../domains'
 import { shelves, type WorkspaceData, type Publication } from '../workspace'
 import Glyph from '../components/Glyph.vue'
 import Reader from './Reader.vue'
 const props = defineProps<{data:WorkspaceData; tab:string; params: URLSearchParams}>()
 const query = ref(''), day=ref('')
 const reading = shallowRef<Publication>()
+watch(domain, () => { day.value=''; reading.value=undefined })
 const normalize = (s:string) => s.toLowerCase().replace(/[\s_-]/g,'')
 const entries = computed(() => {
   const archive: Publication[] = []

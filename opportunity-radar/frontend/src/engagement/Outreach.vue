@@ -6,6 +6,7 @@ import Glyph from '../components/Glyph.vue'
 import DraftBox from './DraftBox.vue'
 import CopyText from './CopyText.vue'
 import { useHandoff } from './handoff'
+import { domain, inScope, isProjectScope } from '../domains'
 
 const props = defineProps<{data: Dataset}>()
 const {snapshot} = useSnapshot(() => props.data)
@@ -27,7 +28,7 @@ function stageOf(x:Discussion) {
   if(thread) return thread.answered || stage==='收到回应' ? '收到回应' : '已回复'
   return stages.includes(stage) ? stage : stages[0]
 }
-const ready = computed(()=>picks.value.filter(p=>![p.post,p.target].some(url=>
+const ready = computed(()=>picks.value.filter(p=>inScope(p.domain) && ![p.post,p.target].some(url=>
   ['已回复','已跳过','收到回应'].includes(records.value[url]?.stage || ''))))
 const pending = (x:Discussion) => stages.indexOf(stageOf(x)) < 2
 const filters = reactive({term:'', period:'近 7 天', channel:'', intent:'', priority:'', stage:''})
@@ -104,7 +105,7 @@ function invite(x: Discussion) {
       <template v-else-if="ready.length">
         <p class="eg-caption">先打开目标确认上下文，再复制英文并自行发布。把你发布的评论分享链接发给 Codex 即可登记跟踪。</p>
         <div class="pick" v-for="pick in ready" :key="pick.target">
-          <div class="between"><h3>{{pick.topic}}</h3><small>{{bjTime(pick.checked_at)}} 核对</small></div>
+          <div class="between"><h3>{{pick.topic}}</h3><small>{{pick.domain}} · {{bjTime(pick.checked_at)}} 核对</small></div>
           <p>{{pick.context}}</p>
           <p class="eg-soft eg-break" lang="en">{{pick.draft}}</p>
           <div class="eg-flex">
@@ -113,8 +114,14 @@ function invite(x: Discussion) {
           </div>
         </div>
       </template>
-      <p class="eg-caption" v-else>近 24 小时没有经核实的待回复建议。下方保留调研候选。已发布的评论可把分享链接发给 Codex 登记。</p>
+      <p class="eg-caption" v-else>近 24 小时没有经核实的待回复建议。已发布的评论可把分享链接发给 Codex 登记。</p>
     </section>
+    <section v-if="!isProjectScope" class="eg-panel">
+      <h2>{{domain}} · 寻找访谈对象</h2>
+      <p class="eg-caption">先从最近的真实讨论里核对使用场景和已有办法。核实过的目标与英文回复会出现在上方。</p>
+      <a href="#brief" class="text-btn">查看本领域近期讨论 →</a>
+    </section>
+    <template v-else>
     <section class="eg-panel ac-head">
       <div class="ac-summary">
         <div>
@@ -214,6 +221,7 @@ function invite(x: Discussion) {
       <small role="status" :class="{error:warning}">{{warning || (saved ? '已保存至本机浏览器 · 未向外发送' : '进度和草稿只保存在当前浏览器。请勿填写个人联系方式。')}}</small>
       <small>优先级按场景与时效判断，不能推断用户数或付费意愿。</small>
     </div>
+    </template>
   </div>
 </template>
 <style scoped>

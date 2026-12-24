@@ -1,32 +1,35 @@
-"""Read-only review hints. No model requests or changes to indexed evidence."""
+"""Local classification rules and review hints. Never call a model."""
 import json
 import re
 
+from ..collectors.domain_queries import issue_domain
 
 # The first matching topic wins. Prefer curated descriptions, then titles, then excerpts.
 # The translated cue is deliberately narrower than the domain label.
 TOPICS = {
     "视频与剪辑": (
-        ("视频", "video videos footage clips ffmpeg 视频 剪辑 成片 镜头"),
+        ("视频", "video videos footage clips ffmpeg filmmaking film films storyboard storyboards dubbing "
+                "i2v t2v videogen ltxvideo videohelpersuite "
+                "reels shorts kling seedance 视频 剪辑 成片 镜头 影片"),
         ("字幕", "subtitles subtitle caption captions srt vtt 字幕"),
         ("动画", "animation animations animator 动画 动效"),
     ),
     "音频与语音": (
-        ("音频", "audio music sound podcast podcasts 音频 音乐 播客"),
+        ("音频", "audio music sound podcast podcasts audacity 音频 音乐 播客"),
         ("语音", "voice speech tts transcription whisper 转写 语音 配音"),
     ),
     "图像与设计": (
         ("图像", "image images photo photos svg illustration photoshop 图像 图片 绘图 插画"),
-        ("设计", "figma design templates 原型 平面设计 排版"),
+        ("设计", "figma design templates excalidraw penpot 原型 平面设计 排版"),
     ),
     "AI 与自动化": (
         ("智能体", "agent agents agentic mcp 智能体"),
         ("生成式 AI", "llm llms gpt chatgpt claude comfyui diffusion prompts ai 大模型 提示词 人工智能"),
-        ("工作流", "automation automate workflow workflows 自动化 工作流"),
+        ("工作流", "automation automate workflow workflows n8n 自动化 工作流"),
     ),
     "文档与数据": (
         ("文档处理", "pdf markdown document documents notion ocr 文档 笔记"),
-        ("表格", "csv excel spreadsheet spreadsheets 表格"),
+        ("表格", "csv excel spreadsheet spreadsheets workbook 表格"),
         ("数据分析", "analytics dashboards dashboard 数据分析 报表"),
     ),
     "开发与运维": (
@@ -36,7 +39,7 @@ TOPICS = {
     ),
     "运营与商业": (
         ("营销", "marketing seo newsletter newsletters advertising 营销 推广 获客"),
-        ("支付", "billing payment payments invoice invoices checkout 支付 发票 账单"),
+        ("支付", "billing payment payments invoice invoices checkout ecommerce woocommerce 支付 发票 账单 电商"),
         ("收入", "revenue mrr arr monetization 收入 营收 变现"),
     ),
 }
@@ -85,10 +88,28 @@ def classify(description, title, excerpt):
             continue
         words = set(_WORDS.findall(text.lower()))
         chinese = _ZH.search(text)
+        generic = None
         for domain, cue, terms, zh in _RULES:
             if not words.isdisjoint(terms) or (chinese and any(term in text for term in zh)):
+                # Prefer the actual task in “AI invoice” or “AI PDF” over the technology.
+                if cue == "生成式 AI":
+                    generic = domain, cue
+                    continue
                 return domain, cue
+        if generic:
+            return generic
     return "未分类", ""
+
+
+def automatic(description, title, excerpt, url):
+    # For HN the headline belongs to the story, not to the comment we collected.
+    if url.startswith("https://news.ycombinator.com/item?"):
+        topic, cue = classify(description, excerpt, title)
+        if (cue == "生成式 AI" and "comfyui" in excerpt.lower()
+                and classify("", title, "")[0] == "视频与剪辑"):
+            return "视频与剪辑"
+        return topic
+    return issue_domain(url) or classify(description, title, excerpt)[0]
 
 
 def _intro(item, description, cue):
@@ -114,7 +135,10 @@ def _intro(item, description, cue):
 
 
 def describe(item, description):
-    domain, cue = classify(description, item["title"], item["excerpt"])
+    title, text = item["title"], item["excerpt"]
+    if item["source"] == "Hacker News":
+        title, text = text, title
+    domain, cue = classify(description, title, text)
     source, text = _intro(item, description, cue)
     brief = " ".join(text.split())
     return dict(item, domain=domain, intro_source=source,

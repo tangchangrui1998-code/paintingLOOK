@@ -23,6 +23,21 @@ class CategoriesTest(unittest.TestCase):
         self.db.execute("INSERT INTO leads VALUES (?,?,?,?,?,?,?,?)",
                         (url, source, "2026-09-09T01:00:00Z", title, "", "open", "", ""))
 
+    def test_comment_is_more_specific_than_story_or_broad_technology(self):
+        self.lead(1, "AI video", "Hacker News")
+        self.db.execute("UPDATE leads SET excerpt='AI invoice export'")
+        store.sync(self.db, {}, {})
+        row, = store.list_items(self.db)["items"]
+        self.assertEqual(row["domain"], "运营与商业")
+        self.assertIn("支付", row["intro_zh"])
+
+    def test_comfyui_comment_uses_video_context_without_overriding_other_tasks(self):
+        url = "https://news.ycombinator.com/item?id=1"
+        for text, domain in [("I batch these in ComfyUI", "视频与剪辑"),
+                             ("ComfyUI photo export", "图像与设计")]:
+            self.assertEqual(store.categories.automatic("", "AI video", text, url), domain)
+        self.assertEqual(store.categories.automatic("", "AI", "ComfyUI", url), "AI 与自动化")
+
     def test_filter_applies_before_pagination_and_combines_with_other_filters(self):
         self.lead(1, "Batch export of video clips")
         self.lead(2, "How can I export subtitles?")

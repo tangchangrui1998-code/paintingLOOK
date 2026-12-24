@@ -5,6 +5,8 @@ import sqlite3
 import sys
 
 from . import ai, config, database, pipeline, store
+from .collectors.domain_queries import focus
+from .common import ROOT
 
 
 def _parser():
@@ -27,6 +29,8 @@ def _parser():
     queue.add_argument("--stage", choices=["all", *store.STAGES], default="all")
     queue.add_argument("--ai", choices=["all", *store.AI_STATES], default="all")
     queue.add_argument("--source", default="all")
+    queue.add_argument("--domain", choices=("all", *store.categories.DOMAINS),
+                       help="默认使用本机关注领域，all 查看全部")
     queue.add_argument("--unreviewed-by", choices=store.REVIEWERS, help="只看此人尚未审阅的当前版本")
     queue.add_argument("--q", default="")
     queue.add_argument("--page", type=int, default=1)
@@ -63,7 +67,8 @@ def main():
             elif args.action == "queue":
                 result = store.list_items(db, args.stage, args.source, args.q,
                                           args.ai, args.page, args.size,
-                                          unreviewed_by=args.unreviewed_by)
+                                          unreviewed_by=args.unreviewed_by,
+                                          domain=args.domain or focus(ROOT), root=ROOT)
             else:
                 result = store.review(db, args.id, args.reviewer, args.stage, args.note,
                                       revision=args.revision)

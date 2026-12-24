@@ -8,7 +8,7 @@ from .common import ROOT
 from . import store
 
 
-def connect(path):
+def connect(path, *, root=None):
     db = sqlite3.connect(path, timeout=30)
     db.row_factory = sqlite3.Row
     db.executescript("""
@@ -23,7 +23,7 @@ def connect(path):
       examined INTEGER, added INTEGER, ok INTEGER, detail TEXT
     );
     """)
-    store.migrate(db)
+    store.migrate(db, root=root)
     db.execute("""
         CREATE TABLE IF NOT EXISTS pipeline_runs(
           id INTEGER PRIMARY KEY, started TEXT NOT NULL, finished TEXT,
@@ -66,8 +66,16 @@ def initialize(root=ROOT):
     path.parent.mkdir(exist_ok=True)
     if path.exists():
         with closing(sqlite3.connect(path)) as original:
-            if not original.execute("SELECT 1 FROM sqlite_master WHERE name='pipeline_runs'").fetchone():
+            tables = {row[0] for row in original.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "pipeline_runs" not in tables:
                 _backup(original, root / "data/backups/pre-workbench.sqlite")
-    with closing(connect(path)) as db:
+            # A running pre-upgrade worker can pick up schema.sql before its
+            # Python code is reloaded. Back up before the first backfill too.
+            elif "observation_domains" not in tables or original.execute("""
+                SELECT 1 FROM observations o LEFT JOIN observation_domains d ON d.item_id=o.id
+                WHERE d.item_id IS NULL LIMIT 1
+            """).fetchone():
+                _backup(original, root / "data/backups/pre-domains.sqlite")
+    with closing(connect(path, root=root)) as db:
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise RuntimeError("数据库校验失败")

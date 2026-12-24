@@ -17,6 +17,7 @@ const selected = ref('')
 const filter = ref<'all'|'unread'|'active'|'ended'>('all')
 const list = ref<HTMLElement>()
 const query = ref('')
+const scope = ref('')
 const failure = ref('')
 const labels = {ok:'已检查公开回复', partial:'只查到部分内容', unavailable:'暂时无法核实', locked:'讨论已锁定', deleted:'评论已删除'}
 const kinds = {direct:'直接回复',nested:'后续讨论',unknown:'收到回复'}
@@ -28,7 +29,7 @@ const time = (stamp:string)=>stamp.length>10 ? bjTime(stamp) : stamp
 const community = (t:Thread)=>'r/'+t.post_url.split('/')[4]
 const threads = computed(() => data.value?.threads || [])
 const active = computed(() => threads.value.filter(t=>t.active).length)
-const shown = computed(() => threads.value.filter(t => (
+const shown = computed(() => threads.value.filter(t => (!scope.value || t.domain===scope.value) && (
   filter.value==='all' || (filter.value==='active' && t.active) ||
   (filter.value==='ended' && !t.active) || (filter.value==='unread' && count(t))
 ) && (t.topic+' '+community(t)).toLowerCase().includes(query.value.trim().toLowerCase()))
@@ -45,6 +46,7 @@ const timeline = computed(()=>{
 })
 revealTicket(list,current,'[aria-current=true]')
 function reset(id=''){
+  scope.value=''
   query.value=''
   filter.value='all'
   selected.value=id
@@ -98,6 +100,10 @@ async function act(action:Change){
         </div>
         <div v-if="threads.length" class="eg-flex controls">
           <input v-model="query" type="search" aria-label="搜索跟踪讨论" placeholder="搜索主题或社区">
+          <select v-model="scope" aria-label="筛选讨论领域">
+            <option value="">全部领域</option>
+            <option v-for="d in new Set(threads.map(t=>t.domain).filter(Boolean))" :key="d" :value="d">{{d}}</option>
+          </select>
           <select v-model="filter" aria-label="筛选跟踪状态">
             <option value="all">全部讨论</option>
             <option value="unread">有未读回复</option>
@@ -114,7 +120,7 @@ async function act(action:Change){
             <button v-for="t in shown" :key="t.id" class="eg-ticket" :aria-current="current.id===t.id"
               @click="selected=t.id;failure=''">
               <span class="between"><small>{{community(t)}}</small><b v-if="count(t)" class="reply-badge">{{count(t)}}</b></span>
-              <strong>{{t.topic}}</strong>
+              <strong>{{t.topic}}</strong><small>{{t.domain}}</small>
               <span class="between">
                 <span class="badge" :class="{watch:t.active}">{{state(t)}}</span>
                 <small>{{t.replies.length}} 条回复</small>

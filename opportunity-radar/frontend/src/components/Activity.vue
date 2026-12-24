@@ -44,8 +44,9 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
           <div class="between"><b>{{s.source}}</b>
             <span :class="['health',{error:!s.ok}]"><i :class="['dot', {bad: !s.ok}]"/>{{s.ok?'正常':'异常'}}</span>
           </div>
-          <div class="between"><strong>{{s.ok ? '+'+s.added : '采集失败'}} <small v-if="s.ok">条线索</small></strong>
+          <div class="between"><strong>{{s.ok || s.added ? '+'+s.added : '采集失败'}} <small v-if="s.ok || s.added">条线索</small></strong>
           <small>{{localTime(s.started)}}</small></div>
+          <a v-if="!s.ok" class="text-btn" href="#raw">查看采集详情 →</a>
         </div>
       </div>
       <p v-if="!status?.sources.length" class="muted">还没有采集记录。</p>

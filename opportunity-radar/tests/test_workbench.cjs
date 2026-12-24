@@ -90,7 +90,9 @@ function mock() {
     if (pathname === '/api/status') {
       const reviewed = item.reviews.user?.stage === 'research' ? 1 : 0
       return json({
-        today: date, running: state.running, ai: {provider: state.provider, configured: state.configured,
+        today: date, running: state.running, focus_domain: state.focus || 'all',
+        domain_counts: {'视频与剪辑':30, '文档与数据':1, '未分类':0},
+        ai: {provider: state.provider, configured: state.configured,
           draft: state.draft, requires_https: state.requiresHttps, model: state.draft ? 'sample-draft-only' : 'mock-only'},
         counts: {total: 31, pending: 31 - reviewed, watch: 0, research: reviewed, ignored: 0, ready: 1, failed: 1},
         sources: [{source: 'GitHub', ok: true, added: 31, started: now}], last_run: state.runs[0] || null,
@@ -145,7 +147,7 @@ async function check(browser, width) {
     await sidebar.locator('a[href="#' + id + '"]').click()
     await active(id)
   }
-  await page.getByText('采集新线索').waitFor()
+  await page.getByText('采集全部领域').waitFor()
   assert.equal(await rows.count(), 30)
   await fit()
   if (width <= 740) await rows.first().click()
@@ -258,7 +260,7 @@ async function check(browser, width) {
   await page.reload()
   await page.getByText(/模型配置不可用，初筛已暂停/).waitFor()
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集新线索').isEnabled(), true)
+  assert.equal(await page.getByText('采集全部领域').isEnabled(), true)
   assert.equal(await page.getByText(/mock-only/).count(), 0)
   await fit()
   state.provider = undefined
@@ -266,7 +268,7 @@ async function check(browser, width) {
   await page.reload()
   await page.getByText(/本机服务版本过旧/).waitFor()
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集新线索').isDisabled(), true)
+  assert.equal(await page.getByText('采集全部领域').isDisabled(), true)
   Object.assign(state, { provider: 'custom', configured: false, draft: true, requiresHttps: true })
   await page.reload()
   await page.locator('.model').getByText(/自定义渠道 · 未启用/).waitFor()
@@ -274,7 +276,7 @@ async function check(browser, width) {
   await page.getByText(/公网 HTTP 地址仅可保存为草稿，启用需使用 HTTPS/).waitFor()
   assert.equal(await page.locator('.local-status small').textContent(), '自定义渠道 · 未启用')
   assert.equal(await page.getByText('只做初筛').count(), 0)
-  assert.equal(await page.getByText('采集新线索').isEnabled(), true)
+  assert.equal(await page.getByText('采集全部领域').isEnabled(), true)
   await fit()
   state.requiresHttps = false
   await page.reload()
@@ -284,7 +286,7 @@ async function check(browser, width) {
   await page.reload()
   await page.locator('.model').getByText(/自定义渠道/).waitFor()
   await page.locator('.model').getByText(/mock-only/).waitFor()
-  await page.getByText('采集并初筛').waitFor()
+  await page.getByText('全域采集并初筛').waitFor()
   await fit()
   await menu()
   await page.locator('nav a[href="#review"]').click()
@@ -333,11 +335,21 @@ async function check(browser, width) {
     await page.getByText('近期没有符合筛选条件的任务。').waitFor()
     await page.getByLabel('筛选任务').selectOption('issues')
     await page.getByText('模拟处理完成').waitFor()
+    state.focus = '视频与剪辑'
+    await navigate('review')
+    await page.reload()
+    await page.getByText('采集视频并初筛').waitFor()
+    const scope = page.locator('.domain-chooser select')
+    await scope.selectOption('未分类')
+    assert.ok(await page.getByText('未分类仅供查看').isDisabled())
+    await scope.selectOption('all')
+    await page.getByText('全域采集并初筛').waitFor()
+    await scope.selectOption('文档与数据')
     const collected = page.waitForResponse(origin + '/api/run')
-    await page.getByText('采集并初筛').click()
+    await page.getByText('采集文档与数据并初筛').click()
     assert.equal((await collected).status(), 202)
     await page.getByText('任务进行中').waitFor()
-    assert.deepEqual(state.posts.at(-1), {pathname:'/api/run', body:{action:'collect'}})
+    assert.deepEqual(state.posts.at(-1), {pathname:'/api/run', body:{action:'collect', domain:'文档与数据'}})
   }
   assert.deepEqual(errors, [])
   await page.close()

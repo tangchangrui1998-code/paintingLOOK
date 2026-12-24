@@ -28,6 +28,9 @@ class Evidence:
     title: str
     excerpt: str
     eligible: bool = False
+    # Public editorial label used only for local classification. Exclude it
+    # from version comparison and the machine extraction payload.
+    domain_hint: str = ""
 
 
 def _host(url):
@@ -80,7 +83,8 @@ def _snapshots(ledger, discovery):
             raise ValueError("invalid public repository")
         description = repo.get("intro") or ""
         yield Evidence("repo:" + str(int(repo["id"])), _day(repo["day"]), "GitHub",
-                       "开源仓库", "https://github.com/" + name, name, description, True)
+                       "开源仓库", "https://github.com/" + name, name, description, True,
+                       repo.get("introZh", ""))
 
     # Human-authored evidence is separately addressable even if the same URL
     # appeared as a raw lead. None of these editorial fields enter model input.
@@ -98,7 +102,7 @@ def _snapshots(ledger, discovery):
         text = _describe(product, (("group", "方向"), ("feature", "功能"), ("price", "价格"),
                                    ("complaint", "反馈"), ("review", "反馈来源"), ("alternative", "替代")))
         yield Evidence("product:" + product["name"], _day(product["recorded"]), "竞品监控",
-                       "竞品记录", product["url"], product["name"], text)
+                       "竞品记录", product["url"], product["name"], text, domain_hint=product.get("group", ""))
 
     for case in discovery.get("income", ()):
         urls = case["urls"]
@@ -111,4 +115,4 @@ def _snapshots(ledger, discovery):
         if len(urls) > 1:
             text += "\n补充来源 · " + " ".join(urls[1:])
         yield Evidence("income:" + case["name"], _day(case["recorded"]), "收入案例",
-                       "收入案例", urls[0], case["name"], text)
+                       "收入案例", urls[0], case["name"], text, domain_hint=case.get("area", ""))

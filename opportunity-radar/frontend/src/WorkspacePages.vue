@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, shallowRef, ref, watch } from 'vue'
 import { api, explain } from './api'
+import { domain, experimentDomains, isProjectScope } from './domains'
 import type { WorkspaceData } from './workspace'
 import Daily from './reports/Daily.vue'
 import Weekly from './reports/Weekly.vue'
@@ -19,7 +20,9 @@ const props = defineProps<{tab: string; params: URLSearchParams; revision: numbe
 const data = shallowRef<WorkspaceData>()
 const error = ref('')
 const loading = ref(false)
+const noProject = computed(() => props.tab === 'validation' && !isProjectScope.value)
 const view = computed(() => {
+  if (noProject.value) return null
   switch (props.tab) {
     case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'repo-cases': return null
     case 'brief': return Daily
@@ -40,8 +43,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const next = await api.workspace()
+    const next = await api.workspace(domain.value)
     if (current !== sequence) return
+    experimentDomains.value = next.experiment_domains || {}
     data.value = next
     loaded = revision
   } catch (cause) {
@@ -51,12 +55,27 @@ async function load() {
   }
 }
 // Lazy on first visit. A failed refresh never discards cached pages or their local inputs.
-watch([() => !!view.value, () => props.revision], ([visible]) => {
+watch([() => !!view.value, () => props.revision, domain], ([visible, , next], previous) => {
+  if (previous && next !== previous[2]) {
+    // Never show an old scope under a newly selected heading, even if loading fails.
+    sequence++
+    loaded = -1
+    data.value = undefined
+    loading.value = false
+    error.value = ''
+    experimentDomains.value = {}
+  }
   if (visible && loaded !== props.revision) void load()
 }, {immediate:true})
 onUnmounted(() => sequence++)
 </script>
 <template>
+  <section v-if="noProject" class="surface state-panel">
+    <h2>{{domain}}还没有接入产品</h2>
+    <p>可以先从本领域的真实问题开始，记录第一项验证实验。</p>
+    <a class="text-btn" href="#experiments">查看实验记录 →</a>
+    <p><button class="text-btn" @click="domain='视频与剪辑'">查看 ReelPreflight · 视频与剪辑</button></p>
+  </section>
   <div v-if="view && error" class="notice error" role="alert">
     {{error}}{{data ? ' 正在显示上次读取的资料。' : ''}}
     <button class="text-btn" @click="load">重新读取</button>

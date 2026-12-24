@@ -8,15 +8,26 @@ from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
 from .. import ai, database, handoff, pipeline, repo_cases, store, watches
+from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
-from ..reports import snapshot
+from ..reports import domains, snapshot
+from ..store.categories import DOMAINS
 
 REVIEW_PATH = re.compile(r"/api/observations/([1-9][0-9]{0,18})/review")
+DOMAIN_PATH = re.compile(r"/api/observations/([1-9][0-9]{0,18})/domain")
 START_LOCK = threading.Lock()
 
 
 def _error(message, code=400):
     return code, {"error": message}
+
+
+def _case_feed(root, data):
+    if not data["items"]:
+        return data
+    with database.session(root) as db:
+        lookup = store.domains_by_url(db, root=root)
+    return {"items": [dict(row, domain=domains.domain_for_repo(row, lookup)) for row in data["items"]]}
 
 
 def get(root, path):
@@ -30,8 +41,8 @@ def get(root, path):
             return _error("无法核对已回复的讨论，请检查本机待回复清单。", 503)
     if path == "/api/repo-cases":
         try:
-            return 200, repo_cases.feed(root)
-        except (ValueError, OSError, LookupError, RecursionError, TypeError):
+            return 200, _case_feed(root, repo_cases.feed(root))
+        except (ValueError, OSError, LookupError, RecursionError, TypeError, sqlite3.Error):
             return _error("无法读取本机开源案例，请检查记录文件", 503)
     if path in ("/api/replies", "/api/replies/summary"):
         try:
@@ -41,13 +52,29 @@ def get(root, path):
     try:
         with database.session(root) as db:
             if path == "/api/status":
-                return 200, pipeline.status(db, root)
+                db.execute("BEGIN")
+                return 200, dict(pipeline.status(db, root), domain_counts=store.domain_counts(db, root=root))
             if path == "/api/runs":
                 return 200, {"items": pipeline.runs(db)}
-            if path == "/api/workspace":
+            if url.path == "/api/workspace":
+                query = parse_qs(url.query, keep_blank_values=True, max_num_fields=1, strict_parsing=True) if url.query else {}
+                domain = query.get("domain", ["all"])[0]
+                if set(query) - {"domain"}:
+                    return _error("接口不存在", 404)
+                if domain not in ("all", *DOMAINS):
+                    return _error("未知的领域或查询参数")
                 try:
                     db.execute("BEGIN")
-                    return 200, snapshot.workspace(db, datetime.now(UTC), root)
+                    data = snapshot.workspace(db, datetime.now(UTC), root)
+                    if domain == "all":
+                        if query:
+                            data["experiment_domains"] = domains.labels(db, data, root=root)
+                        return 200, data
+                    scoped = domains.project(db, data, domain, root=root)
+                    # The one connected product has no metrics or outreach in other domains.
+                    if domain != "视频与剪辑":
+                        scoped.update(validation=None, cases=[], outreach=[])
+                    return 200, scoped
                 except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError):
                     return _error("研究资料暂时无法读取，请检查最近的归档文件", 503)
             match = re.fullmatch(r"/api/observations/([1-9][0-9]{0,18})", path)
@@ -92,7 +119,7 @@ def _body(request):
     return data
 
 
-def _start(server, root, action):
+def _start(server, root, action, *, domain=None):
     if action not in ("collect", "analyze"):
         return _error("不支持的操作")
     if action == "analyze" and not ai.configured(root):
@@ -100,7 +127,7 @@ def _start(server, root, action):
     with START_LOCK:
         if action == "collect" and time.monotonic() < getattr(server, "next_run", 0):
             return _error("刚刚采集过，请间隔 30 秒再试", 429)
-        job_id = pipeline.start(action, root)
+        job_id = pipeline.start(action, root, domain=domain)
         if action == "collect":
             server.next_run = time.monotonic() + 30
     return 202, {"id": job_id}
@@ -109,12 +136,12 @@ def _start(server, root, action):
 def post(request, root):
     if request.path == "/api/repo-cases":
         try:
-            return 200, repo_cases.change(root, _body(request))
+            return 200, _case_feed(root, repo_cases.change(root, _body(request)))
         except LookupError:
             return _error("仓库已不在当前样本中，请刷新后重试。", 404)
         except (ValueError, TypeError, RecursionError):
             return _error("无法更新开源案例，请核对仓库和操作。")
-        except OSError:
+        except (OSError, sqlite3.Error):
             return _error("开源案例未能保存，请检查本地记录。", 503)
     if request.path == "/api/replies":
         try:
@@ -132,16 +159,26 @@ def post(request, root):
         except OSError:
             return _error("无法保存，请检查本机文件权限。", 503)
     match = REVIEW_PATH.fullmatch(request.path)
-    if not match and request.path != "/api/run":
+    domain_match = DOMAIN_PATH.fullmatch(request.path)
+    if not match and not domain_match and request.path != "/api/run":
         return _error("接口不存在", 404)
     try:
         data = _body(request)
+        if (domain_match and set(data) == {"domain", "revision"} and type(data["revision"]) is int
+                and data["domain"] in ("", *DOMAINS)):
+            with database.session(root) as db:
+                return 200, store.set_domain(db, int(domain_match[1]), data["domain"], data["revision"], root=root)
         if match and set(data) == {"stage", "note", "revision"} and type(data["revision"]) is int:
             with database.session(root) as db:
                 return 200, store.review(db, int(match[1]), "user", data["stage"],
                                          data["note"], revision=data["revision"], root=root)
-        if request.path == "/api/run" and set(data) == {"action"}:
-            return _start(request.server, root, data["action"])
+        if request.path == "/api/run":
+            if set(data) == {"action"}:
+                return _start(request.server, root, data["action"])
+            if set(data) == {"action", "domain"} and data["action"] == "collect":
+                if data["domain"] not in COLLECTION_DOMAINS:
+                    return _error("请选择可采集的领域或全部领域")
+                return _start(request.server, root, "collect", domain=data["domain"])
     except store.RevisionConflict:
         return _error("原文已更新，请核对新版后再保存", 409)
     except (ValueError, RecursionError):
