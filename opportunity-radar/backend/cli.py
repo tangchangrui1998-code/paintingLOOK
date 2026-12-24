@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from . import ai, collection, config, database, pipeline, store
+from . import ai, collection, config, database, domestic, pipeline, store
 from .collectors.domain_queries import focus
 from .common import ROOT
 
@@ -21,6 +21,8 @@ def _parser():
             cmd.add_argument("--no-ai", action="store_true", help="只采集，跳过外部模型")
     actions.add_parser("index", help="离线同步观察库及本机快照")
     actions.add_parser("render", help="完成当日报告后更新导出")
+    ingest = actions.add_parser("ingest", help="导入 DSH 采集的国内公开信源 JSON")
+    ingest.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
     actions.add_parser("configure-ai", help="在本机选择渠道、保存草稿或确认测试和启用")
     actions.add_parser("status", help="查看运行状态和数据量")
     history = actions.add_parser("history", help="查看原文修订、初筛和审阅历史")
@@ -49,6 +51,11 @@ def main():
     try:
         if args.action == "configure-ai":
             return config.configure()
+        if args.action == "ingest":
+            records = domestic.load(args.file)
+            result = pipeline.execute("ingest", records=records)
+            print(result["summary"])
+            return 0 if result["status"] == "ok" else 2
         if args.action in ("collect", "index", "render", "analyze"):
             if args.action == "analyze" and not ai.configured():
                 print("请先在本机运行 python3 -B radar.py configure-ai。", file=sys.stderr)
@@ -76,6 +83,8 @@ def main():
         return 0
     except collection.InvalidSettings as exc:
         print(str(exc), file=sys.stderr)
+    except domestic.Invalid as exc:
+        print("国内信源导入失败 · " + str(exc), file=sys.stderr)
     except store.RevisionConflict:
         print("原文已更新，请核对新版后再保存。", file=sys.stderr)
     except BlockingIOError:

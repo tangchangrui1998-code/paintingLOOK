@@ -2,7 +2,7 @@
 from datetime import datetime
 import threading
 
-from . import ai, collection, config, database, store
+from . import ai, collection, config, database, domestic, store
 from .collectors import feeds, scout
 from .collectors.domain_queries import COLLECTION_DOMAINS
 from .common import ROOT, TZ, UTC, check_url, run_lock, stamp
@@ -85,11 +85,17 @@ def _analyze(db, limit, job_id, provider, domain, root):
     return f"初筛完成 {ready} 条，失败 {failed} 条{stop}", bool(failed)
 
 
-def _work(db, job_id, root, action, settings, use_ai, indexed):
+def _work(db, job_id, root, action, settings, use_ai, indexed, records=None):
     result, parts, partial = {}, [], False
     if action in ("collect", "analyze"):
         domain = settings["domain"]
         parts.append("全部领域" if domain == "all" else domain)
+    if action == "ingest":
+        imported = domestic.ingest(db, records or [], datetime.now(UTC))
+        parts.append("国内信源")
+        for platform, count in imported.items():
+            if count["examined"]:
+                parts.append(f"{platform} {count['examined']} 条 · 新增 {count['added']}")
     if action == "collect":
         days = settings["days"]
         result = _collect(db, root, days, settings["sources"], domain)
@@ -127,10 +133,12 @@ def _work(db, job_id, root, action, settings, use_ai, indexed):
 
 
 def execute(action, root=ROOT, *, days=None, limit=None, use_ai=True, started=None, indexed=None,
-            domain=None):
+            domain=None, records=None):
     """Persist each phase independently. No DB transaction spans a network request."""
-    if action not in ("collect", "analyze", "index", "render"):
+    if action not in ("collect", "analyze", "index", "render", "ingest"):
         raise ValueError("unknown action")
+    if action == "ingest" and not records:
+        raise ValueError("没有可导入的记录")
     if domain is not None and (action != "collect" or domain not in COLLECTION_DOMAINS):
         raise ValueError("invalid collection domain")
     with run_lock(root):
@@ -154,7 +162,7 @@ def execute(action, root=ROOT, *, days=None, limit=None, use_ai=True, started=No
             if started:
                 started(job_id)
             try:
-                result = _work(db, job_id, root, action, settings, use_ai, indexed)
+                result = _work(db, job_id, root, action, settings, use_ai, indexed, records=records)
             except BaseException as exc:
                 db.rollback()
                 with db:

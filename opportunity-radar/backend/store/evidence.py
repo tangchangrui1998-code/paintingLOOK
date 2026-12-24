@@ -15,6 +15,9 @@ FEEDS = {
     "GitHub": ("GitHub 议题", {"github.com", "www.github.com"}),
     "Hacker News": ("公开讨论", {"news.ycombinator.com"}),
     "Product Hunt": ("产品发布", {"www.producthunt.com", "producthunt.com"}),
+    "小红书": ("平台讨论", {"www.xiaohongshu.com", "xiaohongshu.com", "www.rednote.com", "rednote.com"}),
+    "知乎": ("平台讨论", {"www.zhihu.com", "zhihu.com", "zhuanlan.zhihu.com"}),
+    "闲鱼": ("交易信号", {"www.goofish.com", "goofish.com"}),
 }
 
 

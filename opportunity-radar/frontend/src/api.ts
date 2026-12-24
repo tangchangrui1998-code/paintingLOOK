@@ -5,7 +5,7 @@ export const aiLabels = {
   ready: '已初筛', pending: '待初筛', failed: '初筛失败', excluded: '不参与初筛',
 } as const
 export const actions = {
-  collect: '采集更新', analyze: '模型初筛', index: '整理索引',
+  collect: '采集更新', analyze: '模型初筛', index: '整理索引', ingest: '国内信源导入',
 } as const
 
 export type Stage = keyof typeof stages
