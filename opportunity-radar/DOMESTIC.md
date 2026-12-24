@@ -85,3 +85,41 @@ python3 -B radar.py ingest --file -        # 从标准输入读
 - 小红书同一条笔记的 `xsec_token` 不同会按不同 URL 算两条；暂未按 note id 去重。
 - 国内信源暂不参与模型初筛。
 - 「国内采集」的触发与定时任务还在 DSH 对话侧，工作台里还没有对应按钮。
+
+## 知乎 / 小红书：发帖、回帖与登记
+
+工作台「验证与获客 → 国内获客」有两页，和原项目的 Reddit 发帖/回复一样：**复制 ≠ 发布**，页面不自动发帖，不传草稿。
+
+- **知乎 · 小红书发帖**：内置 6 个从已核实素材整理的推荐选题（3 个知乎文章 + 3 个小红书笔记），可新建草稿、编辑、改平台（知乎：文章/回答；小红书：笔记）。本地校验：小红书标题 ≤20 字、正文 ≤1000 字、标签 ≤10 个；知乎标题 ≤100 字、正文 ≤10000 字；知乎回答必须填 `https://www.zhihu.com/question/<id>` 形式的问题链接。草稿自动保存在当前浏览器（`radar.cn.posts.v1`）。
+- 「去知乎发布」打开 `https://zhuanlan.zhihu.com/write`（回答则打开问题链接）；「去小红书发布」打开 `https://creator.xiaohongshu.com/publish/publish?source=official`。只打开页面，不发送草稿。
+- **发布后登记**：填永久链接 + 发布日期。后端校验平台、域名/HTTPS、类型与长度，写入本机 SQLite 的 `cn_published`；同一链接重复登记只更新。登记后才进入后续跟踪（下一步做）。
+- **知乎 · 小红书回帖**：DSH 读完目标后，按下面的 JSON 交来源；页面展示对方原话、核对时间和针对性中文草稿，可复制、打开原文，再登记你发出的那条评论/回答。同一个 `target` 登记过后自动标为「已回复」。
+- 已登记列表可以删除（只删本机登记，不影响平台上的内容）。
+
+### 回帖目标 JSON（DSH 交接）
+
+```sh
+python3 -B radar.py cn-targets --file data/cn-targets-2026-12-24.json
+```
+
+1–20 条，写入 `data/cn-outreach-picks.json`（本机私有，不进汇报/镜像）。
+
+```json
+[
+  {
+    "platform": "小红书",
+    "target": "https://www.xiaohongshu.com/explore/<note-id>",
+    "post": "可选：原帖或原问题的链接",
+    "topic": "具体问题或主题（≤120 字）",
+    "context": "对方原话 / 上下文（≤300 字）",
+    "draft": "针对这条评论的中文回帖草稿（≤800 字）",
+    "checked_at": "2026-12-24T13:20:00+08:00",
+    "domain": "视频与剪辑（可选，默认）"
+  }
+]
+```
+
+- `platform` 仅支持 知乎、小红书；`target` / `post` 必须是同平台的 HTTPS 链接；`checked_at` 需带时区且不能晚于当前时间。
+- 草稿只在本地显示、复制；留不留外链、能不能提产品由人核对，页面不会替你发布。
+- 接口：`GET /api/cn-outreach` 返回 `{targets, published}`；`POST /api/cn-outreach` 接收 `{"action":"register", platform, kind, url, title, topic?, source_target?, day?}` 或 `{"action":"delete", id}`。`kind`：知乎 文章/回答/评论，小红书 笔记/评论。
+- `cn_published` 与 `cn-outreach-picks.json` 只在 `data/`，不进入日报、导出或外部镜像。

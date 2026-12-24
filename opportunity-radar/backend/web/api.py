@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, collection, database, handoff, pipeline, repo_cases, store, watches
+from .. import ai, cn_outreach, collection, database, handoff, pipeline, repo_cases, store, watches
 from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
 from ..reports import domains, snapshot
@@ -33,8 +33,13 @@ def _case_feed(root, data):
 
 def get(root, path):
     url = urlsplit(path)
-    if url.path in ("/api/outreach", "/api/repo-cases") and path != url.path:
+    if url.path in ("/api/outreach", "/api/repo-cases", "/api/cn-outreach") and path != url.path:
         return _error("接口不存在", 404)
+    if path == "/api/cn-outreach":
+        try:
+            return 200, cn_outreach.feed(root)
+        except (ValueError, OSError, sqlite3.Error, RecursionError, TypeError):
+            return _error("无法读取国内获客记录，请检查本机清单和数据库", 503)
     if path == "/api/settings/collection":
         try:
             settings = collection.load(root)
@@ -184,6 +189,15 @@ def post(request, root):
             return _error("请检查日期、跟踪状态及 Reddit 永久链接。发帖用主帖地址，追问用同帖评论地址。")
         except OSError:
             return _error("无法保存，请检查本机文件权限。", 503)
+    if request.path == "/api/cn-outreach":
+        try:
+            return 200, cn_outreach.change(root, _body(request))
+        except LookupError:
+            return _error("未找到这条记录", 404)
+        except (ValueError, TypeError, AttributeError, RecursionError):
+            return _error("请检查平台、类型、链接、日期和内容。")
+        except (OSError, sqlite3.Error):
+            return _error("无法保存，请检查本机记录", 503)
     match = REVIEW_PATH.fullmatch(request.path)
     domain_match = DOMAIN_PATH.fullmatch(request.path)
     if not match and not domain_match and request.path != "/api/run":

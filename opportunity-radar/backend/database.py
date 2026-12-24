@@ -25,10 +25,18 @@ def connect(path, *, root=None):
     """)
     store.migrate(db, root=root)
     db.execute("""
-        CREATE TABLE IF NOT EXISTS pipeline_runs(
-          id INTEGER PRIMARY KEY, started TEXT NOT NULL, finished TEXT,
-          action TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL
-        )""")
+    CREATE TABLE IF NOT EXISTS pipeline_runs(
+      id INTEGER PRIMARY KEY, started TEXT NOT NULL, finished TEXT,
+      action TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL
+    )""")
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS cn_published(
+      id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE,
+      platform TEXT NOT NULL, kind TEXT NOT NULL,
+      title TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
+      source_target TEXT NOT NULL DEFAULT '', day TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )""")
     return db
 
 

@@ -121,6 +121,9 @@ export const api = {
   collectionSettings: () => request<CollectionState>('settings/collection'),
   saveCollection: (settings: CollectionSettings) => post<CollectionState>('settings/collection', settings),
   outreach: () => request<import('./engagement/handoff').HandOff>('outreach'),
+  cnOutreach: () => request<import('./engagement/cnOutreach').CnFeed>('cn-outreach'),
+  updateCnOutreach: (change: import('./engagement/cnOutreach').CnRegister | import('./engagement/cnOutreach').CnDelete) =>
+    post<import('./engagement/cnOutreach').CnFeed>('cn-outreach', change),
   repoCases: () => request<import('./discovery/cases').CaseFeed>('repo-cases'),
   updateCase: (id:number, action:import('./discovery/cases').CaseAction) =>
     post<import('./discovery/cases').CaseFeed>('repo-cases', {id, action}),

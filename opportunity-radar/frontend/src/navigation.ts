@@ -29,6 +29,9 @@ export const sections = [
     { id: 'outreach', name: '获客中心', icon: 'people', tabs: [
       ['outreach', '参与讨论'], ['posts', '主动发帖'],
     ] },
+    { id: 'cn-outreach', name: '国内获客', icon: 'people', tabs: [
+      ['cn-posts', '知乎 · 小红书发帖'], ['cn-replies', '知乎 · 小红书回帖'],
+    ] },
     { id: 'followup', name: '讨论跟进', icon: 'chat', tabs: [
       ['followup', '我的跟进'], ['replies', '我的回复'],
     ] },

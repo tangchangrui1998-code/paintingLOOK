@@ -8,7 +8,7 @@ const dist = path.resolve(__dirname, '../frontend/dist')
 const now = '2026-12-13T01:00:00Z'
 const date = now.slice(0, 10)
 const previous = '2026-12-12'
-const menuIds = ['review','brief','runs','settings','income','repos','ideas','research','validation','outreach','followup']
+const menuIds = ['review','brief','runs','settings','income','repos','ideas','research','validation','outreach','cn-outreach','followup']
 const safety = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'"
 
 function mock() {
