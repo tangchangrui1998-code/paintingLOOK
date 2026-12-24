@@ -17,6 +17,7 @@ import Replies from './engagement/Replies.vue'
 import Posts from './engagement/Posts.vue'
 import CnPosts from './engagement/CnPosts.vue'
 import CnReplies from './engagement/CnReplies.vue'
+import CnTracking from './engagement/CnTracking.vue'
 import type { ReplyInbox } from './engagement/inbox'
 
 const props = defineProps<{tab: string; params: URLSearchParams; revision: number; day?: string; inbox:ReplyInbox}>()
@@ -27,7 +28,7 @@ const noProject = computed(() => props.tab === 'validation' && !isProjectScope.v
 const view = computed(() => {
   if (noProject.value) return null
   switch (props.tab) {
-    case 'settings': case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'posts': case 'cn-posts': case 'cn-replies': case 'repo-cases': return null
+    case 'settings': case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'posts': case 'cn-posts': case 'cn-replies': case 'cn-tracking': case 'repo-cases': return null
     case 'brief': return Daily
     case 'raw': return RawFeed
     case 'weekly': return Weekly
@@ -92,6 +93,7 @@ onUnmounted(() => sequence++)
     <Replies v-else-if="tab==='replies'" :inbox="inbox" :target="params.get('thread')"/>
     <CnPosts v-else-if="tab==='cn-posts'"/>
     <CnReplies v-else-if="tab==='cn-replies'"/>
+    <CnTracking v-else-if="tab==='cn-tracking'"/>
     <component v-else-if="view && data" :is="view" :key="tab" :tab="tab" :data="data" :params="params"/>
   </KeepAlive>
 </template>

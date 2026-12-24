@@ -18,12 +18,14 @@ const { route, section } = useNavigation()
 const inbox = useInbox(computed(() => ['replies','posts'].includes(route.value.tab)))
 const { unread, keys, ready, unavailable } = inbox
 const alerts = useReplyAlerts(keys, ready)
-watch([route, unread], ([page, n]) => {
+const { status, error, taskError, busy, canAnalyze, outdated, provider, loadStatus, run, refresh, revision } = useTasks()
+const cnUnread = computed(() => status.value?.cn_unread ?? 0)
+const totalUnread = computed(() => unread.value + cnUnread.value)
+watch([route, totalUnread], ([page, n]) => {
   document.title = (n ? '(' + n + ') ' : '') + [page.child, page.page.name, '商机雷达'].filter(Boolean).join(' · ')
 }, {immediate:true})
-const { status, error, taskError, busy, canAnalyze, outdated, provider, loadStatus, run, refresh, revision } = useTasks()
 const globalLabel = computed(() => route.value.tab === 'runs' ? '全部领域 · 采集台账' :
-  ['followup','replies'].includes(route.value.tab) ? '全部领域 · 讨论' : '')
+  ['followup','replies','cn-tracking'].includes(route.value.tab) ? '全部领域 · 讨论' : '')
 watch(status, state => { if (state) setDomains(state.domain_counts, state.focus_domain) })
 const invalidFocus = computed(() => status.value?.focus_domain === 'invalid')
 const unclassified = computed(() => domain.value === '未分类')
@@ -63,13 +65,13 @@ watch(route, value => {
 
 <template>
   <div class="shell" :class="{compact}">
-    <Sidebar :active="section.id" :open="menu" :compact="compact" :status="status" :offline="!!error" :unread="unread" :unavailable="unavailable"
+    <Sidebar :active="section.id" :open="menu" :compact="compact" :status="status" :offline="!!error" :unread="totalUnread" :unavailable="unavailable"
              @toggle="toggleRail" @close="menu=false"/>
     <main id="workspace" :inert="menu">
       <header class="topbar">
         <div class="page-head content-width">
           <div class="page-title">
-            <button id="open-menu" class="icon-button" aria-label="打开导航" aria-controls="navigation" :aria-expanded="menu" @click="menu=true"><Glyph name="menu"/><i v-if="unread" class="mobile-unread" :title="unread+' 条未读回复'"/></button>
+            <button id="open-menu" class="icon-button" aria-label="打开导航" aria-controls="navigation" :aria-expanded="menu" @click="menu=true"><Glyph name="menu"/><i v-if="totalUnread" class="mobile-unread" :title="totalUnread+' 条未读回复'"/></button>
             <h1>{{section.name}}</h1>
             <span v-if="globalLabel" class="global-scope">{{globalLabel}}</span>
             <label v-else-if="route.tab!=='settings' && domainNames.length" class="domain-chooser" :class="{filtered:domain !== 'all'}"
@@ -91,7 +93,7 @@ watch(route, value => {
           </div>
         </div>
         <nav v-if="section.tabs.length" class="subnav content-width" :aria-label="section.name+'子页'">
-          <a v-for="[id,name] of section.tabs" :key="id" :href="'#'+id" :aria-current="route.tab===id?'page':undefined">{{name}}<span v-if="id==='replies' && unread" class="reply-badge">{{unread}}</span></a>
+          <a v-for="[id,name] of section.tabs" :key="id" :href="'#'+id" :aria-current="route.tab===id?'page':undefined">{{name}}<span v-if="id==='replies' && unread" class="reply-badge">{{unread}}</span><span v-if="id==='cn-tracking' && cnUnread" class="reply-badge">{{cnUnread}}</span></a>
         </nav>
       </header>
       <div class="content-width canvas">

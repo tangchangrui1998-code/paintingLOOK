@@ -47,6 +47,7 @@ export interface Observation {
 
 export interface Status {
   focus_domain?: string
+  cn_unread?: number
   domain_counts?: Record<string,number>
   today: string
   running: boolean
@@ -124,6 +125,9 @@ export const api = {
   cnOutreach: () => request<import('./engagement/cnOutreach').CnFeed>('cn-outreach'),
   updateCnOutreach: (change: import('./engagement/cnOutreach').CnRegister | import('./engagement/cnOutreach').CnDelete) =>
     post<import('./engagement/cnOutreach').CnFeed>('cn-outreach', change),
+  cnTracking: () => request<import('./engagement/cnOutreach').CnTracking>('cn-tracking'),
+  readCnReplies: (change: import('./engagement/cnOutreach').CnRead) =>
+    post<import('./engagement/cnOutreach').CnTracking>('cn-tracking', change),
   repoCases: () => request<import('./discovery/cases').CaseFeed>('repo-cases'),
   updateCase: (id:number, action:import('./discovery/cases').CaseAction) =>
     post<import('./discovery/cases').CaseFeed>('repo-cases', {id, action}),

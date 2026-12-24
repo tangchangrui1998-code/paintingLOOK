@@ -37,6 +37,24 @@ def connect(path, *, root=None):
       source_target TEXT NOT NULL DEFAULT '', day TEXT NOT NULL,
       created_at TEXT NOT NULL
     )""")
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS cn_replies(
+      id INTEGER PRIMARY KEY,
+      published_id INTEGER NOT NULL REFERENCES cn_published(id) ON DELETE CASCADE,
+      fingerprint TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
+      text TEXT NOT NULL, posted_at TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL DEFAULT '', draft TEXT NOT NULL DEFAULT '',
+      unread INTEGER NOT NULL DEFAULT 1, replied INTEGER NOT NULL DEFAULT 0,
+      first_seen TEXT NOT NULL,
+      UNIQUE(published_id, fingerprint)
+    )""")
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS cn_checks(
+      id INTEGER PRIMARY KEY,
+      published_id INTEGER NOT NULL REFERENCES cn_published(id) ON DELETE CASCADE,
+      checked_at TEXT NOT NULL, status TEXT NOT NULL,
+      metrics TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT ''
+    )""")
     return db
 
 

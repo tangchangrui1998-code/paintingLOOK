@@ -15,3 +15,17 @@ export type CnRegister = {
   title: string; topic?: string; source_target?: string; day?: string
 }
 export type CnDelete = { action: 'delete'; id: number }
+
+export type CnReply = {
+  id: number; author: string; text: string; posted_at: string; url: string
+  draft: string; unread: boolean; replied: boolean; first_seen: string
+}
+export type CnCheck = {
+  checked_at: string; status: 'ok' | 'partial' | 'unavailable'
+  metrics: Record<string, number>; note: string
+}
+export type CnTracked = CnPublished & {
+  replies: CnReply[]; checks: CnCheck[]; unread: number
+}
+export type CnTracking = { items: CnTracked[]; unread: number }
+export type CnRead = { action: 'read'; id?: number; published_id?: number }

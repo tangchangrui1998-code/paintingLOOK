@@ -152,6 +152,8 @@ python3 -B opportunity-radar/radar.py render
 
 「验证与获客 → 国内获客」提供**知乎 / 小红书发帖与回帖**：内置选题草稿、平台化字数校验、复制标题/正文/标签、打开平台创作页，登记发布后的永久链接；回帖目标由 DSH 用 `python3 -B radar.py cn-targets --file <文件>` 导入（原话 + 针对性中文草稿）。所有发布仍由用户自己完成，复制不算已发布。字段和接口见 [DOMESTIC.md](DOMESTIC.md)。
 
+「讨论跟进 → 知乎 · 小红书」按已登记内容显示回复与未读；DSH 把一次页面核查用 `python3 -B radar.py cn-check --file <文件>` 写回（回复去重、未读、可选中文追问草稿），`radar.py cn-list` 输出待核查清单。见 [DOMESTIC.md](DOMESTIC.md#后续跟踪知乎--小红书)。
+
 ## 存储
 
 - data/radar.sqlite 保存标题、链接、限长摘要、UTC 发布时间、首次发现时间、最近匹配时间以及采集日志。未设置自动清理。已离开回看窗口的状态不会主动刷新。

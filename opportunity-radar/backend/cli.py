@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from . import ai, cn_outreach, collection, config, database, domestic, pipeline, store
+from . import ai, cn_outreach, cn_tracking, collection, config, database, domestic, pipeline, store
 from .collectors.domain_queries import focus
 from .common import ROOT
 
@@ -25,6 +25,9 @@ def _parser():
     ingest.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
     targets = actions.add_parser("cn-targets", help="导入 DSH 核实的知乎/小红书回帖目标与中文草稿")
     targets.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
+    check = actions.add_parser("cn-check", help="导入 DSH 对知乎/小红书已发布内容的回复核查")
+    check.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
+    actions.add_parser("cn-list", help="以 JSON 列出国内已登记内容、回复和最近核查")
     actions.add_parser("configure-ai", help="在本机选择渠道、保存草稿或确认测试和启用")
     actions.add_parser("status", help="查看运行状态和数据量")
     history = actions.add_parser("history", help="查看原文修订、初筛和审阅历史")
@@ -67,6 +70,16 @@ def main():
             detail = " · ".join(f"{name} {n}" for name, n in counts.items())
             print(f"国内回帖目标 · {len(targets)} 条 · {detail}")
             return 0
+        if args.action == "cn-check":
+            checks = cn_tracking.load_file(args.file)
+            database.initialize(ROOT)
+            result = cn_tracking.record(ROOT, checks)
+            print(f"国内跟踪核查 · {result['checked']} 条 · 新增回复 {result['added']} 条")
+            return 0
+        if args.action == "cn-list":
+            database.initialize(ROOT)
+            print(json.dumps(cn_tracking.inbox(ROOT), ensure_ascii=False, indent=2))
+            return 0
         if args.action in ("collect", "index", "render", "analyze"):
             if args.action == "analyze" and not ai.configured():
                 print("请先在本机运行 python3 -B radar.py configure-ai。", file=sys.stderr)
@@ -98,6 +111,8 @@ def main():
         print("国内信源导入失败 · " + str(exc), file=sys.stderr)
     except cn_outreach.Invalid as exc:
         print("回帖目标导入失败 · " + str(exc), file=sys.stderr)
+    except cn_tracking.Invalid as exc:
+        print("回复核查导入失败 · " + str(exc), file=sys.stderr)
     except store.RevisionConflict:
         print("原文已更新，请核对新版后再保存。", file=sys.stderr)
     except BlockingIOError:

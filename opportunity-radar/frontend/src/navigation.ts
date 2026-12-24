@@ -33,7 +33,7 @@ export const sections = [
       ['cn-posts', '知乎 · 小红书发帖'], ['cn-replies', '知乎 · 小红书回帖'],
     ] },
     { id: 'followup', name: '讨论跟进', icon: 'chat', tabs: [
-      ['followup', '我的跟进'], ['replies', '我的回复'],
+      ['followup', '我的跟进'], ['replies', '我的回复'], ['cn-tracking', '知乎 · 小红书'],
     ] },
   ] },
 ] as const

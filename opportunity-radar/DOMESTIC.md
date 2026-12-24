@@ -92,7 +92,7 @@ python3 -B radar.py ingest --file -        # 从标准输入读
 
 - **知乎 · 小红书发帖**：内置 6 个从已核实素材整理的推荐选题（3 个知乎文章 + 3 个小红书笔记），可新建草稿、编辑、改平台（知乎：文章/回答；小红书：笔记）。本地校验：小红书标题 ≤20 字、正文 ≤1000 字、标签 ≤10 个；知乎标题 ≤100 字、正文 ≤10000 字；知乎回答必须填 `https://www.zhihu.com/question/<id>` 形式的问题链接。草稿自动保存在当前浏览器（`radar.cn.posts.v1`）。
 - 「去知乎发布」打开 `https://zhuanlan.zhihu.com/write`（回答则打开问题链接）；「去小红书发布」打开 `https://creator.xiaohongshu.com/publish/publish?source=official`。只打开页面，不发送草稿。
-- **发布后登记**：填永久链接 + 发布日期。后端校验平台、域名/HTTPS、类型与长度，写入本机 SQLite 的 `cn_published`；同一链接重复登记只更新。登记后才进入后续跟踪（下一步做）。
+- **发布后登记**：填永久链接 + 发布日期。后端校验平台、域名/HTTPS、类型与长度，写入本机 SQLite 的 `cn_published`；同一链接重复登记只更新。登记后进入后续跟踪。
 - **知乎 · 小红书回帖**：DSH 读完目标后，按下面的 JSON 交来源；页面展示对方原话、核对时间和针对性中文草稿，可复制、打开原文，再登记你发出的那条评论/回答。同一个 `target` 登记过后自动标为「已回复」。
 - 已登记列表可以删除（只删本机登记，不影响平台上的内容）。
 
@@ -123,3 +123,28 @@ python3 -B radar.py cn-targets --file data/cn-targets-2026-12-24.json
 - 草稿只在本地显示、复制；留不留外链、能不能提产品由人核对，页面不会替你发布。
 - 接口：`GET /api/cn-outreach` 返回 `{targets, published}`；`POST /api/cn-outreach` 接收 `{"action":"register", platform, kind, url, title, topic?, source_target?, day?}` 或 `{"action":"delete", id}`。`kind`：知乎 文章/回答/评论，小红书 笔记/评论。
 - `cn_published` 与 `cn-outreach-picks.json` 只在 `data/`，不进入日报、导出或外部镜像。
+
+## 后续跟踪（知乎 / 小红书）
+
+「讨论跟进 → 知乎 · 小红书」列出所有登记过的发帖与回复：最近一次核查状态、互动数、回复、未读、「中文追问草稿」。顶部与「讨论跟进」标签显示未读数字；可单条、本讨论或全部标为已读。
+
+DSH 打开登记过的页面，读评论区后把一次核查写成 JSON：
+
+```sh
+python3 -B radar.py cn-check --file data/cn-check-2026-12-25.json
+```
+
+- 支持单条、数组、`{"items":[...]}`、JSONL；一次 1–60 条。字段：
+  - `url`：必须和登记时的已发布链接一致；
+  - `checked_at`：带时区的 ISO 时间；
+  - `status`：`ok` / `partial` / `unavailable`；
+  - `metrics`：可选，`likes` 赞 / `collects` 藏 / `comments` 评 / `views` 浏览 / `shares` 转 / `wants` 想要（非负整数）；
+  - `note`：可选，这次核查的说明（≤500 字）；
+  - `replies`：`[{author?, text, posted_at?, url?, draft?}]`，`text` 必填（≤1000 字），`draft` 是给这条回复写的中文追问草稿（≤800 字）。
+- `status` 不是 `ok` 时仍会记录这次核查（页面显示「只查到部分内容」/「暂时无法核实」），但不会加入回复。
+- 回复按 `author + text + posted_at` 的指纹去重（同一发布内唯一）；新指纹插入时为未读。DSH 每次可以提交当页看到的完整回复列表，也可以只提交新增。
+- 删除已登记内容会连带删除它的回复和核查记录。
+- `python3 -B radar.py cn-list` 以 JSON 输出全部已登记内容、回复和最近核查，供 DSH 决定下一次该核查哪些页面。
+- 接口：`GET /api/cn-tracking` 返回 `{items, unread}`；`POST /api/cn-tracking` 接受 `{"action":"read","id":<回复编号>}`、`{"action":"read","published_id":<登记编号>}` 或 `{"action":"read"}`（全部）。`/api/status` 增加 `cn_unread` 供导航徽标。
+
+本阶段还没有自动触发 DSH 核查的定时任务、暂停/期限与系统通知；DSH 读完页面后需要自己写回。
