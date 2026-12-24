@@ -154,6 +154,8 @@ python3 -B opportunity-radar/radar.py render
 
 「讨论跟进 → 知乎 · 小红书」按已登记内容显示回复与未读；DSH 把一次页面核查用 `python3 -B radar.py cn-check --file <文件>` 写回（回复去重、未读、可选中文追问草稿），`radar.py cn-list` 输出待核查清单。见 [DOMESTIC.md](DOMESTIC.md#后续跟踪知乎--小红书)。
 
+「验证中心 → 闲鱼验证」登记试价宝贝：DSH 用 `python3 -B radar.py xianyu-check --file <文件>` 写回浏览、想要、超赞、留言；私信、拍下、付款、退款、实收由你回填，页面展示浏览 → 想要 → 私信 → 拍下 → 付款 → 实收的漏斗与历史快照。`radar.py xianyu-list` 输出待核查清单。见 [DOMESTIC.md](DOMESTIC.md#闲鱼试价验证)。
+
 ## 存储
 
 - data/radar.sqlite 保存标题、链接、限长摘要、UTC 发布时间、首次发现时间、最近匹配时间以及采集日志。未设置自动清理。已离开回看窗口的状态不会主动刷新。

@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, cn_outreach, cn_tracking, collection, database, handoff, pipeline, repo_cases, store, watches
+from .. import ai, cn_outreach, cn_tracking, collection, database, handoff, pipeline, repo_cases, store, watches, xianyu
 from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
 from ..reports import domains, snapshot
@@ -33,7 +33,7 @@ def _case_feed(root, data):
 
 def get(root, path):
     url = urlsplit(path)
-    if url.path in ("/api/outreach", "/api/repo-cases", "/api/cn-outreach", "/api/cn-tracking") and path != url.path:
+    if url.path in ("/api/outreach", "/api/repo-cases", "/api/cn-outreach", "/api/cn-tracking", "/api/xianyu") and path != url.path:
         return _error("接口不存在", 404)
     if path == "/api/cn-outreach":
         try:
@@ -45,6 +45,11 @@ def get(root, path):
             return 200, cn_tracking.inbox(root)
         except (ValueError, OSError, sqlite3.Error, RecursionError, TypeError):
             return _error("无法读取国内跟踪记录，请检查本机数据库", 503)
+    if path == "/api/xianyu":
+        try:
+            return 200, xianyu.feed(root)
+        except (ValueError, OSError, sqlite3.Error, RecursionError, TypeError):
+            return _error("无法读取闲鱼验证记录，请检查本机数据库", 503)
     if path == "/api/settings/collection":
         try:
             settings = collection.load(root)
@@ -211,6 +216,15 @@ def post(request, root):
             return _error("未找到这条回复", 404)
         except (ValueError, TypeError, AttributeError, RecursionError):
             return _error("请检查请求格式和回复编号。")
+        except (OSError, sqlite3.Error):
+            return _error("无法保存，请检查本机记录", 503)
+    if request.path == "/api/xianyu":
+        try:
+            return 200, xianyu.change(root, _body(request))
+        except LookupError:
+            return _error("未找到这个宝贝", 404)
+        except (ValueError, TypeError, AttributeError, RecursionError):
+            return _error("请检查链接、价格、日期和回填数字。")
         except (OSError, sqlite3.Error):
             return _error("无法保存，请检查本机记录", 503)
     match = REVIEW_PATH.fullmatch(request.path)

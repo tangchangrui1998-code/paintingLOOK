@@ -148,3 +148,27 @@ python3 -B radar.py cn-check --file data/cn-check-2026-12-25.json
 - 接口：`GET /api/cn-tracking` 返回 `{items, unread}`；`POST /api/cn-tracking` 接受 `{"action":"read","id":<回复编号>}`、`{"action":"read","published_id":<登记编号>}` 或 `{"action":"read"}`（全部）。`/api/status` 增加 `cn_unread` 供导航徽标。
 
 本阶段还没有自动触发 DSH 核查的定时任务、暂停/期限与系统通知；DSH 读完页面后需要自己写回。
+
+## 闲鱼试价验证
+
+「验证中心 → 闲鱼验证」用来挂一个**真实可交付**的服务/试用试价：
+
+1. 在闲鱼上架后，页面右上角「＋ 登记试价宝贝」登记：宝贝链接（`https://www.goofish.com/item?id=…`）、标题、价格（元）、上架日期、试价说明（≤500 字）。同一链接重复登记只更新。
+2. DSH 打开宝贝页，把公开数字写回：
+   ```sh
+   python3 -B radar.py xianyu-check --file data/xianyu-2026-12-25.json
+   ```
+   JSON 是数组、`{"items":[...]}` 或 JSONL，一次 1–60 条；每条字段：
+   - `url`：已登记的宝贝链接（必须一致）；
+   - `checked_at`：带时区的 ISO 时间；
+   - `views` 浏览、`wants` 想要、`likes` 超赞、`comments` 留言：至少一项，非负整数；
+   - `note`：可选，≤500 字（例如「登录态下读取」）。
+   没有登记的链接会整份拒绝并提示。
+3. **手动回填**：页面里展开「回填私信 / 成交」，填 私信 `chats`、拍下 `orders`、付款 `paid`、退款 `refunds`、实收 `revenue`（元）和备注。只有你知道这些，所以不由 DSH 采。
+4. 页面展示漏斗：**浏览 → 想要 → 私信 → 拍下 → 付款 → 实收**；次行显示超赞 / 留言 / 退款。当前数字是所有快照按时间合并（每个字段取最近一次出现的值），每次快照都保留记录明细（DSH 公开快照 / 手动回填）。
+5. `python3 -B radar.py xianyu-list` 以 JSON 列出全部登记与最新数字，供 DSH 决定下一轮读哪些宝贝。
+
+接口：`GET /api/xianyu` 返回 `{items:[{…, metrics, history, updated_at}]}`；`POST /api/xianyu` 接受
+`{"action":"register", url, title, price, offer?, day?}`、`{"action":"metrics", id, chats?, orders?, paid?, refunds?, revenue?, note?}` 或 `{"action":"delete", id}`。
+
+边界：页面和 DSH 都不下单、不聊天、不代发；只读公开宝贝页上的数字。卖真服务、不刷单，遵守闲鱼对虚拟物品与服务的规则。试价、停止条件和结论仍需自己判断；数字只是行为证据，不等于市场规模。

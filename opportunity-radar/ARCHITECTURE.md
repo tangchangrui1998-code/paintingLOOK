@@ -26,6 +26,7 @@
 | [backend/domestic.py](backend/domestic.py) | DSH 国内信源交接：校验 JSON、写入 leads、按平台记运行回执（见 [DOMESTIC.md](DOMESTIC.md)） |
 | [backend/cn_outreach.py](backend/cn_outreach.py) | 国内获客：知乎/小红书回帖目标清单、已发布内容登记（本机 SQLite `cn_published`）；[frontend/src/engagement/CnPosts.vue](frontend/src/engagement/CnPosts.vue)、[CnReplies.vue](frontend/src/engagement/CnReplies.vue) |
 | [backend/cn_tracking.py](backend/cn_tracking.py) | 国内后续跟踪：DSH `cn-check` 快照、回复指纹去重、未读/已读（`cn_replies`、`cn_checks`）、`cn-list`；[frontend/src/engagement/CnTracking.vue](frontend/src/engagement/CnTracking.vue) |
+| [backend/xianyu.py](backend/xianyu.py) | 闲鱼试价验证：登记宝贝、DSH `xianyu-check` 公开数字、用户回填成交（`cn_xianyu_listings`、`cn_xianyu_checks`）、`xianyu-list`；[frontend/src/engagement/XianyuValidation.vue](frontend/src/engagement/XianyuValidation.vue) |
 | [backend/database.py](backend/database.py)、[backend/store](backend/store) | 备份、升级、证据映射、分页、按版本追加审阅与初筛历史 |
 | [backend/config.py](backend/config.py) | 本机渠道、验证和启用。每批固定一份配置，工作台和命令行共用配置校验及虚构样本测试 |
 | [backend/ai](backend/ai) | 出站许可和敏感字段检查、模型调用、重试与结果校验 |

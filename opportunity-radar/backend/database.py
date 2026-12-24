@@ -55,6 +55,19 @@ def connect(path, *, root=None):
       checked_at TEXT NOT NULL, status TEXT NOT NULL,
       metrics TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT ''
     )""")
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS cn_xianyu_listings(
+      id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL, price REAL NOT NULL, offer TEXT NOT NULL DEFAULT '',
+      day TEXT NOT NULL, created_at TEXT NOT NULL
+    )""")
+    db.execute("""
+    CREATE TABLE IF NOT EXISTS cn_xianyu_checks(
+      id INTEGER PRIMARY KEY,
+      listing_id INTEGER NOT NULL REFERENCES cn_xianyu_listings(id) ON DELETE CASCADE,
+      checked_at TEXT NOT NULL, source TEXT NOT NULL,
+      metrics TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT ''
+    )""")
     return db
 
 

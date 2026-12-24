@@ -128,6 +128,9 @@ export const api = {
   cnTracking: () => request<import('./engagement/cnOutreach').CnTracking>('cn-tracking'),
   readCnReplies: (change: import('./engagement/cnOutreach').CnRead) =>
     post<import('./engagement/cnOutreach').CnTracking>('cn-tracking', change),
+  xianyu: () => request<import('./engagement/xianyu').XianyuFeed>('xianyu'),
+  updateXianyu: (change: import('./engagement/xianyu').XianyuChange) =>
+    post<import('./engagement/xianyu').XianyuFeed>('xianyu', change),
   repoCases: () => request<import('./discovery/cases').CaseFeed>('repo-cases'),
   updateCase: (id:number, action:import('./discovery/cases').CaseAction) =>
     post<import('./discovery/cases').CaseFeed>('repo-cases', {id, action}),

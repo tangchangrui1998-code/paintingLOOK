@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from . import ai, cn_outreach, cn_tracking, collection, config, database, domestic, pipeline, store
+from . import ai, cn_outreach, cn_tracking, collection, config, database, domestic, pipeline, store, xianyu
 from .collectors.domain_queries import focus
 from .common import ROOT
 
@@ -28,6 +28,9 @@ def _parser():
     check = actions.add_parser("cn-check", help="导入 DSH 对知乎/小红书已发布内容的回复核查")
     check.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
     actions.add_parser("cn-list", help="以 JSON 列出国内已登记内容、回复和最近核查")
+    xy_check = actions.add_parser("xianyu-check", help="导入 DSH 读取的闲鱼宝贝公开数字快照")
+    xy_check.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
+    actions.add_parser("xianyu-list", help="以 JSON 列出闲鱼验证登记与最新数字")
     actions.add_parser("configure-ai", help="在本机选择渠道、保存草稿或确认测试和启用")
     actions.add_parser("status", help="查看运行状态和数据量")
     history = actions.add_parser("history", help="查看原文修订、初筛和审阅历史")
@@ -80,6 +83,16 @@ def main():
             database.initialize(ROOT)
             print(json.dumps(cn_tracking.inbox(ROOT), ensure_ascii=False, indent=2))
             return 0
+        if args.action == "xianyu-check":
+            checks = xianyu.load_file(args.file)
+            database.initialize(ROOT)
+            result = xianyu.record_checks(ROOT, checks)
+            print(f"闲鱼核查 · {result['checked']} 条 · 已写入快照")
+            return 0
+        if args.action == "xianyu-list":
+            database.initialize(ROOT)
+            print(json.dumps(xianyu.feed(ROOT), ensure_ascii=False, indent=2))
+            return 0
         if args.action in ("collect", "index", "render", "analyze"):
             if args.action == "analyze" and not ai.configured():
                 print("请先在本机运行 python3 -B radar.py configure-ai。", file=sys.stderr)
@@ -113,6 +126,8 @@ def main():
         print("回帖目标导入失败 · " + str(exc), file=sys.stderr)
     except cn_tracking.Invalid as exc:
         print("回复核查导入失败 · " + str(exc), file=sys.stderr)
+    except xianyu.Invalid as exc:
+        print("闲鱼核查导入失败 · " + str(exc), file=sys.stderr)
     except store.RevisionConflict:
         print("原文已更新，请核对新版后再保存。", file=sys.stderr)
     except BlockingIOError:

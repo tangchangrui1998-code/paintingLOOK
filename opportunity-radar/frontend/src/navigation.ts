@@ -24,7 +24,7 @@ export const sections = [
   ] },
   { title: '验证与获客', items: [
     { id: 'validation', name: '验证中心', icon: 'verify', tabs: [
-      ['validation', '产品验证'], ['experiments', '实验记录'],
+      ['validation', '产品验证'], ['xianyu', '闲鱼验证'], ['experiments', '实验记录'],
     ] },
     { id: 'outreach', name: '获客中心', icon: 'people', tabs: [
       ['outreach', '参与讨论'], ['posts', '主动发帖'],
