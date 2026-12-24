@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend import ai, config, database, pipeline, store
+from backend import ai, collection, config, database, pipeline, store
 from backend.collectors import feeds
 from backend.common import run_lock, stamp
 
@@ -194,3 +194,33 @@ class PipelineTest(Fixture):
             path.rename(path.with_suffix(".tmp"))
             path.symlink_to(path.with_suffix(".tmp"))
             self.assertFalse(config.deepseek_key(self.root))
+
+
+class CollectionTest(Fixture):
+    def test_disabled_sources_and_scout_are_skipped_and_cli_overrides_are_temporary(self):
+        github = self.fake(feeds, "refresh_scout")
+        called = []
+
+        def hn(since, *, domain):
+            self.assertEqual(domain, "视频与剪辑")
+            called.append(since)
+            return [], "synthetic"
+        self.fake(feeds, "SOURCES", {"GitHub": fake_feed, "Hacker News": hn})
+        settings = dict(domain="视频与剪辑", days=12, limit=1, sources=["Hacker News"])
+        collection.save(self.root, settings)
+        result = self.run_job()
+        self.assertEqual(result["added"], 0)
+        self.assertIsNone(result["discovery"])
+        self.assertIn("近 12 天", result["summary"])
+        self.run_job(days=4)
+        self.assertEqual(len(called), 2)
+        self.assertAlmostEqual((called[1] - called[0]).total_seconds(), 8 * 86400, delta=10)
+        github.assert_not_called()
+        self.assertEqual(collection.load(self.root), settings)
+
+    def test_cli_batch_override_does_not_change_saved_defaults(self):
+        self.enable_fixture()
+        collection.save(self.root, dict(domain="all", days=7, limit=1, sources=["GitHub"]))
+        self.run_job(limit=2)
+        self.assertEqual(self.model.call_count, 2)
+        self.assertEqual(collection.load(self.root)["limit"], 1)

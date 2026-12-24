@@ -7,6 +7,7 @@ export const sections = [
       ['brief', '每日研判'], ['weekly', '每周分析'], ['raw', '原始记录'],
     ] },
     { id: 'runs', name: '运行记录', icon: 'running', tabs: [] },
+    { id: 'settings', name: '采集与模型设置', icon: 'settings', tabs: [] },
   ] },
   { title: '发现与研究', items: [
     { id: 'income', name: '案例库', icon: 'chart', tabs: [['income', '赚钱案例'], ['products', '竞品监控'], ['repo-cases', '开源案例']] },

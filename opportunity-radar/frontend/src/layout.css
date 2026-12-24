@@ -33,6 +33,7 @@ body.has-drawer{overflow:hidden}
 .subnav a[aria-current]::after{content:'';position:absolute;inset:auto 0 0;height:3px;border-radius:3px 3px 0 0;background:#198064}
 .notice{color:#365e52;background:#e6f1eb;border-radius:10px;padding:11px 15px;margin-bottom:16px;font-size:13px}
 .notice a{flex-shrink:0;margin-left:auto;gap:3px;font-weight:550}
+.notice a+a{margin-left:4px}
 .notice a .glyph{width:15px}
 .notice .text-btn{white-space:normal;text-align:left}
 .field{min-height:38px;min-width:0;max-width:100%;font-size:13px;line-height:1.45;padding:8px 12px;border:1px solid #d7e0dc;border-radius:8px;background:#fff}

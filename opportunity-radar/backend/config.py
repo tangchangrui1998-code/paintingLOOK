@@ -111,19 +111,32 @@ def load_provider(root=ROOT):
         return Provider("invalid", "", "")
 
 
-def _save(root, profile):
+def write_profile(root, profile):
+    """Atomically replace a validated local profile while the caller holds run_lock."""
     parse_profile(profile)
+    path = root / PROFILE
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        temp = Path(tmp.name)
+        try:
+            tmp.write(json.dumps(profile).encode("ascii"))
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def _save(root, profile):
     with run_lock(root):
-        path = root / PROFILE
-        with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-            temp = Path(tmp.name)
-            try:
-                tmp.write(json.dumps(profile).encode("ascii"))
-                tmp.flush()
-                os.fsync(tmp.fileno())
-                temp.replace(path)
-            finally:
-                temp.unlink(missing_ok=True)
+        write_profile(root, profile)
+
+
+def probe(target):
+    """Exercise the same output checks as a batch without using any real records."""
+    from . import ai
+    ai.analyze(dict(source="GitHub", kind="GitHub 议题", title="Example: duplicate files",
+                    excerpt="My fictional batch job exported the same clip twice."),
+               provider=target, attempts=1)
 
 
 def configure(root=ROOT):
@@ -166,9 +179,7 @@ def configure(root=ROOT):
         print("配置格式无效，未发送或保存。")
         return 1
     try:
-        ai.analyze(dict(source="GitHub", kind="GitHub 议题", title="Example: duplicate files",
-                        excerpt="My fictional batch job exported the same clip twice."),
-                   provider=target, attempts=1)
+        probe(target)
     except ai.AnalysisError as exc:
         print(f"样本测试失败（{exc.code}），原设置未改动。请核对协议、地址和模型。")
         return 1

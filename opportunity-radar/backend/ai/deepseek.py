@@ -25,8 +25,8 @@ def configured(root=ROOT):
 
 
 def _post(body, provider):
-    # HTTPSConnection neither follows redirects nor forwards the bearer token to
-    # an endpoint supplied by a source, a browser request or a model response.
+    # Send only the key bound to this validated profile. HTTPSConnection
+    # never follows redirects, including during a settings probe.
     endpoint = urlsplit(provider.base_url)
     if endpoint.scheme != "https" or not provider.configured:
         raise AnalysisError("not_configured", stop_batch=True)

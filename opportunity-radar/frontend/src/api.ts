@@ -105,7 +105,21 @@ function post<T>(path: string, body: unknown) {
   })
 }
 
+export type ModelSettings = Status['ai'] & {
+  base_url: string; official_url: string; official_model: string
+}
+export type ModelTarget = {provider: 'official' | 'custom'; base_url: string; model: string}
+export type CollectionSettings = {domain: string; days: number; limit: number; sources: string[]}
+export type CollectionState = CollectionSettings & {domains: string[]; available: string[]; invalid?: boolean}
+
 export const api = {
+  modelSettings: () => post<ModelSettings>('settings/model', {action: 'read'}),
+  testModel: (target: ModelTarget, key: string) =>
+    post<{ticket: string}>('settings/model', {action: 'test', ...target, key}),
+  saveModel: (change: ({action: 'draft'} & ModelTarget) | {action: 'enable'; ticket: string} | {action: 'disable'}) =>
+    post<ModelSettings>('settings/model', change),
+  collectionSettings: () => request<CollectionState>('settings/collection'),
+  saveCollection: (settings: CollectionSettings) => post<CollectionState>('settings/collection', settings),
   outreach: () => request<import('./engagement/handoff').HandOff>('outreach'),
   repoCases: () => request<import('./discovery/cases').CaseFeed>('repo-cases'),
   updateCase: (id:number, action:import('./discovery/cases').CaseAction) =>

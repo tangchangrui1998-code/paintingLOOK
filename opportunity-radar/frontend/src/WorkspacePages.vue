@@ -24,7 +24,7 @@ const noProject = computed(() => props.tab === 'validation' && !isProjectScope.v
 const view = computed(() => {
   if (noProject.value) return null
   switch (props.tab) {
-    case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'repo-cases': return null
+    case 'settings': case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'repo-cases': return null
     case 'brief': return Daily
     case 'raw': return RawFeed
     case 'weekly': return Weekly

@@ -175,7 +175,7 @@ class WorkflowTest(unittest.TestCase):
             thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
             thread.start()
             try:
-                self.assertEqual(self.request("/health")["api"], 6)
+                self.assertEqual(self.request("/health")["api"], 7)
                 self.assertEqual(self.request("/api/repo-cases")["items"], [])
                 self.request("/api/repo-cases", {"action": "flag", "id": 404}, 404)
                 self.assertEqual(self.request("/api/outreach")["tracked"][0]["id"], "001")

@@ -57,8 +57,9 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
           <span v-if="status.ai.requires_https">公网 HTTP 地址仅可保存为草稿，启用需使用 HTTPS。</span>
           <span v-else>渠道已保存为本机草稿，暂不发送数据。</span>
         </template>
-        <span v-else-if="status.ai.provider === 'invalid' || !status.ai.configured">在本机 <code>opportunity-radar</code> 目录运行 <code>python3 -B radar.py configure-ai</code> 选择渠道，完成后刷新页面。</span>
+        <span v-else-if="status.ai.provider === 'invalid' || !status.ai.configured">请选择渠道并测试连接。</span>
         <span v-else-if="status.ai.provider">{{status.ai.model}} · 已初筛 {{status.counts.ready}} 条，初筛失败 {{status.counts.failed}} 条。</span>
+        <a class="text-btn" href="#settings">采集与模型设置 <Glyph name="right"/></a>
       </div>
     </section>
     <section class="surface detail-pad">

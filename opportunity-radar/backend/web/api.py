@@ -7,11 +7,12 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, database, handoff, pipeline, repo_cases, store, watches
+from .. import ai, collection, database, handoff, pipeline, repo_cases, store, watches
 from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
 from ..reports import domains, snapshot
 from ..store.categories import DOMAINS
+from . import model_settings
 
 REVIEW_PATH = re.compile(r"/api/observations/([1-9][0-9]{0,18})/review")
 DOMAIN_PATH = re.compile(r"/api/observations/([1-9][0-9]{0,18})/domain")
@@ -34,6 +35,14 @@ def get(root, path):
     url = urlsplit(path)
     if url.path in ("/api/outreach", "/api/repo-cases") and path != url.path:
         return _error("接口不存在", 404)
+    if path == "/api/settings/collection":
+        try:
+            settings = collection.load(root)
+        except collection.InvalidSettings:
+            settings = dict(collection.defaults(), invalid=True)
+        except OSError:
+            return _error("无法读取采集设置，请检查文件权限。", 503)
+        return 200, dict(settings, available=collection.defaults()["sources"], domains=COLLECTION_DOMAINS)
     if path == "/api/outreach":
         try:
             return 200, handoff.feed(root)
@@ -134,6 +143,23 @@ def _start(server, root, action, *, domain=None):
 
 
 def post(request, root):
+    # Even reading the configured endpoint requires the same-origin POST guard.
+    if request.path in ("/api/settings/model", "/api/settings/collection"):
+        try:
+            data = _body(request)
+            if request.path == "/api/settings/model":
+                if data == {"action": "read"}:
+                    return 200, model_settings.read(root)
+                return model_settings.change(root, data)
+            settings = collection.save(root, data)
+            return 200, dict(settings, available=collection.defaults()["sources"], domains=COLLECTION_DOMAINS)
+        except (ValueError, RecursionError):
+            return _error("设置格式无效，请检查输入。")
+        except BlockingIOError:
+            return _error("已有任务正在运行，请结束后再保存。", 409)
+        except OSError:
+            return _error("无法读写设置，请检查本机文件权限。", 503)
+
     if request.path == "/api/repo-cases":
         try:
             return 200, _case_feed(root, repo_cases.change(root, _body(request)))
@@ -179,6 +205,8 @@ def post(request, root):
                 if data["domain"] not in COLLECTION_DOMAINS:
                     return _error("请选择可采集的领域或全部领域")
                 return _start(request.server, root, "collect", domain=data["domain"])
+    except collection.InvalidSettings as exc:
+        return _error(str(exc), 409)
     except store.RevisionConflict:
         return _error("原文已更新，请核对新版后再保存", 409)
     except (ValueError, RecursionError):

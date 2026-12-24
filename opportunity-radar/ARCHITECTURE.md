@@ -24,7 +24,7 @@
 | [backend/collectors](backend/collectors) | 各来源适配、并行拉取、日期边界、按来源记录成功或失败、GitHub 定日样本 |
 | [backend/pipeline.py](backend/pipeline.py) | CLI 和 HTTP 的任务编排、跨进程互斥、状态及失败恢复 |
 | [backend/database.py](backend/database.py)、[backend/store](backend/store) | 备份、升级、证据映射、分页、按版本追加审阅与初筛历史 |
-| [backend/config.py](backend/config.py) | 本机渠道、验证和启用。每批固定一份配置，API 不接受地址或密钥，不向浏览器返回这两个字段 |
+| [backend/config.py](backend/config.py) | 本机渠道、验证和启用。每批固定一份配置，工作台和命令行共用配置校验及虚构样本测试 |
 | [backend/ai](backend/ai) | 出站许可和敏感字段检查、模型调用、重试与结果校验 |
 | [backend/web](backend/web) | 仅回环地址的服务，固定资源路由、输入检查和 JSON API |
 | [frontend/src](frontend/src) | Vue 3 + TypeScript 工作台。navigation.ts 维护导航与地址，useTasks.ts 监视任务，useReviews.ts 管理草稿，WorkspacePages.vue 负责资料加载和子页缓存 |
@@ -34,6 +34,8 @@
 
 - `/app/` 中的主导航只挂载一次。子页面使用 URL 片段，日报日期、需求类别和付费口径可作为片段参数。侧栏高亮跟随父菜单，移动端抽屉关闭后将焦点还给导航按钮。
 - 审阅中心读取 `GET /api/observations` 及单条详情，向 `POST /api/observations/{id}/review` 提交原文版本和意见。运行记录使用 `GET /api/runs`。所有模块共享 `GET /api/status` 和 `POST /api/run`。
+- `POST /api/settings/model` 经本机同源校验后，支持 read、draft、test、enable、disable。设置页可读取渠道地址，接口不返回密钥。只有 test 接受新密钥，向确认的 HTTPS 渠道发送一次虚构样本。测试通过后，服务在内存中保留对应配置至多 5 分钟供确认，enable 只接受一次性凭证。替换配置、重新测试或重启服务后须重新验证。常规状态和任务接口不传渠道地址或密钥。
+- `GET /api/settings/collection` 读取本机默认领域、来源、回看天数和初筛上限。POST 只接受预设领域、来源和合法整数范围，原子更新 `data/focus.json`。保存时和任务共用写锁。文件损坏时禁止启动采集和初筛，设置页显示默认值以供修复。
 - 审阅列表支持同时传入 source 和 domain，先筛选再分页。observation_domains 通过稳定的观察编号关联自动和手动分类，分类变更独立于内容版本与审阅记录。向 `POST /api/observations/{id}/domain` 传 domain 和 revision，空字符串清除手动指定，版本过期返回 409。状态接口的 domain_counts 是全库统计，队列 stage_counts 按当前领域计算。
 - `GET /api/status` 的 focus_domain 来自本机 `data/focus.json`。工作台向 `POST /api/run` 发送 `{"action":"collect","domain":"文档与数据"}` 时，指定领域仅用于这次采集和随后的初筛。允许七个采集领域及 `all`。未传 domain 时按本机关注范围运行，单独的 analyze 不接收 domain。采集器按固定词表缩小查询，初筛候选与失败重试复用审阅库的有效分类，在批量上限前筛选。页面切换领域不写本机配置，离线索引仍包含所有领域。
 - `GET /api/workspace?domain=领域名` 按来源和主题筛选。顶层明确标注 domain 且所有条目都属于该领域的日报保留全文，其他日报显示本领域摘录，周报正文保留在全部领域。显式请求 domain=all 时还会提供实验来源默认领域。无参数接口保留旧快照格式。领域覆盖、实验标签及个人讨论不进入镜像。今日精选按发布时间判断讨论是否在 24 小时内，采集时间单独显示。

@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from . import ai, config, database, pipeline, store
+from . import ai, collection, config, database, pipeline, store
 from .collectors.domain_queries import focus
 from .common import ROOT
 
@@ -15,9 +15,9 @@ def _parser():
     for name, title in (("collect", "拉取公开源、生成本机快照并初筛"),
                         ("analyze", "只处理尚未初筛或到期重试的记录")):
         cmd = actions.add_parser(name, help=title)
-        cmd.add_argument("--limit", type=int, default=pipeline.BATCH, help="初筛上限 1–2000")
+        cmd.add_argument("--limit", type=int, help="初筛上限 1–2000")
         if name == "collect":
-            cmd.add_argument("--days", type=int, default=7, help="回溯 1–14 天")
+            cmd.add_argument("--days", type=int, help="回溯 1–14 天")
             cmd.add_argument("--no-ai", action="store_true", help="只采集，跳过外部模型")
     actions.add_parser("index", help="离线同步观察库及本机快照")
     actions.add_parser("render", help="完成当日报告后更新导出")
@@ -53,8 +53,8 @@ def main():
             if args.action == "analyze" and not ai.configured():
                 print("请先在本机运行 python3 -B radar.py configure-ai。", file=sys.stderr)
                 return 1
-            result = pipeline.execute(args.action, days=getattr(args, "days", 7),
-                                      limit=getattr(args, "limit", pipeline.BATCH),
+            result = pipeline.execute(args.action, days=getattr(args, "days", None),
+                                      limit=getattr(args, "limit", None),
                                       use_ai=not getattr(args, "no_ai", False))
             print(result["summary"])
             return 0 if result["status"] == "ok" else 2
@@ -74,6 +74,8 @@ def main():
                                       revision=args.revision)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
+    except collection.InvalidSettings as exc:
+        print(str(exc), file=sys.stderr)
     except store.RevisionConflict:
         print("原文已更新，请核对新版后再保存。", file=sys.stderr)
     except BlockingIOError:

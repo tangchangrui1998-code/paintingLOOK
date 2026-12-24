@@ -27,11 +27,12 @@ def store(db, source, rows, start, current, detail, *, ok=True):
     return len(unique), added
 
 
-def collect(db, now, days, domain="all"):
+def collect(db, now, days, domain="all", *, sources=None):
     start = now - timedelta(days=days)
     failures = 0
     with ThreadPoolExecutor(max_workers=3) as pool:
-        tasks = {name: pool.submit(fn, start, domain=domain) for name, fn in SOURCES.items()}
+        tasks = {name: pool.submit(fn, start, domain=domain) for name, fn in SOURCES.items()
+                 if sources is None or name in sources}
         for name, task in tasks.items():
             try:
                 try:

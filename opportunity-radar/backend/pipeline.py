@@ -2,13 +2,11 @@
 from datetime import datetime
 import threading
 
-from . import ai, config, database, store
+from . import ai, collection, config, database, store
 from .collectors import feeds, scout
-from .collectors.domain_queries import COLLECTION_DOMAINS, focus
+from .collectors.domain_queries import COLLECTION_DOMAINS
 from .common import ROOT, TZ, UTC, check_url, run_lock, stamp
 from .reports import intel, snapshot
-
-BATCH = 50
 
 
 def _now():
@@ -22,7 +20,7 @@ def runs(db, limit=40):
 
 def status(db, root=ROOT):
     try:
-        domain = focus(root)
+        domain = collection.load(root)["domain"]
     except (ValueError, OSError, RecursionError):
         domain = "invalid"
     recent = runs(db, 1)
@@ -55,10 +53,10 @@ def _index(db, root, now, finalize):
     return added
 
 
-def _collect(db, root, days, domain):
+def _collect(db, root, days, sources, domain):
     before = db.execute("SELECT coalesce(max(id),0) FROM runs").fetchone()[0]
-    feeds.collect(db, datetime.now(UTC), days, domain=domain)
-    discovery = feeds.refresh_scout(datetime.now(UTC), root, domain=domain)
+    feeds.collect(db, datetime.now(UTC), days, domain=domain, sources=sources)
+    discovery = feeds.refresh_scout(datetime.now(UTC), root, domain=domain) if "GitHub" in sources else None
     rows = db.execute("SELECT source,ok,added FROM runs WHERE id>?", (before,)).fetchall()
     return dict(added=sum(r["added"] for r in rows), discovery=discovery,
                 failed=[r["source"] for r in rows if not r["ok"]])
@@ -87,22 +85,23 @@ def _analyze(db, limit, job_id, provider, domain, root):
     return f"初筛完成 {ready} 条，失败 {failed} 条{stop}", bool(failed)
 
 
-def _work(db, job_id, root, action, days, limit, use_ai, indexed, domain):
+def _work(db, job_id, root, action, settings, use_ai, indexed):
     result, parts, partial = {}, [], False
     if action in ("collect", "analyze"):
-        # A workbench selection belongs to this run only, including its AI batch.
-        if domain is None:
-            domain = focus(root)
+        domain = settings["domain"]
         parts.append("全部领域" if domain == "all" else domain)
     if action == "collect":
-        result = _collect(db, root, days, domain)
+        days = settings["days"]
+        result = _collect(db, root, days, settings["sources"], domain)
+        parts.append(f"近 {days} 天 · " + "、".join(settings["sources"]))
         parts.append(f"新增原始线索 {result['added']} 条")
         sample = result["discovery"]
-        parts.append(f"仓库采样 {sample['sampled']} 个，抽查 {sample['checked']} 个")
+        if sample:
+            parts.append(f"仓库采样 {sample['sampled']} 个，抽查 {sample['checked']} 个")
         if result["failed"]:
             parts.append("采集失败 · " + "、".join(result["failed"]))
             partial = True
-        if result["discovery"]["problems"]:
+        if sample and sample["problems"]:
             parts.append("开源观察更新不完整")
             partial = True
 
@@ -119,7 +118,7 @@ def _work(db, job_id, root, action, days, limit, use_ai, indexed, domain):
             parts.append("模型初筛未启用，保留待初筛资料")
             partial |= action == "analyze"
         else:
-            note, failures = _analyze(db, limit, job_id, provider, domain, root)
+            note, failures = _analyze(db, settings["limit"], job_id, provider, domain, root)
             parts.append(note)
             partial |= failures
 
@@ -127,16 +126,24 @@ def _work(db, job_id, root, action, days, limit, use_ai, indexed, domain):
     return result
 
 
-def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None, indexed=None,
+def execute(action, root=ROOT, *, days=None, limit=None, use_ai=True, started=None, indexed=None,
             domain=None):
     """Persist each phase independently. No DB transaction spans a network request."""
     if action not in ("collect", "analyze", "index", "render"):
         raise ValueError("unknown action")
     if domain is not None and (action != "collect" or domain not in COLLECTION_DOMAINS):
         raise ValueError("invalid collection domain")
-    if not (1 <= days <= 14 and 1 <= limit <= 2000):
-        raise ValueError("invalid range")
     with run_lock(root):
+        settings = None
+        if action in ("collect", "analyze"):
+            settings = collection.load(root)
+            if domain is not None:
+                settings["domain"] = domain
+            if days is not None:
+                settings["days"] = days
+            if limit is not None:
+                settings["limit"] = limit
+            collection.validate(settings)
         database.initialize(root)
         with database.session(root) as db:
             _recover(db)
@@ -147,7 +154,7 @@ def execute(action, root=ROOT, *, days=7, limit=BATCH, use_ai=True, started=None
             if started:
                 started(job_id)
             try:
-                result = _work(db, job_id, root, action, days, limit, use_ai, indexed, domain)
+                result = _work(db, job_id, root, action, settings, use_ai, indexed)
             except BaseException as exc:
                 db.rollback()
                 with db:

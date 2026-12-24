@@ -6,6 +6,7 @@ import { useTasks } from './useTasks'
 import { domain, domainCounts, domainNames, setDomains } from './domains'
 import Glyph from './components/Glyph.vue'
 import Sidebar from './components/Sidebar.vue'
+import Settings from './components/Settings.vue'
 import Activity from './components/Activity.vue'
 import ReviewBoard from './components/ReviewBoard.vue'
 import WorkspacePages from './WorkspacePages.vue'
@@ -72,7 +73,7 @@ watch(route, value => {
             <button id="open-menu" class="icon-button" aria-label="打开导航" aria-controls="navigation" :aria-expanded="menu" @click="menu=true"><Glyph name="menu"/><i v-if="unread" class="mobile-unread" :title="unread+' 条未读回复'"/></button>
             <h1>{{section.name}}</h1>
             <span v-if="globalLabel" class="global-scope">{{globalLabel}}</span>
-            <label v-else-if="domainNames.length" class="domain-chooser" :class="{filtered:domain !== 'all'}"
+            <label v-else-if="route.tab!=='settings' && domainNames.length" class="domain-chooser" :class="{filtered:domain !== 'all'}"
               :title="'数字是审阅库各领域的线索总数。' + scopeHint">
               <select v-model="domain" aria-label="所属领域">
                 <option value="all">全部领域 · {{status?.counts.total.toLocaleString()}}</option>
@@ -82,7 +83,7 @@ watch(route, value => {
             </label>
             <span v-if="status" class="today"><Glyph name="calendar"/>{{status.today}}<span>北京时间</span></span>
           </div>
-          <div class="actions">
+          <div v-if="route.tab!=='settings'" class="actions">
             <button v-if="canAnalyze" class="btn" :title="focusHint" :disabled="!!error || busy || invalidFocus" @click="run({action:'analyze'})"><Glyph name="magic"/>只做初筛</button>
             <button class="btn primary" :title="scopeHint" :disabled="!status || !!error || busy || outdated || invalidFocus || unclassified" @click="run({action:'collect', domain})">
               <Glyph name="sync" :class="{spin:busy}"/>
@@ -99,18 +100,20 @@ watch(route, value => {
         <div v-if="error" class="notice error" role="alert">{{error}} <button class="text-btn" @click="loadStatus()">重新连接</button></div>
         <div v-else-if="taskError" class="notice error" role="alert">{{taskError}} <button class="text-btn" @click="taskError=''">知道了</button></div>
         <div v-if="outdated" class="notice error" role="alert">本机服务版本过旧，请重启雷达后再采集或初筛。</div>
-        <div v-else-if="invalidFocus" class="notice error" role="alert">本机关注领域无效，采集和初筛已暂停。请检查 data/focus.json。</div>
+        <div v-else-if="invalidFocus" class="notice error" role="alert">本机采集设置无效，采集和初筛已暂停。<a v-if="route.tab!=='settings'" href="#settings">检查设置</a></div>
         <div v-else-if="provider === 'invalid'" class="notice error" role="alert">模型配置不可用，初筛已暂停。仍可采集和审阅。</div>
         <div v-if="route.tab==='review' && status" class="notice" role="status">
           <Glyph name="magic"/>
           <span v-if="busy">{{status.last_run?.status==='running' ? status.last_run.summary : '正在处理新线索，任务结束后会自动刷新。'}}</span>
           <button v-else-if="status.counts.ready" class="text-btn" @click="board?.showReady()">{{domain==='all'?'查看已初筛的 '+status.counts.ready.toLocaleString()+' 条线索':'查看本领域已初筛线索'}}</button>
           <span v-else-if="status.ai.draft">{{providerLabel(status.ai)}}。可继续采集和审阅。</span>
-          <span v-else-if="!canAnalyze">可在运行记录中查看初筛配置方法。</span>
+          <span v-else-if="!canAnalyze">尚未启用模型初筛。</span>
           <span v-else>已选择{{providerLabel(status.ai)}}，可点击「只做初筛」整理已有线索。</span>
+          <a v-if="!canAnalyze && !busy" href="#settings">设置模型<Glyph name="right"/></a>
           <a href="#runs">{{!busy && ['partial','error'].includes(status.last_run?.status || '') ? '查看异常' : '运行记录'}}<Glyph name="right"/></a>
         </div>
         <ReviewBoard v-if="seenReview && (status || error)" ref="board" v-show="route.tab==='review'" :status="status" :refresh="refresh" @saved="loadStatus()" @classified="reclassified"/>
+        <Settings v-if="route.tab==='settings'" :busy="!!busy" @focus-saved="domain=$event" @saved="loadStatus()"/>
         <Activity v-if="route.tab==='runs'" :status="status" :refresh="refresh"/>
         <WorkspacePages v-if="status || error" :tab="route.tab" :params="route.params" :revision="revision" :day="status?.today" :inbox="inbox"/>
       </div>

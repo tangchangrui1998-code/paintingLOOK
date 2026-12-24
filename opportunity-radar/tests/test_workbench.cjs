@@ -8,7 +8,7 @@ const dist = path.resolve(__dirname, '../frontend/dist')
 const now = '2026-12-13T01:00:00Z'
 const date = now.slice(0, 10)
 const previous = '2026-12-12'
-const menuIds = ['review','brief','runs','income','repos','ideas','research','validation','outreach','followup']
+const menuIds = ['review','brief','runs','settings','income','repos','ideas','research','validation','outreach','followup']
 const safety = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'"
 
 function mock() {
@@ -45,6 +45,14 @@ function mock() {
   }
   const state = { provider: 'official', configured: false, running: false, failSave: false, posts: [], runs: [], item,
     workspaceReads: 0 }
+  const available = ['GitHub', 'Hacker News', 'Product Hunt']
+  const domains = ['all','视频与剪辑','文档与数据']
+  state.collection = {domain:'all', days: 7, limit: 50, sources: [...available]}
+  const official = {official_url: 'https://official.invalid', official_model: 'mock-only'}
+  const modelStatus = () => ({
+    provider: state.provider, configured: state.configured, draft: !!state.draft,
+    requires_https: !!state.requiresHttps, model: state.model || (state.draft ? 'sample-draft-only' : official.official_model),
+  })
   const errors = []
   async function routeHandler(route) {
     const request = route.request()
@@ -65,6 +73,32 @@ function mock() {
         errors.push('Missing required request headers')
         return json({error: 'missing header'}, 403)
       }
+      if (pathname === '/api/settings/collection') {
+        state.collection = body
+        state.focus = body.domain
+        return json({...state.collection, available, domains})
+      }
+      if (pathname === '/api/settings/model') {
+        const {action, provider, model, base_url} = body
+        if (action === 'test') {
+          if (state.failTest) return json({error: '模拟连接失败'}, 400)
+          state.tested = {provider, model, baseUrl: base_url}
+          return json({ticket: 'sample-once'})
+        }
+        if (action === 'enable') {
+          if (!state.tested || body.ticket !== 'sample-once') return json({error: '请重新测试'}, 409)
+          Object.assign(state, state.tested, {configured: true, draft: false, requiresHttps: false})
+          state.tested = null
+        } else if (action === 'draft') {
+          Object.assign(state, {provider, model, baseUrl: base_url, configured: false,
+            draft: true, requiresHttps: base_url.startsWith('http:')})
+        } else if (action === 'disable') {
+          Object.assign(state, {configured: false, draft: true})
+        } else if (action !== 'read') {
+          return json({error: '操作无效'}, 400)
+        }
+        return json({...modelStatus(), ...official, base_url: state.baseUrl || official.official_url})
+      }
       if (pathname === '/api/observations/1/review') {
         if (state.failSave) return json({error: '模拟写入失败'}, 503)
         if (body.revision !== item.revision) return json({error: '原文已更新，请核对新版后再保存'}, 409)
@@ -78,6 +112,7 @@ function mock() {
         return json({id: state.runs[0].id}, 202)
       }
     }
+    if (pathname === '/api/settings/collection') return json({...state.collection, available, domains})
     if (pathname === '/api/replies/summary') return json({unread_keys:[], invalid:0})
     if (pathname === '/api/repo-cases') return json({items:[]})
     if (pathname === '/api/outreach') return json({tracked:[], picks:[], invalid:0})
@@ -92,8 +127,7 @@ function mock() {
       return json({
         today: date, running: state.running, focus_domain: state.focus || 'all',
         domain_counts: {'视频与剪辑':30, '文档与数据':1, '未分类':0},
-        ai: {provider: state.provider, configured: state.configured,
-          draft: state.draft, requires_https: state.requiresHttps, model: state.draft ? 'sample-draft-only' : 'mock-only'},
+        ai: modelStatus(),
         counts: {total: 31, pending: 31 - reviewed, watch: 0, research: reviewed, ignored: 0, ready: 1, failed: 1},
         sources: [{source: 'GitHub', ok: true, added: 31, started: now}], last_run: state.runs[0] || null,
       })
@@ -254,7 +288,7 @@ async function check(browser, width) {
     menuIds.map(id => '#' + id))
   await sidebar.locator('a[href="#runs"]').click()
   await page.getByText('任务历史').waitFor()
-  await page.getByText('python3 -B radar.py configure-ai').waitFor()
+  await page.locator('.model a[href="#settings"]').waitFor()
   await fit()
   state.provider = 'invalid'
   await page.reload()
@@ -336,7 +370,9 @@ async function check(browser, width) {
     await page.getByLabel('筛选任务').selectOption('issues')
     await page.getByText('模拟处理完成').waitFor()
     state.focus = '视频与剪辑'
-    await navigate('review')
+    // The initial navigation handle belongs to the document before the reloads.
+    await sidebar.locator('a[href="#review"]').click()
+    await page.getByRole('heading', {name:'审阅中心',exact:true}).waitFor()
     await page.reload()
     await page.getByText('采集视频并初筛').waitFor()
     const scope = page.locator('.domain-chooser select')
@@ -356,11 +392,107 @@ async function check(browser, width) {
   console.log('工作台回归通过，宽度 ' + width)
 }
 
+async function checkSettings(browser, width) {
+  const {routeHandler, errors, state} = mock()
+  const page = await browser.newPage({offline: true, serviceWorkers: 'block', viewport: {width, height: 720}})
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', error => errors.push(error.message))
+  const confirmations = []
+  page.on('dialog', async dialog => {
+    confirmations.push(dialog.type())
+    await dialog.accept()
+  })
+  await page.route('**/*', routeHandler)
+  const field = name => page.getByLabel(name, {exact: true})
+  const button = name => page.getByRole('button', {name, exact: true})
+  const submit = async (name, action) => {
+    const response = page.waitForResponse(r => r.request().method() === 'POST' &&
+      r.url() === origin + '/api/settings/model' && r.request().postDataJSON().action === action)
+    await button(name).click()
+    return (await response).request().postDataJSON()
+  }
+  const fit = async () => assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    'settings overflow at ' + width)
+  await page.goto(origin + '/app/#runs')
+  await page.locator('.model a[href="#settings"]').click()
+  await page.getByRole('heading', {name: '采集与模型设置', exact: true}).waitFor()
+  await field('渠道').selectOption('custom')
+  const model = 'demo/flash-version'
+  const base_url = 'http://example.invalid/v1'
+  await field('Base URL').fill(base_url)
+  await field('模型 ID').fill(model)
+  const key = field('API Key')
+  assert.ok(!await key.isVisible() || !await key.isEditable())
+  assert.ok(!await button('测试连接').isVisible() || await button('测试连接').isDisabled())
+  assert.deepEqual(await submit('保存草稿', 'draft'), {action: 'draft', provider: 'custom', base_url, model})
+  await page.reload()
+  assert.equal(await field('Base URL').inputValue(), base_url)
+  assert.equal(await field('模型 ID').inputValue(), model)
+  await fit()
+
+  const url = 'https://example.invalid/gateway/v1'
+  const secret = 'fake-key-for-offline-test'
+  await field('Base URL').fill(url)
+  await key.fill(secret)
+  assert.equal(await key.getAttribute('type'), 'password')
+  const probe = {action: 'test', provider: 'custom', model, base_url: url, key: secret}
+  state.failTest = true
+  assert.deepEqual(await submit('测试连接', 'test'), probe)
+  await page.getByText(/模拟连接失败/).waitFor()
+  assert.ok(!await button('保存并启用').isVisible() || await button('保存并启用').isDisabled())
+  assert.equal(state.configured, false)
+  state.failTest = false
+  await key.fill(secret)
+  assert.deepEqual(await submit('测试连接', 'test'), probe)
+  await button('保存并启用').waitFor()
+  assert.equal(state.configured, false)
+  await fit()
+  // Editing the target must invalidate both the entered secret and the test result.
+  await field('模型 ID').fill('other-model')
+  assert.equal(await button('保存并启用').count(), 0)
+  await key.fill(secret)
+  await field('模型 ID').fill(model)
+  assert.equal(await key.inputValue(), '')
+  await key.fill(secret)
+  assert.deepEqual(await submit('测试连接', 'test'), probe)
+  assert.deepEqual(await submit('保存并启用', 'enable'), {action: 'enable', ticket: 'sample-once'})
+  await button('停用初筛').waitFor()
+  assert.equal(state.configured, true)
+  assert.ok(!await key.isVisible() || !await key.inputValue())
+  assert.ok(!(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).includes(secret))
+  assert.deepEqual(await submit('停用初筛', 'disable'), {action: 'disable'})
+  await button('停用初筛').waitFor({state: 'hidden'})
+  assert.equal(state.configured, false)
+  assert.deepEqual(confirmations, Array(5).fill('confirm'))
+
+  await field('默认关注领域').selectOption('文档与数据')
+  await field('回看天数').fill('10')
+  await field('单次初筛上限').fill('25')
+  const source = page.getByRole('checkbox', {name: /Product Hunt/})
+  await source.uncheck()
+  const saved = page.waitForResponse(r => r.url() === origin + '/api/settings/collection' && r.request().method() === 'POST')
+  await button('保存采集设置').click()
+  assert.deepEqual((await saved).request().postDataJSON(),
+    {domain: '文档与数据', days: 10, limit: 25, sources: ['GitHub', 'Hacker News']})
+  await page.reload()
+  assert.equal(await field('默认关注领域').inputValue(), '文档与数据')
+  assert.equal(await field('回看天数').inputValue(), '10')
+  assert.equal(await field('单次初筛上限').inputValue(), '25')
+  assert.equal(await source.isChecked(), false)
+  await page.locator('main a[href="#runs"]').click()
+  await button('采集文档与数据线索').waitFor()
+  assert.equal(state.workspaceReads, 0)
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log('采集与模型设置回归通过，宽度 ' + width)
+}
+
 ;(async () => {
   assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
   const browser = await chromium.launch({args: ['--disable-background-networking']})
   try {
     for (const width of [1280, 768, 390, 320]) await check(browser, width)
+    for (const width of [1280, 320]) await checkSettings(browser, width)
   } finally {
     await browser.close()
   }

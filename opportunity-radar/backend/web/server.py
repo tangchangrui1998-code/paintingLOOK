@@ -16,7 +16,7 @@ from . import api
 
 STATS_LOCK = threading.Lock()
 PORT = 8769
-HEALTH = {"app": "opportunity-radar", "api": 6}
+HEALTH = {"app": "opportunity-radar", "api": 7}
 ASSET = re.compile(r"/app/assets/([a-zA-Z0-9_-]+\.(js|css))")
 
 
@@ -127,11 +127,14 @@ class Dashboard(BaseHTTPRequestHandler):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--open", action="store_true")
+    cli.add_argument("--port", type=int, default=PORT, help="本机工作台端口，默认 8769")
     args = cli.parse_args()
-    url = f"http://127.0.0.1:{PORT}/"
+    if not 1 <= args.port <= 65535:
+        cli.error("端口范围为 1–65535")
+    url = f"http://127.0.0.1:{args.port}/"
     home = url + "app/" if (ROOT / "frontend/dist/index.html").is_file() else url
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), Dashboard)
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Dashboard)
     except OSError:
         if not args.open:
             raise

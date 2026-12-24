@@ -173,3 +173,49 @@ class ApiTest(Fixture):
         self.assertEqual(self.wait_finished()["last_run"]["action"], "collect")
         self.assertEqual(self.request("/api/run", dict(action="collect"))[0], 429)
         self.model.assert_not_called()
+
+    def test_model_settings_are_private_and_require_same_origin(self):
+        self.enable_fixture()
+        path = "/api/settings/model"
+        body = dict(action="read")
+        self.assertEqual(self.request(path)[0], 404)
+        self.assertEqual(self.request(path, body, Origin="https://elsewhere.invalid")[0], 403)
+        self.assertEqual(self.request(path, body, **{"X-Radar": ""})[0], 403)
+        self.assertEqual(self.request(path, dict(body, key="unexpected"))[0], 400)
+        code, data = self.request(path, body)
+        self.assertEqual(code, 200)
+        self.assertEqual(data["base_url"], self.provider.return_value.base_url)
+        self.assertNotIn(self.provider.return_value.key, json.dumps(data))
+        self.assertNotIn("base_url", self.request("/api/status")[1]["ai"])
+        self.model.assert_not_called()
+
+    def test_collection_settings_are_validated_and_locked(self):
+        path = "/api/settings/collection"
+        data = dict(domain="all", days=10, limit=1, sources=["GitHub"])
+        options = dict(available=["GitHub"], domains=list(api.COLLECTION_DOMAINS))
+        self.assertEqual(self.request(path)[1], dict(data, days=7, limit=50, **options))
+        self.assertEqual(self.request(path, data, Origin="https://elsewhere.invalid")[0], 403)
+        with run_lock(self.root):
+            self.assertEqual(self.request(path, data)[0], 409)
+        self.assertEqual(self.request(path, data), (200, dict(data, **options)))
+        for changes in [dict(domain="未分类"), dict(domain=None), dict(days=0), dict(days=15), dict(days=True), dict(limit=0), dict(limit=2001),
+                        dict(limit=5.0), dict(key="no"), dict(sources=[]), dict(sources="GitHub"),
+                        dict(sources=["Other"]), dict(sources=["GitHub", "GitHub"]), dict(sources=[{}])]:
+            self.assertEqual(self.request(path, dict(data, **changes))[0], 400, changes)
+        self.assertEqual(self.request(path)[1], dict(data, **options))
+        self.enable_fixture()
+        self.assertEqual(self.request("/api/run", dict(action="analyze"))[0], 202)
+        self.assertEqual(self.wait_finished()["counts"]["ready"], 1)
+
+    def test_broken_settings_can_be_repaired_without_expanding_collection(self):
+        path = "/api/settings/collection"
+        (self.root / "data/focus.json").write_text("{")
+        self.assertTrue(self.request(path)[1]["invalid"])
+        self.assertEqual(self.request("/api/run", dict(action="collect"))[0], 409)
+        self.run_job("index")
+        code, data = self.request(path, dict(domain="视频与剪辑", days=1, limit=1, sources=["GitHub"]))
+        self.assertEqual(code, 200)
+        self.assertNotIn("invalid", data)
+        self.assertEqual(self.request("/api/status")[1]["focus_domain"], "视频与剪辑")
+        self.assertEqual(self.request("/api/run", dict(action="collect"))[0], 202)
+        self.assertEqual(self.wait_finished()["last_run"]["status"], "ok")
