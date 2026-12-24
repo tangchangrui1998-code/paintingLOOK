@@ -126,7 +126,7 @@ function mock() {
       const reviewed = item.reviews.user?.stage === 'research' ? 1 : 0
       return json({
         today: date, running: state.running, focus_domain: state.focus || 'all',
-        domain_counts: {'视频与剪辑':30, '文档与数据':1, '未分类':0},
+        domain_counts: state.domainCounts || {'视频与剪辑':30, '文档与数据':1, '未分类':0},
         ai: modelStatus(),
         counts: {total: 31, pending: 31 - reviewed, watch: 0, research: reviewed, ignored: 0, ready: 1, failed: 1},
         sources: [{source: 'GitHub', ok: true, added: 31, started: now}], last_run: state.runs[0] || null,
@@ -491,6 +491,7 @@ async function checkSettings(browser, width) {
   assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
   const browser = await chromium.launch({args: ['--disable-background-networking']})
   try {
+    await require('./reply_editor.cjs')(browser, {origin, mock, date, previous})
     for (const width of [1280, 768, 390, 320]) await check(browser, width)
     for (const width of [1280, 320]) await checkSettings(browser, width)
   } finally {

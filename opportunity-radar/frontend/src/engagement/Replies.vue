@@ -27,12 +27,13 @@ const closed = (t:Thread)=>['locked','deleted'].includes(last(t)?.status)
 const state = (t:Thread)=>closed(t) ? labels[last(t).status] : t.paused?'已暂停':t.active?'跟踪中':'已到期'
 const time = (stamp:string)=>stamp.length>10 ? bjTime(stamp) : stamp
 const community = (t:Thread)=>'r/'+t.post_url.split('/')[4]
+const matchesSearch = (t:Thread)=>(t.topic+' '+community(t)).toLowerCase().includes(query.value.trim().toLowerCase())
 const threads = computed(() => data.value?.threads || [])
 const active = computed(() => threads.value.filter(t=>t.active).length)
 const shown = computed(() => threads.value.filter(t => (!scope.value || t.domain===scope.value) && (
   filter.value==='all' || (filter.value==='active' && t.active) ||
   (filter.value==='ended' && !t.active) || (filter.value==='unread' && count(t))
-) && (t.topic+' '+community(t)).toLowerCase().includes(query.value.trim().toLowerCase()))
+) && matchesSearch(t))
 .sort((a,b)=>Number(!!count(b))-Number(!!count(a)) || Number(b.active)-Number(a.active) ||
   (last(b)?.checked_at||b.posted_day_bjt).localeCompare(last(a)?.checked_at||a.posted_day_bjt)))
 const current = computed(()=>shown.value.find(t=>t.id===selected.value) || shown.value[0])
@@ -59,7 +60,14 @@ function openTarget(){
 onActivated(openTarget)
 watch(()=>props.target,openTarget)
 function saved(id:string){
-  reset(id)
+  const item = threads.value.find(t=>t.id===id)
+  if (item) {
+    if (scope.value && scope.value!==item.domain) scope.value=''
+    if (!matchesSearch(item)) query.value=''
+    if (!shown.value.includes(item)) filter.value='all'
+    selected.value=id
+  }
+  failure.value=''
   flash('已保存到本机')
 }
 async function act(action:Change){
@@ -201,7 +209,7 @@ async function act(action:Change){
           <p v-else>在 Reddit 发布评论后，复制这条评论的永久链接，点击「跟踪新讨论」。</p>
         </section>
       </template>
-      <ReplyEditor ref="editor" :inbox="inbox" @saved="saved"/>
+      <ReplyEditor ref="editor" :inbox="inbox" :scope="scope" @saved="saved"/>
     </div>
   </div>
 </template>
