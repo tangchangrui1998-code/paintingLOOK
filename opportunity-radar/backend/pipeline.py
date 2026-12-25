@@ -91,6 +91,9 @@ def _work(db, job_id, root, action, settings, use_ai, indexed, records=None):
         domain = settings["domain"]
         parts.append("全部领域" if domain == "all" else domain)
     if action == "ingest":
+        # Commit the raw hand-off, receipts and observations together in store.sync.
+        # execute() rolls back on input/ledger errors before sync begins.
+        db.execute("BEGIN IMMEDIATE")
         imported = domestic.ingest(db, records or [], datetime.now(UTC))
         parts.append("国内信源")
         for platform, count in imported.items():

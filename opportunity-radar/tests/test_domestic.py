@@ -2,9 +2,12 @@
 import json
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from backend import database, domestic, pipeline, store
+from backend.common import TZ, UTC, stamp
 
 
 NOTE = {
@@ -44,6 +47,13 @@ class ParsingTest(unittest.TestCase):
     def test_rejects_wrong_shape_or_hosts(self):
         bad = [
             dict(NOTE, platform="微博"),
+            dict(NOTE, platform=[]),
+            dict(NOTE, url=NOTE["url"] + "\0"),
+            dict(NOTE, url=NOTE["url"] + "\x7f"),
+            dict(NOTE, url=NOTE["url"] + "\ud800"),
+            dict(NOTE, url="https://www.xiaohongshu.com:invalid/explore/1"),
+            dict(NOTE, tags=["x\ud800"]),
+            dict(NOTE, published_at="9999-12-31T23:00:00Z"),
             dict(NOTE, url="http://www.xiaohongshu.com/explore/1"),
             dict(NOTE, url="https://evil.example/explore?next=xiaohongshu.com"),
             dict(NOTE, url="https://www.xiaohongshu.com.evil.example/explore/1"),
@@ -162,6 +172,115 @@ class IngestTest(unittest.TestCase):
             by_source = {i["source"]: i for i in listed["items"]}
             self.assertEqual(by_source["闲鱼"]["date"], "2026-12-23")
             self.assertEqual(by_source["小红书"]["date"], "2026-12-24")
+
+    def test_import_and_index_share_the_same_validation_boundary(self):
+        database.initialize(self.root)
+        with self.assertRaises(domestic.Invalid):
+            self.ingest([self.records[0], dict(self.records[1], url=LISTING["url"] + "\0")])
+        with patch("backend.pipeline.store.sync", side_effect=ValueError("bad evidence")):
+            with self.assertRaisesRegex(ValueError, "bad evidence"):
+                self.ingest()
+        with database.session(self.root) as db:
+            for table in ("leads", "domestic_sources", "domestic_snapshots", "observations", "runs"):
+                self.assertEqual(db.execute("SELECT count(*) FROM " + table).fetchone()[0], 0)
+        self.assertEqual(pipeline.execute("index", self.root)["status"], "ok")
+        self.assertEqual(self.ingest()["status"], "ok")
+
+    def test_token_and_counters_refresh_without_reopening_a_review(self):
+        self.ingest([self.records[0]])
+        with database.session(self.root) as db:
+            first = store.list_items(db)["items"][0]
+            store.review(db, first["id"], "user", "watch", "已核实", revision=1)
+            store.set_domain(db, first["id"], "未分类", 1)
+        url = NOTE["url"].replace("explore", "search_result").replace("abc", "new-token")
+        fresh = dict(NOTE, url=url, query="新检索词", metrics={"likes": 110})
+        self.assertIn("新增观察 0 条", self.ingest([domestic.normalize(fresh)])["summary"])
+        pipeline.execute("index", self.root)
+        with database.session(self.root) as db:
+            self.assertEqual(store.list_items(db, unreviewed_by="user")["total"], 0)
+            self.assertEqual(store.list_items(db, q="新检索词")["total"], 1)
+            self.assertEqual(store.counts(db)["total"], 1)
+            self.assertEqual(store.domains_by_url(db)[url], "未分类")
+            item = store.get_item(db, first["id"])
+            self.assertEqual((item["url"], item["revision"]), (url, 1))
+            self.assertIn("赞 110", item["excerpt"])
+            self.assertEqual(item["reviews"]["user"]["note"], "已核实")
+            self.assertEqual(item["domestic"]["key"], "xhs:note:6ab4c0fe0000000018013b8f")
+            self.assertEqual([s["metrics"]["likes"] for s in item["domestic"]["snapshots"]], [110, 106])
+            history = store.history(db, item["id"])
+            self.assertEqual(len(history["evidence"]), 1)
+            self.assertEqual(history["domestic"], item["domestic"])
+        self.ingest([domestic.normalize(dict(fresh, excerpt="内容完全变化"))])
+        with database.session(self.root) as db:
+            self.assertEqual(store.get_item(db, first["id"])["revision"], 2)
+            self.assertEqual(store.list_items(db, unreviewed_by="user")["total"], 1)
+
+    def test_detail_ids_distinguish_questions_answers_and_listings(self):
+        question = "https://www.zhihu.com/question/111"
+        items = [dict(NOTE, platform="知乎", url=url) for url in (
+            question, question + "?utm_source=x", question + "/answer/77",
+            "https://www.zhihu.com/answer/77", question + "/answer/88",
+            "https://zhuanlan.zhihu.com/p/77")]
+        items.extend([LISTING, dict(LISTING, url=LISTING["url"] + "&spm=test"),
+                      dict(LISTING, url=LISTING["url"] + "2")])
+        self.ingest([domestic.normalize(row) for row in items])
+        with database.session(self.root) as db:
+            result = store.list_items(db)
+            self.assertEqual(result["total"], 6)
+            self.assertEqual({item["domestic"]["key"] for item in result["items"]}, {
+                "zhihu:question:111", "zhihu:answer:77", "zhihu:answer:88", "zhihu:article:77",
+                "goofish:item:1044690701501", "goofish:item:10446907015012"})
+        self.assertNotEqual(domestic.content_key("知乎", "https://www.zhihu.com/search?q=1"),
+                            domestic.content_key("知乎", "https://www.zhihu.com/search?q=2"))
+
+    def test_upgrade_keeps_review_identity_and_skips_previously_invalid_leads(self):
+        database.initialize(self.root)
+        note = self.records[0]
+        with database.session(self.root) as db:
+            def insert(url):
+                db.execute("INSERT INTO leads VALUES (?,?,?,?,?,NULL,?,?)",
+                           (url, note["platform"], note["published"], note["title"],
+                            note["excerpt"], note["published"], note["published"]))
+            insert(note["url"])
+            insert(note["url"] + "other")
+            store.sync(db, {}, {})
+            previous = store.list_items(db)["items"][-1]
+            store.review(db, previous["id"], "user", "watch", "保留审阅", revision=1)
+            insert(note["url"] + "\0")
+            db.commit()
+        for _ in range(2):
+            self.assertEqual(pipeline.execute("index", self.root)["status"], "ok")
+        self.ingest([domestic.normalize(dict(NOTE, url=note["url"] + "new", metrics={"likes": 222}))])
+        with database.session(self.root) as db:
+            self.assertEqual(store.counts(db)["total"], 1)
+            self.assertEqual(store.list_items(db)["total"], 1)
+            item = store.get_item(db, previous["id"])
+            self.assertEqual(item["revision"], 1)
+            self.assertEqual(item["reviews"]["user"]["note"], "保留审阅")
+            self.assertEqual(item["domestic"]["snapshots"][-1]["metrics"], NOTE["metrics"])
+            self.assertEqual(db.execute("SELECT count(*) FROM domestic_inactive").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT count(*) FROM observations").fetchone()[0], 2)
+
+    def test_only_the_uploadable_mirror_loses_temporary_parameters(self):
+        now = datetime.now(UTC)
+        self.ingest([domestic.normalize(dict(row, published_at=stamp(now))) for row in (
+            NOTE, dict(LISTING, url=LISTING["url"] + "&spm=private-parameter"))])
+        folder = self.root / "reviews"
+        folder.mkdir(exist_ok=True)
+        report = dict(decision=f"试验 [原文]({NOTE['url']}) 结尾", coverage="样本", items=[dict(
+            topic="试验", problem="问题", alternative="方案", payment="支付", next="下一步",
+            verdict="观察", links=[["原文", NOTE["url"]]])])
+        (folder / (now.astimezone(TZ).date().isoformat() + ".json")).write_text(json.dumps(report))
+        pipeline.execute("render", self.root)
+        local = (self.root / "reports/index.html").read_text()
+        mirror = (self.root / "reports/aliyun/index.html").read_text()
+        self.assertIn(NOTE["url"], local)
+        self.assertIn("private-parameter", local)
+        self.assertIn(LISTING["url"], mirror)
+        self.assertIn(") 结尾", mirror)
+        self.assertNotIn("xsec_token", mirror)
+        self.assertNotIn("private-parameter", mirror)
+        self.assertTrue(mirror.startswith("<!-- domestic-radar-static-v1 -->"))
 
     def test_empty_records_cannot_start_an_ingest_job(self):
         with self.assertRaises(ValueError):

@@ -22,9 +22,10 @@ const { status, error, taskError, busy, canAnalyze, outdated, provider, loadStat
 const cnUnread = computed(() => status.value?.cn_unread ?? 0)
 const totalUnread = computed(() => unread.value + cnUnread.value)
 watch([route, totalUnread], ([page, n]) => {
-  document.title = (n ? '(' + n + ') ' : '') + [page.child, page.page.name, '商机雷达'].filter(Boolean).join(' · ')
+  document.title = (n ? '(' + n + ') ' : '') + [page.child, page.page.name, '国内商机雷达'].filter(Boolean).join(' · ')
 }, {immediate:true})
 const globalLabel = computed(() => route.value.tab === 'runs' ? '全部领域 · 采集台账' :
+  ['cn-experiments','dsh','xianyu','cn-replies'].includes(route.value.tab) ? '全部领域' :
   ['followup','replies','cn-tracking'].includes(route.value.tab) ? '全部领域 · 讨论' : '')
 watch(status, state => { if (state) setDomains(state.domain_counts, state.focus_domain) })
 const invalidFocus = computed(() => status.value?.focus_domain === 'invalid')
@@ -84,7 +85,11 @@ watch(route, value => {
             </label>
             <span v-if="status" class="today"><Glyph name="calendar"/>{{status.today}}<span>北京时间</span></span>
           </div>
-          <div v-if="route.tab!=='settings'" class="actions">
+          <div v-if="['dsh','cn-experiments','cn-posts','cn-replies','cn-tracking','xianyu'].includes(route.tab)" class="actions">
+            <a v-if="route.tab!=='cn-experiments'" class="btn" href="#cn-experiments"><Glyph name="chart"/>国内实验</a>
+            <a v-if="route.tab!=='dsh'" class="btn primary" href="#dsh"><Glyph name="clock"/>DSH 任务单</a>
+          </div>
+          <div v-else-if="route.tab!=='settings'" class="actions">
             <button v-if="canAnalyze" class="btn" :title="focusHint" :disabled="!!error || busy || invalidFocus" @click="run({action:'analyze'})"><Glyph name="magic"/>只做初筛</button>
             <button class="btn primary" :title="scopeHint" :disabled="!status || !!error || busy || outdated || invalidFocus || unclassified" @click="run({action:'collect', domain})">
               <Glyph name="sync" :class="{spin:busy}"/>

@@ -10,7 +10,7 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-from . import database
+from . import cn_ids, database
 from .common import TZ, UTC, check_url, stamp, write
 from .store.categories import DOMAINS
 
@@ -23,7 +23,7 @@ KINDS = {"知乎": ("文章", "回答", "评论"), "小红书": ("笔记", "评�
 TARGET_FIELDS = frozenset(("platform", "target", "post", "topic", "context",
                            "draft", "checked_at", "domain"))
 REGISTER_FIELDS = frozenset(("action", "platform", "kind", "url", "title", "topic",
-                             "source_target", "day"))
+                             "source_target", "day", "create_only"))
 MAX_TARGETS = 20
 
 
@@ -89,12 +89,12 @@ def _target(item, now):
     if unknown:
         raise Invalid("不支持的字段：" + "、".join(sorted(unknown)))
     platform = item.get("platform")
-    if platform not in PLATFORMS:
+    if not isinstance(platform, str) or platform not in PLATFORMS:
         raise Invalid("platform 仅支持 知乎、小红书")
     target = _link(item.get("target"), platform)
     post = _link(item.get("post"), platform) if item.get("post") else ""
     domain = item.get("domain") or "视频与剪辑"
-    if domain not in DOMAINS:
+    if not isinstance(domain, str) or domain not in DOMAINS:
         raise Invalid("未知的领域")
     checked = _when(item.get("checked_at"))
     if datetime.fromisoformat(checked) > now:
@@ -117,9 +117,14 @@ def _items(data):
 def normalize_targets(data, now=None):
     now = now or datetime.now(TZ)
     result = []
+    seen = set()
     for number, item in enumerate(_items(data), 1):
         try:
-            result.append(_target(item, now))
+            target = _target(item, now)
+            if target["target"] in seen:
+                raise Invalid("回帖目标重复，请使用具体评论链接")
+            seen.add(target["target"])
+            result.append(target)
         except Invalid as exc:
             raise Invalid(f"第 {number} 条：{exc}") from None
     return result
@@ -169,26 +174,29 @@ def targets_file(root):
 def _published(db):
     return [dict(row) for row in db.execute("""
         SELECT id,platform,kind,url,title,topic,source_target,day,created_at
-        FROM cn_published ORDER BY id DESC LIMIT 200
+        FROM cn_published ORDER BY id DESC
     """)]
 
 
-def feed(root):
-    """Targets decorated with whether their exact target URL was registered, plus own posts."""
-    targets = targets_file(root)
-    with database.session(root) as db:
-        published = _published(db)
+def _feed(db, targets):
+    published = _published(db)
     used = {row["source_target"] for row in published if row["source_target"]}
     for target in targets:
         target["replied"] = target["target"] in used
     return {"targets": targets, "published": published}
 
 
+def feed(root):
+    """Targets decorated with whether their exact target URL was registered, plus own posts."""
+    with database.session(root) as db:
+        return _feed(db, targets_file(root))
+
+
 def register(root, data):
     if not isinstance(data, dict) or set(data) - REGISTER_FIELDS or data.get("action") != "register":
         raise Invalid("请提交 register 操作及正确的字段")
     platform = data.get("platform")
-    if platform not in PLATFORMS:
+    if not isinstance(platform, str) or platform not in PLATFORMS:
         raise Invalid("platform 仅支持 知乎、小红书")
     kind = data.get("kind")
     if kind not in KINDS[platform]:
@@ -198,21 +206,30 @@ def register(root, data):
     title = _text(data.get("title"), 300, "title", required=True)
     topic = _text(data.get("topic"), 200, "topic")
     day = _day(data.get("day"))
+    if type(data.get("create_only", False)) is not bool:
+        raise Invalid("create_only 必须是布尔值")
+    targets = targets_file(root)
     now = stamp(datetime.now(UTC))
     with database.session(root) as db:
         with db:
-            row = db.execute("SELECT id FROM cn_published WHERE url=?", (url,)).fetchone()
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT id,kind,source_target FROM cn_published WHERE url=?", (url,)).fetchone()
             if row:
+                if data.get("create_only"):
+                    raise Invalid("链接已经登记，请先刷新并核对原记录")
+                if row["source_target"] != source_target or row["kind"] != kind:
+                    raise Invalid("此链接已登记给其他类型或目标，请检查永久链接")
                 db.execute("""UPDATE cn_published SET platform=?,kind=?,title=?,topic=?,
                               source_target=?,day=? WHERE id=?""",
                            (platform, kind, title, topic or title, source_target, day, row["id"]))
                 item_id = row["id"]
             else:
-                item_id = db.execute("""INSERT INTO cn_published
-                    (url,platform,kind,title,topic,source_target,day,created_at)
-                    VALUES (?,?,?,?,?,?,?,?)""",
-                    (url, platform, kind, title, topic or title, source_target, day, now)).lastrowid
-    return {"id": item_id, **feed(root)}
+                item_id = cn_ids.next_id(db, "cn_published")
+                db.execute("""INSERT INTO cn_published
+                    (id,url,platform,kind,title,topic,source_target,day,created_at)
+                    VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (item_id, url, platform, kind, title, topic or title, source_target, day, now))
+            return {"id": item_id, **_feed(db, targets)}
 
 
 def remove(root, data):
@@ -220,12 +237,13 @@ def remove(root, data):
             or data.get("action") != "delete" or type(data.get("id")) is not int
             or not 0 < data["id"] < 2**63):
         raise Invalid("请提交 delete 操作及记录编号")
+    targets = targets_file(root)
     with database.session(root) as db:
         with db:
             changed = db.execute("DELETE FROM cn_published WHERE id=?", (data["id"],)).rowcount
-    if not changed:
-        raise LookupError("未找到这条记录")
-    return feed(root)
+            if not changed:
+                raise LookupError("未找到这条记录")
+            return _feed(db, targets)
 
 
 def change(root, data):

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { beginTrial } from '../domestic/trials'
 import { computed } from 'vue'
 import { aiLabels, localTime, stages, type Observation, type Review } from '../api'
 import Glyph from './Glyph.vue'
@@ -6,6 +7,7 @@ import InlineTranslation from './InlineTranslation.vue'
 import SaveExperiment from '../discovery/SaveExperiment.vue'
 import { domainNames } from '../domains'
 
+const metricLabel:Record<string,string> = { likes:'赞',collects:'藏',views:'浏览',comments:'评',wants:'想要',shares:'转发' }
 const props = defineProps<{item: Observation; draft?: Review; saving: boolean; error?: string; classifying:boolean}>()
 const emit = defineEmits<{save: [id: number]; draft: [id: number, draft?: Review]; classify:[item:Observation,domain:string]}>()
 function classify(event:Event) {
@@ -39,7 +41,9 @@ function edit(change: Partial<Review>) {
       <span class="source">{{item.source}}<small>{{item.kind}} · {{item.date}} · 第 {{item.revision}} 版</small></span>
       <div v-if="url" class="references">
         <a class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">查看原文<Glyph name="open"/></a>
-        <SaveExperiment :url="url" :title="item.title" :domain="item.domain"/>
+        <button v-if="item.domestic" class="text-btn"
+          @click="beginTrial({idea:item.title, observation:item.id, revision:item.revision, url})">发起国内实验 →</button>
+        <SaveExperiment v-else :url="url" :title="item.title" :domain="item.domain"/>
       </div>
     </div>
     <h2>{{ item.title }}</h2>
@@ -56,6 +60,14 @@ function edit(change: Partial<Review>) {
       </span>
     </div>
     <div v-if="item.excerpt" class="excerpt">{{item.excerpt}}</div>
+    <details v-if="item.domestic?.snapshots.length" class="samples">
+      <summary>采集记录 · 最近 {{item.domestic.snapshots.length}} 次</summary>
+      <p v-for="(sample,index) in item.domestic.snapshots" :key="index">
+        {{localTime(sample.seen)}} · {{sample.query || '未指定检索词'}}
+        <span v-for="(value,key) of sample.metrics" :key="key"> · {{metricLabel[key]}} {{value}}</span>
+        <small v-if="sample.tags.length"> {{sample.tags.join(' / ')}}</small>
+      </p>
+    </details>
     <InlineTranslation :item="item"/>
     <section class="analysis">
       <div class="between">
@@ -116,6 +128,8 @@ function edit(change: Partial<Review>) {
 
 <style scoped>
 .evidence{overflow-wrap:anywhere}
+.samples{margin-top:12px;font-size:13px;color:var(--mute)}
+.samples summary{cursor:pointer;color:var(--green)}
 .references{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
 .source,.tags,.stage-choice,.form-actions,h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .source{font-weight:600;color:var(--green);font-size:13px}

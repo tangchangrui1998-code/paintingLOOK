@@ -68,6 +68,11 @@ def connect(path, *, root=None):
       checked_at TEXT NOT NULL, source TEXT NOT NULL,
       metrics TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT ''
     )""")
+    from . import cn_ids, cn_tracking, cn_trials, domestic, dsh, xianyu
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        for module in (cn_ids, cn_tracking, xianyu, domestic, cn_trials, dsh):
+            module.migrate(db)
     return db
 
 
@@ -115,6 +120,8 @@ def initialize(root=ROOT):
                 WHERE d.item_id IS NULL LIMIT 1
             """).fetchone():
                 _backup(original, root / "data/backups/pre-domains.sqlite")
+            elif "cn_trials" not in tables:
+                _backup(original, root / "data/backups/pre-domestic-trials.sqlite")
     with closing(connect(path, root=root)) as db:
         if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise RuntimeError("数据库校验失败")

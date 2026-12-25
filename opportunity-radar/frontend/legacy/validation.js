@@ -154,7 +154,7 @@ function validation(){
   sync.hidden=true
   error.textContent='仅展示汇总快照，访谈笔记保留在本机。'
  }else if(location.protocol==='file:'){
-  sync.hidden=true;link(error,'打开本机服务同步数据','http://127.0.0.1:8769/#validation')
+  sync.hidden=true;link(error,'打开本机服务同步数据','http://127.0.0.1:8789/#validation')
  }else{
   fetch('/validation').then(r=>r.json()).then(x=>apply(x.snapshot)).catch(()=>{})
   sync.onclick=async()=>{

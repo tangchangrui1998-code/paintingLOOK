@@ -59,7 +59,11 @@ def _describe(record, fields):
 
 def rows(db, ledger, discovery):
     # The collector enforces one row per lead URL. Stream those from SQLite.
-    for row in db.execute("SELECT url,source,published,title,excerpt FROM leads ORDER BY published,url"):
+    for row in db.execute("""
+            SELECT l.url,l.source,l.published,l.title,coalesce(s.body,l.excerpt) AS excerpt
+            FROM leads l LEFT JOIN domestic_sources s ON s.lead_url=l.url
+            WHERE NOT EXISTS (SELECT 1 FROM domestic_inactive WHERE identity='lead:' || l.url)
+            ORDER BY l.published,l.url"""):
         source, url = row["source"], row["url"]
         kind, hosts = FEEDS.get(source, ("公开线索", ()))
         yield Evidence("lead:" + url, _day(row["published"]), source, kind, url,

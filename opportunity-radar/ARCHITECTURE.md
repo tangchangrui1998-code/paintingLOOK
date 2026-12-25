@@ -24,6 +24,9 @@
 | [backend/collectors](backend/collectors) | 各来源适配、并行拉取、日期边界、按来源记录成功或失败、GitHub 定日样本 |
 | [backend/pipeline.py](backend/pipeline.py) | CLI 和 HTTP 的任务编排、跨进程互斥、状态及失败恢复 |
 | [backend/domestic.py](backend/domestic.py) | DSH 国内信源交接：校验 JSON、写入 leads、按平台记运行回执（见 [DOMESTIC.md](DOMESTIC.md)） |
+| [backend/cn_trials.py](backend/cn_trials.py) | `/api/cn-trials` 管理机会、来源版本、假说、关联发布与试价轮次。结算与调价在同一事务，实验结束后读取封存结果。界面见 [TrialBoard.vue](frontend/src/domestic/TrialBoard.vue) |
+| [backend/dsh.py](backend/dsh.py) | `/api/dsh` 和 `dsh-tasks` 共用任务单与计划。服务每分钟检查一次，事务内复核触发时间，单个待办防止并发重复生成。界面见 [DshTasks.vue](frontend/src/domestic/DshTasks.vue) |
+| [backend/cn_ids.py](backend/cn_ids.py) | 保存登记、回复、闲鱼宝贝的编号上限，避免删除后旧页面修改到另一条记录 |
 | [backend/cn_outreach.py](backend/cn_outreach.py) | 国内获客：知乎/小红书回帖目标清单、已发布内容登记（本机 SQLite `cn_published`）；[frontend/src/engagement/CnPosts.vue](frontend/src/engagement/CnPosts.vue)、[CnReplies.vue](frontend/src/engagement/CnReplies.vue) |
 | [backend/cn_tracking.py](backend/cn_tracking.py) | 国内后续跟踪：DSH `cn-check` 快照、回复指纹去重、未读/已读（`cn_replies`、`cn_checks`）、`cn-list`；[frontend/src/engagement/CnTracking.vue](frontend/src/engagement/CnTracking.vue) |
 | [backend/xianyu.py](backend/xianyu.py) | 闲鱼试价验证：登记宝贝、DSH `xianyu-check` 公开数字、用户回填成交（`cn_xianyu_listings`、`cn_xianyu_checks`）、`xianyu-list`；[frontend/src/engagement/XianyuValidation.vue](frontend/src/engagement/XianyuValidation.vue) |
@@ -73,6 +76,7 @@
 python3 -B -m unittest discover -s tests
 (cd frontend && pnpm build)
 node tests/test_workbench.cjs
+node tests/test_domestic.cjs
 python3 -B radar.py index
 node tests/test_research.cjs
 node tests/test_scout.cjs
@@ -82,4 +86,4 @@ node tests/test_followup.cjs
 
 单独验证跨接口流程可运行 `python3 -B -m unittest tests.test_workflow`。如需手动走查，构建前端后运行 `python3 -B -m tests.test_workflow --browser`，打开终端输出的随机端口地址。临时环境使用虚构采集、模型响应及预约数据，测试时不要打开外部原文或官网。按 Ctrl+C 停止后临时数据库自动清理，浏览器笔记仍保留在该测试地址下。
 
-开发时先运行 `python3 -B serve.py`，再在 frontend 目录运行 `pnpm dev`，访问 http://127.0.0.1:5173/app/ 。开发服务把 API 代理到 8769，连接同一本机库。测试审阅写入应使用临时库。
+开发时先运行 `python3 -B serve.py`，再在 frontend 目录运行 `pnpm dev`，访问 http://127.0.0.1:5189/app/ 。开发服务把 API 代理到 8789，连接同一本机库。测试审阅写入应使用临时库。

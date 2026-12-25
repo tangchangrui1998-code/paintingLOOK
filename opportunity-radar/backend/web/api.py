@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, cn_outreach, cn_tracking, collection, database, handoff, pipeline, repo_cases, store, watches, xianyu
+from .. import ai, cn_outreach, cn_tracking, cn_trials, collection, database, dsh, handoff, pipeline, repo_cases, store, watches, xianyu
 from ..collectors.domain_queries import COLLECTION_DOMAINS
 from ..common import UTC
 from ..reports import domains, snapshot
@@ -35,6 +35,12 @@ def get(root, path):
     url = urlsplit(path)
     if url.path in ("/api/outreach", "/api/repo-cases", "/api/cn-outreach", "/api/cn-tracking", "/api/xianyu") and path != url.path:
         return _error("接口不存在", 404)
+    if path in ("/api/cn-trials", "/api/dsh"):
+        try:
+            module = cn_trials if path == "/api/cn-trials" else dsh
+            return 200, module.feed(root)
+        except (ValueError, OSError, sqlite3.Error, TypeError):
+            return _error("国内实验或任务单读取失败，请检查本机数据库。", 503)
     if path == "/api/cn-outreach":
         try:
             return 200, cn_outreach.feed(root)
@@ -200,9 +206,25 @@ def post(request, root):
             return _error("请检查日期、跟踪状态及 Reddit 永久链接。发帖用主帖地址，追问用同帖评论地址。")
         except OSError:
             return _error("无法保存，请检查本机文件权限。", 503)
+    if request.path in ("/api/cn-trials", "/api/dsh"):
+        try:
+            module = cn_trials if request.path == "/api/cn-trials" else dsh
+            return 200, module.change(root, _body(request))
+        except (cn_trials.Conflict, dsh.Conflict) as exc:
+            return _error(str(exc), 409)
+        except (cn_trials.Invalid, dsh.Invalid) as exc:
+            return _error(str(exc))
+        except (ValueError, TypeError, AttributeError, RecursionError, OverflowError):
+            return _error("请核对国内实验或任务单字段。")
+        except (OSError, sqlite3.Error):
+            return _error("无法保存，请检查本机数据库。", 503)
     if request.path == "/api/cn-outreach":
         try:
             return 200, cn_outreach.change(root, _body(request))
+        except sqlite3.IntegrityError:
+            return _error("请先从进行中的国内实验解除关联。", 409)
+        except cn_outreach.Invalid as exc:
+            return _error(str(exc))
         except LookupError:
             return _error("未找到这条记录", 404)
         except (ValueError, TypeError, AttributeError, RecursionError):
@@ -221,6 +243,8 @@ def post(request, root):
     if request.path == "/api/xianyu":
         try:
             return 200, xianyu.change(root, _body(request))
+        except xianyu.Conflict as exc:
+            return _error(str(exc), 409)
         except LookupError:
             return _error("未找到这个宝贝", 404)
         except (ValueError, TypeError, AttributeError, RecursionError):

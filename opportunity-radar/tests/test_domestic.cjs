@@ -1,0 +1,141 @@
+// Run from opportunity-radar after a frontend build. No external platform calls.
+const assert = require('node:assert/strict')
+const {spawn} = require('node:child_process')
+const {createInterface} = require('node:readline')
+const {chromium} = require('playwright')
+const checkOutreach = require('./domestic_outreach.cjs')
+
+async function run(){
+  const fixture = spawn('python3', ['-B','-m','tests.domestic_fixture'], {stdio:['ignore','pipe','inherit']})
+  let browser
+  try {
+    const lines = createInterface({input:fixture.stdout})
+    const {value:base} = await lines[Symbol.asyncIterator]().next()
+    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
+    browser = await chromium.launch()
+    const page = await browser.newPage({serviceWorkers:'block', viewport:{width:1360,height:900}})
+    page.setDefaultTimeout(5500)
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === base) return route.continue()
+      errors.push('请求离开测试服务')
+      return route.abort()
+    })
+    await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.testCopy=s}}}))
+    const go = hash => page.goto(base + '/app/#' + hash)
+    const button = name => page.getByRole('button',{name, exact:true})
+    const view = async (path, width) => {
+      await page.setViewportSize({width,height:900})
+      await page.evaluate(() => window.scrollTo(0,0))
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+      const layout = await page.evaluate(()=>[document.body.scrollWidth, innerWidth])
+      assert.ok(layout[0] <= layout[1], path + ' overflow ' + layout)
+      if (process.env.RADAR_SCREENSHOTS) await page.screenshot({path:process.env.RADAR_SCREENSHOTS+'/'+path+width+'.png',fullPage:true})
+    }
+    await checkOutreach(page,base)
+    console.log('国内获客入口、草稿与发布登记通过')
+    await go('review')
+    await page.locator('article.evidence').getByText('发起国内实验 →').click()
+    await page.locator('.trial-board form').waitFor()
+    assert.equal(await page.getByLabel('产品机会',{exact:true}).filter({visible:true}).last().inputValue(), '字幕返工')
+    await go('ideas')
+    // Keep the list request pending. The previous evidence draft must never
+    // flash in place of the selected idea, even when the server is slow.
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    await page.route('**/api/cn-trials', async route => {
+      await gate
+      await route.fallback()
+    }, {times:1})
+    try {
+      await page.locator('.mk-card').getByText('发起国内实验 →').click()
+      await page.locator('.trial-board form').waitFor()
+      assert.equal(await page.getByLabel('实验假说').inputValue(),'字幕校对会带来付款')
+    } finally {
+      release()
+    }
+    await button('创建实验').click()
+    await page.getByText('实验复盘',{exact:true}).waitFor()
+    const create = await page.request.post(base+'/api/cn-outreach', {
+      headers:{Origin:base, 'X-Radar':'collect'},
+      data:{action:'register',platform:'知乎',kind:'文章',title:'测试文章',url:'https://zhuanlan.zhihu.com/p/9988'},
+    })
+    assert.equal(create.status(),200)
+    const post = await create.json()
+    await go('cn-tracking')
+    await page.locator('.cn-track-detail').getByRole('link',{name:'关联实验'}).click()
+    await button('关联发布').click()
+    await page.getByText('已关联发布。').waitFor()
+    assert.equal(await page.locator('.trial-board .numbers strong').first().textContent(),'1')
+    assert.equal((await page.request.post(base+'/api/cn-outreach', {
+      headers:{Origin:base,'X-Radar':'collect'},data:{action:'delete',id:post.id},
+    })).status(),409)
+    await go('xianyu')
+    const form = page.locator('.xy-form')
+    for(let i=1;i<=2;i++) {
+      await button('＋ 登记试价宝贝').click()
+      await form.getByLabel('宝贝链接').fill('https://www.goofish.com/item?id=10000000000'+i)
+      await form.getByLabel('标题').fill('字幕服务'+i)
+      await form.getByLabel('价格（元）').fill('19.9')
+      await form.locator('[type="submit"]').click()
+      await page.getByRole('heading',{name:'字幕服务'+i}).waitFor()
+    }
+    const a=page.locator('.xy-card').first(), b=page.locator('.xy-card').last()
+    await a.getByLabel('私信',{exact:true}).fill('7')
+    await b.getByLabel('实收（元）').fill('39.8')
+    await b.getByLabel('回填备注').fill('私有备注B')
+    await a.getByRole('button',{name:'保存回填'}).click()
+    await page.getByText('已保存回填。').waitFor()
+    assert.equal(await b.getByLabel('实收（元）').inputValue(),'39.8')
+    assert.equal(await b.getByLabel('回填备注').inputValue(),'私有备注B')
+    await a.getByRole('link',{name:'分轮试价'}).click()
+    await button('开始试价').click()
+    await button('结束本轮').waitFor()
+    await go('xianyu')
+    if (!await a.getByLabel('付款',{exact:true}).isVisible()) await a.locator('summary').first().click()
+    await a.getByLabel('付款',{exact:true}).fill('1')
+    await a.getByLabel('实收（元）').fill('19.9')
+    await a.getByRole('button',{name:'保存回填'}).click()
+    await a.locator('.xy-funnel').getByText('19.9',{exact:true}).waitFor()
+    await a.getByRole('button',{name:'修改登记'}).click()
+    await form.getByLabel('价格（元）').fill('39.9')
+    page.once('dialog', d=>d.accept())
+    await button('更新登记').click()
+    await a.getByText('价格与交付记录 · 2 条').waitFor()
+    await a.getByRole('link',{name:'分轮试价'}).click()
+    await page.getByText('已结算',{exact:true}).waitFor()
+    await page.locator('.numbers').getByText('19.9',{exact:true}).waitFor()
+    await button('开始试价').click()
+    await button('结束本轮').waitFor()
+    assert.equal(await page.locator('.numbers strong').last().textContent(),'19.9')
+    for (const width of [1360,390,320]) await view('trials',width)
+    await button('记录结论并结束').click()
+    await page.getByLabel('复盘依据').fill('已有一单，继续试价')
+    page.once('dialog', d=>d.accept())
+    await button('确认结论').click()
+    await page.getByText('实验已结束，结果已封存。').waitFor()
+    await page.reload()
+    await page.getByText('已有一单，继续试价').waitFor()
+    console.log('机会卡、发布关联、回填保护、改价分轮及结论封存通过')
+    await go('dsh')
+    await page.locator('#dsh-terms').fill('字幕校对\n场景切换')
+    await page.getByRole('switch',{name:'定时生成'}).check()
+    await button('保存计划').click()
+    await page.getByText('计划已保存').waitFor()
+    await button('立即生成').click()
+    await button('复制 DSH 指令').click()
+    assert.match(await page.evaluate(()=>window.testCopy),/dsh-tasks --done 1/)
+    assert.doesNotMatch(await page.locator('.dsh').innerText(),/私有备注B|19\.9/)
+    for (const width of [1360,390,320]) await view('tasks',width)
+    page.once('dialog', d=>d.accept())
+    await button('标为完成').click()
+    await page.locator('.dsh .history').getByText('已完成').waitFor()
+    assert.deepEqual(errors,[])
+    console.log('DSH 任务单配置、指令、回执及 1360、390、320 宽度通过')
+  } finally {
+    if(browser) await browser.close()
+    fixture.kill('SIGINT')
+  }
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

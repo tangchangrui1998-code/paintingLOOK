@@ -164,7 +164,7 @@ if(data.mirror){
 }else $('pull').onclick=async()=>{
  if(location.protocol==='file:'){
   statusMessage('当前是离线快照。请双击项目中的「打开雷达.command」启动本机服务，然后在在线版拉取。')
-  const a=add($('banner'),'a',' 打开本机看板');a.href='http://127.0.0.1:8769/';return
+  const a=add($('banner'),'a',' 打开本机看板');a.href='http://127.0.0.1:8789/';return
  }
  const b=$('pull');b.disabled=true;b.textContent='采集中…'
  statusMessage('正在查询 GitHub、Hacker News 和 Product Hunt。通常需要几秒至一分钟，研判由定时任务更新。')

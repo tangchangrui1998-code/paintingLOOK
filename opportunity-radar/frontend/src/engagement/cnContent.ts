@@ -4,7 +4,7 @@ export type CnFormat = '文章' | '回答' | '笔记'
 export type CnDraft = {
   id: string; platform: CnPlatform; format: CnFormat; domain: string
   title: string; body: string; tags: string[]; cover: string; question: string
-  published?: string
+  published?: string; publishedId?: number
 }
 export type CnTopic = CnDraft & { label: string; basis: string; source?: string }
 export type CnBook = { selected: string; drafts: CnDraft[] }
@@ -113,7 +113,7 @@ export const cnTopics: CnTopic[] = [
     label: 'AI视频接单报价参考，看完再报价',
     title: 'AI视频接单报价参考｜看完再报价',
     basis: '取材于 2026-09-24 小红书「AI 视频接单报价」（翻译配音Emily，点赞 106 / 收藏 87 / 评论 191）的公开价目。仅为单条自报数据，不是市场均价。',
-    source: 'https://www.xiaohongshu.com/search_result/6ab4c0fe0000000018013b8f?xsec_token=ABUU0ptynGUBajseIhgowZSfOwUaN47onbYh12cOwdukM=&xsec_source=',
+    source: 'https://www.xiaohongshu.com/explore/6ab4c0fe0000000018013b8f',
     body: [
       '最近刷到一个列得很细的 AI 视频接单报价，抄下来给同样接单的朋友参考：',
       '',
@@ -173,7 +173,8 @@ export function validCnBook(book: unknown): book is CnBook {
     const x = d as Partial<CnDraft>
     if (!isText(x.id) || ids.has(x.id) || !isText(x.domain) || !isText(x.title) || !isText(x.body)
       || !isText(x.cover) || !isText(x.question) || !Array.isArray(x.tags)
-      || !x.tags.every(isText) || (x.published !== undefined && !isText(x.published))) return false
+      || !x.tags.every(isText) || (x.published !== undefined && !isText(x.published))
+      || (x.publishedId !== undefined && !Number.isSafeInteger(x.publishedId))) return false
     if (x.platform !== '知乎' && x.platform !== '小红书') return false
     if (x.format !== '文章' && x.format !== '回答' && x.format !== '笔记') return false
     ids.add(x.id)

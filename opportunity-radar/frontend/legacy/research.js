@@ -45,7 +45,7 @@ function setupResearch(){
    for(const m of source.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)){
     el.append(source.slice(offset,m.index))
     if(/^https:\/\//i.test(m[2]))link(el,m[1],m[2])
-    else if(/^http:\/\/127\.0\.0\.1:8769\/#(needs|products)$/.test(m[2])){
+    else if(/^http:\/\/127\.0\.0\.1:(?:8769|8789)\/#(needs|products)$/.test(m[2])){
      add(el,'button',m[1],'ac-text').onclick=()=>{dialog.close();show(m[2].split('#')[1])}
     }else el.append(m[1])
     offset=m.index+m[0].length

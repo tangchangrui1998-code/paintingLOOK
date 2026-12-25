@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from .. import domestic
 from ..ai.policy import AnalysisError, public_fields
 from ..common import UTC, stamp
 from . import categories, evidence
@@ -34,6 +35,7 @@ def migrate(db, *, root=None):
         schema = "DROP VIEW IF EXISTS observation_current;\n" + schema
     with db:
         db.executescript("BEGIN;\n" + schema)
+        domestic.schema(db)
         # Backfill the latest version exactly once, including observations which
         # are no longer present in the current feeds. Roll back DDL on failure.
         summaries = categories.descriptions(root)
@@ -82,7 +84,11 @@ def sync(db, ledger, discovery):
                 repository = item.kind == "开源仓库"
                 if repository and item.date < previous["date"]:
                     continue
-                changed = previous[3:] != content or (not repository and item.date != previous["date"])
+                prior = previous[3:]
+                if item.source in domestic.PLATFORMS and item.identity.startswith("lead:"):
+                    # Before sampling was separate, the last line included volatile counters.
+                    prior = (*prior[:4], previous["excerpt"].partition("\n\n采集记录 · ")[0], prior[-1])
+                changed = prior != content or (not repository and item.date != previous["date"])
                 item_id = previous["id"]
             # A revised Chinese introduction or classifier may change only the
             # automatic classification. Never enqueue new analysis for that.
@@ -117,7 +123,9 @@ def _stats(rows):
 
 def counts(db):
     return _stats(db.execute("""
-        SELECT stage, ai_status, count(*) FROM observation_current GROUP BY stage, ai_status
+        SELECT stage, ai_status, count(*) FROM observation_current JOIN observations o USING(id)
+        WHERE NOT EXISTS (SELECT 1 FROM domestic_inactive WHERE identity=o.identity)
+        GROUP BY stage, ai_status
     """))
 
 
@@ -146,9 +154,13 @@ def _assignments(db, summaries):
         db.create_function("radar_hint", 1, hints.get)
         auto = "NULLIF(radar_hint(o.identity), '未分类'), d.automatic"
     return f"""
-        SELECT o.id, o.identity, COALESCE(d.manual, {auto}) AS domain,
+        SELECT o.id, o.identity, s.content_key AS domestic_key, s.url AS current_url,
+               l.excerpt AS current_excerpt, COALESCE(d.manual, {auto}) AS domain,
                CASE WHEN d.manual IS NULL THEN 'auto' ELSE 'manual' END AS domain_source
         FROM observations o JOIN observation_domains d ON d.item_id=o.id
+        LEFT JOIN domestic_sources s ON o.identity LIKE 'lead:%' AND s.lead_url=substr(o.identity,6)
+        LEFT JOIN leads l ON l.url=s.lead_url
+        WHERE NOT EXISTS (SELECT 1 FROM domestic_inactive WHERE identity=o.identity)
     """
 
 
@@ -160,7 +172,7 @@ def domains_by_url(db, *, root=None):
     """Shared evidence URLs prefer manual, then classified, then newer entries."""
     assignments = _assignments(db, categories.descriptions(root))
     return dict(db.execute(f"""
-        SELECT e.url, domain FROM ({assignments}) a
+        SELECT coalesce(a.current_url,e.url), domain FROM ({assignments}) a
         JOIN observations o ON o.id=a.id
         JOIN observation_evidence e ON e.item_id=o.id AND e.revision=o.revision
         ORDER BY domain_source='manual', domain<>'未分类', e.date, o.id
@@ -174,8 +186,12 @@ def domain_counts(db, *, root=None):
     return result
 
 
-def _describe(row, summaries):
-    result = categories.describe(_item(row), summaries.get(row["identity"], ""))
+def _describe(db, row, summaries):
+    item = _item(row)
+    if row["domestic_key"]:
+        item.update(url=row["current_url"], excerpt=row["current_excerpt"],
+                    domestic=domestic.details(db, row["domestic_key"]))
+    result = categories.describe(item, summaries.get(row["identity"], ""))
     result.update(domain=row["domain"], domain_source=row["domain_source"])
     return result
 
@@ -185,7 +201,7 @@ def get_item(db, item_id, *, root=None):
     row = db.execute("SELECT *" + _review_rows(db, summaries) + " WHERE id=?", (_positive(item_id),)).fetchone()
     if row is None:
         return None
-    return _describe(row, summaries)
+    return _describe(db, row, summaries)
 
 
 def set_domain(db, item_id, domain, revision, *, root=None):
@@ -223,7 +239,12 @@ def history(db, item_id):
         SELECT revision, reviewer, stage, note, updated_at
         FROM observation_reviews WHERE item_id=? ORDER BY id DESC
     """, (item_id,))]
-    return dict(id=item_id, evidence=evidence_rows, analyses=analyses, reviews=reviews)
+    result = dict(id=item_id, evidence=evidence_rows, analyses=analyses, reviews=reviews)
+    key = db.execute("""SELECT s.content_key FROM domestic_sources s JOIN observations o
+                        ON o.identity='lead:' || s.lead_url WHERE o.id=?""", (item_id,)).fetchone()
+    if key:
+        result["domestic"] = domestic.details(db, key[0], limit=-1)
+    return result
 
 
 def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
@@ -251,7 +272,8 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
         # Literal text search: '%' and '_' do not act as wildcard operators.
         db.create_function("radar_intro", 1, lambda identity: summaries.get(identity, ""))
         conditions.append("""
-          instr(lower(title || ' ' || excerpt || ' ' || kind || ' ' || source || ' ' || url ||
+          instr(lower(title || ' ' || coalesce(current_excerpt,excerpt) || ' ' || kind || ' ' || source ||
+            ' ' || coalesce(current_url,url) ||
             ' ' || coalesce(result,'') || ' ' || coalesce(user_note,'') || ' ' || coalesce(codex_note,'') ||
             ' ' || radar_intro(identity)),
             lower(?))>0
@@ -269,7 +291,7 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
                       " ORDER BY date DESC,id DESC LIMIT ? OFFSET ?", (*values, size, (page - 1) * size))
     sources = db.execute("SELECT DISTINCT source FROM observation_current ORDER BY source")
     return {"total": total, "domains": list(categories.DOMAINS), "domain_counts": totals, "stage_counts": stages,
-            "items": [_describe(r, summaries) for r in rows],
+            "items": [_describe(db, r, summaries) for r in rows],
             "sources": [s[0] for s in sources]}
 
 

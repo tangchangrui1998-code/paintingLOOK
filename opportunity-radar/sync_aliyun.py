@@ -17,10 +17,10 @@ SOURCE = ROOT/'reports/aliyun/index.html'
 DIR = ROOT/'data/aliyun'
 CONFIG = DIR/'destination.json'
 STATUS = DIR/'status.json'
-LABEL = 'local.opportunity-radar.snapshot'
+LABEL = 'local.domestic-radar.snapshot'
 PLIST = Path.home()/'Library/LaunchAgents'/(LABEL+'.plist')
 DOMAIN = 'gui/'+str(os.getuid())
-MARKER = b'<!-- opportunity-radar-static-v1 -->'
+MARKER = b'<!-- domestic-radar-static-v1 -->'
 TZ = timezone(timedelta(hours=8))
 
 
@@ -94,7 +94,7 @@ def transfer(dest, body):
             if previous==body:
                 return
         (folder/'ready').write_bytes(body)
-        remote='.opportunity-radar-upload.tmp'
+        remote='.domestic-radar-upload.tmp'
         sftp(dest,work,['put ready '+remote,'chmod 0644 '+remote,
                         'rename '+remote+' index.html','get index.html verify'])
         if (folder/'verify').read_bytes()!=body:

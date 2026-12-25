@@ -21,6 +21,7 @@ export type Run = {
 }
 
 export interface Observation {
+  domestic?: {key:string; snapshots: {seen:string; query:string; metrics:Record<string,number>; tags:string[]}[]}
   domain?: string
   domain_source?: 'manual' | 'auto'
   intro_zh?: string
@@ -122,6 +123,10 @@ export const api = {
   collectionSettings: () => request<CollectionState>('settings/collection'),
   saveCollection: (settings: CollectionSettings) => post<CollectionState>('settings/collection', settings),
   outreach: () => request<import('./engagement/handoff').HandOff>('outreach'),
+  trials: () => request<import('./domestic/trials').TrialFeed>('cn-trials'),
+  changeTrial: (change:Record<string,unknown>) => post<import('./domestic/trials').TrialFeed>('cn-trials', change),
+  dsh: () => request<import('./domestic/dsh').DshFeed>('dsh'),
+  changeDsh: (change:Record<string,unknown>) => post<import('./domestic/dsh').DshFeed>('dsh', change),
   cnOutreach: () => request<import('./engagement/cnOutreach').CnFeed>('cn-outreach'),
   updateCnOutreach: (change: import('./engagement/cnOutreach').CnRegister | import('./engagement/cnOutreach').CnDelete) =>
     post<import('./engagement/cnOutreach').CnFeed>('cn-outreach', change),

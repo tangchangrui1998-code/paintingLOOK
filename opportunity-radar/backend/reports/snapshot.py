@@ -2,7 +2,9 @@
 from datetime import datetime, timedelta
 from collections import Counter
 import json
+import re
 
+from .. import domestic
 from ..common import ROOT, TZ, check_url, stamp, write
 from ..collectors import scout
 from . import intel, outreach, research_library
@@ -53,7 +55,12 @@ def _report_data(db, now, root, ledger):
         SELECT * FROM runs WHERE id IN (SELECT max(id) FROM runs GROUP BY source)
         ORDER BY source""")]
     leads = [dict(r) for r in db.execute("""
-        SELECT * FROM leads WHERE published>=? AND published<=? ORDER BY published DESC""",
+        SELECT coalesce(s.url,l.url) AS url,l.source,l.published,l.title,l.excerpt,
+               l.state,l.discovered,l.seen FROM leads l
+        LEFT JOIN domestic_sources s ON s.lead_url=l.url
+        WHERE l.published>=? AND l.published<=?
+        AND NOT EXISTS (SELECT 1 FROM domestic_inactive WHERE identity='lead:' || l.url)
+        ORDER BY l.published DESC""",
         (stamp(now-timedelta(days=90)), stamp(now)))]
     # Keep evidence from the web separate from unreviewed API matches.
     data = {"reviews": reviews, "sources": sources, "leads": leads,
@@ -79,6 +86,19 @@ def workspace(db, now, root=ROOT):
     ledger = intel.load(root/"intel", day, check_url)
     data = _report_data(db, now, root, ledger)
     return _workspace_data(data, root, scout.load(root, day, check_url))
+
+
+def _mirror_links(value):
+    """A source may recur in a report citation or ledger, not just the lead list."""
+    if isinstance(value, dict):
+        return {key: _mirror_links(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_mirror_links(item) for item in value]
+    if isinstance(value, str) and "https://" in value.lower():
+        # Also sanitize citations embedded in a text excerpt or a Markdown link.
+        return re.sub(r'https://[^\s<>"（）。，、)\]]+', lambda m: domestic.public_url(m[0]),
+                      value, flags=re.I)
+    return value
 
 
 def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
@@ -128,11 +148,11 @@ def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
         mirror = dict(data, mirror=True, sources=[
             dict(r, detail=r["detail"] if r["ok"] else "采集失败，详情请在本机查看")
             for r in sources])
-        body = json.dumps(mirror, ensure_ascii=False).replace("<", "\\u003c")
+        body = json.dumps(_mirror_links(mirror), ensure_ascii=False).replace("<", "\\u003c")
         page = template.replace("__DATA__", body)
         page = page.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">'
                             '<meta name="referrer" content="no-referrer">', 1)
-        write(reports/"aliyun/index.html", "<!-- opportunity-radar-static-v1 -->\n" + page)
+        write(reports/"aliyun/index.html", "<!-- domestic-radar-static-v1 -->\n" + page)
     print("Last 24h:", dict(Counter(x["source"] for x in daily)))
     print("90 days:", len(leads), "raw matches |", len(reviews), "reports")
     print(reports/"index.html")

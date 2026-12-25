@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, reactive, ref } from 'vue'
 import Glyph from '../components/Glyph.vue'
 import CopyText from './CopyText.vue'
 import { api, explain, localTime } from '../api'
@@ -15,24 +15,29 @@ const replyDay = reactive<Record<string, string>>({})
 const replyKind = reactive<Record<string, CnKind>>({})
 const status = reactive<Record<string, string>>({})
 const saving = ref('')
+let sequence = 0
 const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
 
 async function load() {
+  if (saving.value) return
+  const request = ++sequence
   loading.value = true
   error.value = ''
   try {
-    feed.value = await api.cnOutreach()
+    const result = await api.cnOutreach()
+    if (request !== sequence) return
+    feed.value = result
     for (const target of feed.value.targets) {
       if (!replyDay[target.target]) replyDay[target.target] = today
       if (!replyKind[target.target]) replyKind[target.target] = '评论'
     }
   } catch (cause) {
-    error.value = explain(cause)
+    if (request === sequence) error.value = explain(cause)
   } finally {
-    loading.value = false
+    if (request === sequence) loading.value = false
   }
 }
-onMounted(load)
+onActivated(load)
 
 const targets = computed(() => (feed.value?.targets || [])
   .filter(t => filter.value === 'all' || t.platform === filter.value))
@@ -46,7 +51,7 @@ function setStatus(target: CnTarget, value: string) {
   status[target.target] = value
 }
 async function submit(target: CnTarget) {
-  if (saving.value) return
+  if (saving.value || loading.value) return
   const url = (replyUrl[target.target] || '').trim()
   if (!url) {
     setStatus(target, '请填写你发布后的永久链接。')
@@ -56,11 +61,15 @@ async function submit(target: CnTarget) {
     setStatus(target, '链接需要是 HTTPS 地址。')
     return
   }
+  if (published.value.some(row => row.url === url)) {
+    setStatus(target, '此链接已登记，请核对原记录。')
+    return
+  }
   saving.value = target.target
   setStatus(target, '')
   try {
     feed.value = await api.updateCnOutreach({
-      action: 'register', platform: target.platform, kind: replyKind[target.target] || '评论',
+      action: 'register', create_only: true, platform: target.platform, kind: replyKind[target.target] || '评论',
       url, title: target.topic, topic: target.topic, source_target: target.target,
       day: replyDay[target.target] || today,
     })
@@ -73,11 +82,17 @@ async function submit(target: CnTarget) {
   }
 }
 async function remove(post: CnPublished) {
-  if (!window.confirm(`删除这条已登记记录？\n${post.title}\n只会删除本机的登记，不会影响平台上的内容。`)) return
+  if (saving.value || loading.value) return
+  if (!window.confirm(`删除这条已登记记录？\n${post.title}\n本机将停止跟踪，删除核查记录、回复和追问草稿。进行中的实验需先解除关联。平台内容和已结束实验的结果会保留。`)) return
+  saving.value = 'delete'
+  error.value = ''
   try {
     feed.value = await api.updateCnOutreach({ action: 'delete', id: post.id })
+    window.dispatchEvent(new Event('focus'))
   } catch (cause) {
     error.value = explain(cause)
+  } finally {
+    saving.value = ''
   }
 }
 </script>
@@ -95,7 +110,7 @@ async function remove(post: CnPublished) {
             class="cn-chip" :aria-pressed="filter===name" @click="filter=name">
             {{ name === 'all' ? '全部平台' : name }}
           </button>
-          <button class="text-btn" :disabled="loading" @click="load">刷新</button>
+          <button class="text-btn" :disabled="loading || !!saving" @click="load">刷新</button>
         </div>
       </div>
       <p v-if="error" class="eg-warn" role="alert">{{ error }} <button class="text-btn" @click="load">重试</button></p>
@@ -124,19 +139,19 @@ async function remove(post: CnPublished) {
             </div>
             <div class="cn-register-row">
               <label v-if="t.platform === '知乎'">我发出的类型
-                <select :value="replyKind[t.target]" @change="replyKind[t.target]=($event.target as HTMLSelectElement).value as CnKind">
+                <select :disabled="saving === t.target" :value="replyKind[t.target]" @change="replyKind[t.target]=($event.target as HTMLSelectElement).value as CnKind">
                   <option value="评论">评论</option>
                   <option value="回答">回答</option>
                 </select>
               </label>
               <label>发布后的链接
-                <input :value="replyUrl[t.target] || ''" placeholder="https://…"
+                <input :disabled="saving === t.target" :value="replyUrl[t.target] || ''" placeholder="https://…"
                   @input="replyUrl[t.target]=($event.target as HTMLInputElement).value; setStatus(t,'')">
               </label>
               <label>发布日期
-                <input type="date" :value="replyDay[t.target] || today" @input="replyDay[t.target]=($event.target as HTMLInputElement).value">
+                <input type="date" :disabled="saving === t.target" :value="replyDay[t.target] || today" @input="replyDay[t.target]=($event.target as HTMLInputElement).value">
               </label>
-              <button class="btn" :disabled="saving === t.target" @click="submit(t)">
+              <button class="btn" :disabled="loading || !!saving" @click="submit(t)">
                 {{ saving === t.target ? '登记中…' : '登记我的回复' }}
               </button>
             </div>
@@ -161,7 +176,8 @@ async function remove(post: CnPublished) {
               <span class="eg-kicker">{{ p.platform }} · {{ p.kind }} · {{ p.day }}</span>
               <span>{{ p.title || p.topic }}</span>
               <a class="text-btn" :href="p.url" target="_blank" rel="noopener noreferrer">打开 <Glyph name="open"/></a>
-              <button class="text-btn remove" @click="remove(p)">删除</button>
+              <a class="text-btn" :href="'#cn-experiments?published=' + p.id">关联实验</a>
+              <button class="text-btn remove" :disabled="loading || !!saving" @click="remove(p)">删除</button>
             </li>
           </ul>
         </section>

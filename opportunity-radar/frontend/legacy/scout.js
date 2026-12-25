@@ -9,7 +9,7 @@ function reviewEntry(){
  header.insertBefore(entry,header.querySelector('.tools'))
  const a=add(entry,'a','审阅中心')
  a.setAttribute('aria-label','审阅中心')
- a.href=file?'http://127.0.0.1:8769/app/':'/app/'
+ a.href=file?'http://127.0.0.1:8789/app/':'/app/'
  if(file){
   add(entry,'span','请先运行「打开雷达.command」').id='review-help'
   a.setAttribute('aria-describedby','review-help')

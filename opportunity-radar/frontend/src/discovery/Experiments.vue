@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { beginTrial } from '../domestic/trials'
 import { computed, onActivated, ref, watch } from 'vue'
 import Glyph from '../components/Glyph.vue'
 import { editExperiment, scopeExperiments as experiments, exportExperiments, jumpTo, phases, storageError, type Experiment } from './experiments'
@@ -103,6 +104,7 @@ function viewSource(url: string) {
                 <option v-for="d in domainNames" :key="d" :value="d">{{d}}</option>
               </select>
             </label>
+            <button class="text-btn" @click="beginTrial({idea:row.name, hypothesis:row.trial, url:viewSource(row.url)})">发起国内实验 →</button>
             <a v-if="viewSource(row.url)" class="text-btn" :href="viewSource(row.url)" target="_blank" rel="noopener noreferrer">回查来源<Glyph name="open"/></a>
           </div>
           <div class="fields">

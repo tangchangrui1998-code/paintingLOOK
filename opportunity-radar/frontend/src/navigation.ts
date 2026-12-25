@@ -24,13 +24,13 @@ export const sections = [
   ] },
   { title: '验证与获客', items: [
     { id: 'validation', name: '验证中心', icon: 'verify', tabs: [
-      ['validation', '产品验证'], ['xianyu', '闲鱼验证'], ['experiments', '实验记录'],
+      ['validation', '产品验证'], ['cn-experiments', '国内实验'], ['xianyu', '闲鱼验证'], ['experiments', '实验记录'],
     ] },
     { id: 'outreach', name: '获客中心', icon: 'people', tabs: [
       ['outreach', '参与讨论'], ['posts', '主动发帖'],
     ] },
     { id: 'cn-outreach', name: '国内获客', icon: 'people', tabs: [
-      ['cn-posts', '知乎 · 小红书发帖'], ['cn-replies', '知乎 · 小红书回帖'],
+      ['cn-posts', '知乎 · 小红书发帖'], ['cn-replies', '知乎 · 小红书回帖'], ['dsh', 'DSH 任务单'],
     ] },
     { id: 'followup', name: '讨论跟进', icon: 'chat', tabs: [
       ['followup', '我的跟进'], ['replies', '我的回复'], ['cn-tracking', '知乎 · 小红书'],
@@ -49,7 +49,7 @@ for (const section of sections) {
 
 function readRoute() {
   const [fragment, search] = location.hash.slice(1).split('?', 2)
-  const tab = pages.has(fragment) ? fragment : 'review'
+  const tab = fragment === 'cn-outreach' ? 'cn-posts' : pages.has(fragment) ? fragment : 'review'
   const page = pages.get(tab)!
   const child = page.tabs.find(([id]) => id === tab)?.[1]
   return {tab, page, child, params: new URLSearchParams(search)}

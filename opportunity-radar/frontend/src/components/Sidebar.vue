@@ -62,7 +62,7 @@ onUnmounted(() => {
   <aside id="navigation" ref="panel" :class="{expanded:open, narrow:!open && (compact || small)}" aria-label="主导航">
     <div class="brand">
       <div class="brand-mark"><Glyph name="radar"/></div>
-      <div class="rail-text">商机雷达<small>Opportunity Radar</small></div>
+      <div class="rail-text">国内商机雷达<small>Domestic Radar</small></div>
       <button class="icon-button mobile-toggle" aria-label="收起导航" @click="close"><Glyph name="close"/></button>
     </div>
     <div class="sections">

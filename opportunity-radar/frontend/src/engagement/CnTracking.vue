@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onMounted, ref } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, ref } from 'vue'
 import Glyph from '../components/Glyph.vue'
 import CopyText from './CopyText.vue'
 import { api, explain, localTime } from '../api'
-import type { CnReply, CnTracked, CnTracking } from './cnOutreach'
+import type { CnRead, CnReply, CnTracked, CnTracking } from './cnOutreach'
 import './engagement.css'
 
 const data = ref<CnTracking>()
@@ -16,19 +16,26 @@ const notice = ref('')
 const statLabel: Record<string, string> = { ok: '已核查', partial: '只查到部分内容', unavailable: '暂时无法核实' }
 const metricLabel: Record<string, string> = { likes: '赞', collects: '藏', comments: '评', views: '浏览', shares: '转', wants: '想要' }
 
+let sequence = 0
 async function load() {
+  if (busy.value !== undefined) return
+  const request = ++sequence
   loading.value = true
   error.value = ''
   try {
-    data.value = await api.cnTracking()
+    const result = await api.cnTracking()
+    if (request === sequence) data.value = result
   } catch (cause) {
-    error.value = explain(cause)
+    if (request === sequence) error.value = explain(cause)
   } finally {
-    loading.value = false
+    if (request === sequence) loading.value = false
   }
 }
-onMounted(load)
-onActivated(load)
+onActivated(() => {
+  void load()
+  window.addEventListener('focus', load)
+})
+onDeactivated(() => window.removeEventListener('focus', load))
 
 const shown = computed(() => (data.value?.items || []).filter(item =>
   filter.value === 'all' ? true
@@ -52,7 +59,14 @@ function tell(message: string) {
   notice.value = message
   window.setTimeout(() => { if (notice.value === message) notice.value = '' }, 2600)
 }
-async function apply(change: { action: 'read'; id?: number; published_id?: number }, message: string) {
+async function apply(change: CnRead, message: string) {
+  ++sequence
+  loading.value = false
+  error.value = ''
+  if (!change.id && data.value) {
+    // Only mark replies from this snapshot, even if another check just completed.
+    change.through_id = data.value.items.reduce((id, item) => Math.max(id, item.replies[0]?.id || 0), 0)
+  }
   try {
     data.value = await api.readCnReplies(change)
     tell(message)
@@ -92,7 +106,7 @@ async function readAll() {
           <p class="eg-caption">DSH 打开你登记过的知乎 / 小红书页面，把新回复写回本机。这里只保存、提醒和起草追问；发布仍由你自己完成。</p>
         </div>
         <div class="eg-flex">
-          <button class="text-btn" :disabled="loading" @click="load"><Glyph name="sync" :class="{spin:loading}"/>刷新</button>
+          <button class="text-btn" :disabled="loading || busy !== undefined" @click="load"><Glyph name="sync" :class="{spin:loading}"/>刷新</button>
           <button v-if="data?.unread" class="btn" :disabled="busy !== undefined" @click="readAll">全部标为已读</button>
         </div>
       </div>
@@ -134,6 +148,7 @@ async function readAll() {
                 <span class="badge watch">{{ current.platform }} · {{ current.kind }}</span>
                 <small>登记于 {{ current.day }}</small>
               </div>
+              <a class="text-btn" :href="'#cn-experiments?published=' + current.id">关联实验</a>
               <a class="btn" :href="current.url" target="_blank" rel="noopener noreferrer">打开我的发布 <Glyph name="open"/></a>
             </div>
             <h2 class="eg-gap">{{ current.title || current.topic }}</h2>

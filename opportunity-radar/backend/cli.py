@@ -4,7 +4,7 @@ import json
 import sqlite3
 import sys
 
-from . import ai, cn_outreach, cn_tracking, collection, config, database, domestic, pipeline, store, xianyu
+from . import ai, cn_outreach, cn_tracking, collection, config, database, domestic, dsh, pipeline, store, xianyu
 from .collectors.domain_queries import focus
 from .common import ROOT
 
@@ -30,7 +30,13 @@ def _parser():
     actions.add_parser("cn-list", help="以 JSON 列出国内已登记内容、回复和最近核查")
     xy_check = actions.add_parser("xianyu-check", help="导入 DSH 读取的闲鱼宝贝公开数字快照")
     xy_check.add_argument("--file", required=True, help="JSON 文件路径；- 表示标准输入")
-    actions.add_parser("xianyu-list", help="以 JSON 列出闲鱼验证登记与最新数字")
+    actions.add_parser("xianyu-list", help="仅列出闲鱼核查链接与公开数字")
+    sheet = actions.add_parser("dsh-tasks", help="读取当前国内任务单，可按计划触发、手动生成或回执")
+    mode = sheet.add_mutually_exclusive_group()
+    mode.add_argument("--due", action="store_true", help="按保存的计划检查到期任务")
+    mode.add_argument("--generate", action="store_true", help="立即生成一张任务单")
+    mode.add_argument("--done", type=int, help="确认此编号任务已完成")
+    mode.add_argument("--skip", type=int, help="跳过此编号任务")
     actions.add_parser("configure-ai", help="在本机选择渠道、保存草稿或确认测试和启用")
     actions.add_parser("status", help="查看运行状态和数据量")
     history = actions.add_parser("history", help="查看原文修订、初筛和审阅历史")
@@ -57,6 +63,20 @@ def _parser():
 def main():
     args = _parser().parse_args()
     try:
+        if args.action == "dsh-tasks":
+            database.initialize(ROOT)
+            if args.due:
+                pending = dsh.tick(ROOT)
+            elif args.generate:
+                pending = dsh.change(ROOT, {"action": "generate"})["pending"]
+            elif args.done is not None or args.skip is not None:
+                done = args.done is not None
+                pending = dsh.change(ROOT, {"action": "done" if done else "skip",
+                                            "id": args.done if done else args.skip})["pending"]
+            else:
+                pending = dsh.feed(ROOT)["pending"]
+            print(json.dumps({"pending": pending}, ensure_ascii=False, indent=2))
+            return 0
         if args.action == "configure-ai":
             return config.configure()
         if args.action == "ingest":
@@ -91,7 +111,7 @@ def main():
             return 0
         if args.action == "xianyu-list":
             database.initialize(ROOT)
-            print(json.dumps(xianyu.feed(ROOT), ensure_ascii=False, indent=2))
+            print(json.dumps(xianyu.public_feed(ROOT), ensure_ascii=False, indent=2))
             return 0
         if args.action in ("collect", "index", "render", "analyze"):
             if args.action == "analyze" and not ai.configured():
@@ -119,6 +139,8 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except collection.InvalidSettings as exc:
+        print(str(exc), file=sys.stderr)
+    except dsh.Invalid as exc:
         print(str(exc), file=sys.stderr)
     except domestic.Invalid as exc:
         print("国内信源导入失败 · " + str(exc), file=sys.stderr)

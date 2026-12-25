@@ -115,6 +115,25 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["published"][0]["kind"], "回答")
         self.assertRegex(result["published"][0]["day"], r"^\d{4}-\d{2}-\d{2}$")
 
+    def test_duplicate_registration_cannot_move_existing_replies_to_another_target(self):
+        saved = cn_outreach.register(self.root, REGISTER)
+        with self.assertRaises(cn_outreach.Invalid):
+            cn_outreach.register(self.root, dict(REGISTER, source_target=TARGET["target"] + "/2"))
+        with self.assertRaises(cn_outreach.Invalid):
+            cn_outreach.register(self.root, dict(REGISTER, create_only=True, title="另一个窗口的草稿"))
+        self.assertEqual(cn_outreach.feed(self.root)["published"], saved["published"])
+
+    def test_deleted_publication_id_is_never_reissued(self):
+        first = cn_outreach.register(self.root, REGISTER)
+        delete = {"action": "delete", "id": first["id"]}
+        cn_outreach.remove(self.root, delete)
+        database.initialize(self.root)
+        restored = cn_outreach.register(self.root, REGISTER)
+        self.assertGreater(restored["id"], first["id"])
+        with self.assertRaises(LookupError):
+            cn_outreach.remove(self.root, delete)
+        self.assertEqual(cn_outreach.feed(self.root)["published"], restored["published"])
+
     def test_http_contract(self):
         status, body = api.get(self.root, "/api/cn-outreach")
         self.assertEqual(status, 200)

@@ -3,6 +3,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
+import sqlite3
 import threading
 import time
 import webbrowser
@@ -10,13 +11,13 @@ from urllib.request import urlopen
 
 import validation
 from ..common import ROOT
-from .. import pipeline
+from .. import dsh, pipeline
 from ..reports import research_library
 from . import api
 
 STATS_LOCK = threading.Lock()
-PORT = 8769
-HEALTH = {"app": "opportunity-radar", "api": 8}
+PORT = 8789
+HEALTH = {"app": "domestic-radar", "api": 9}
 ASSET = re.compile(r"/app/assets/([a-zA-Z0-9_-]+\.(js|css))")
 
 
@@ -124,15 +125,24 @@ class Dashboard(BaseHTTPRequestHandler):
             STATS_LOCK.release()
 
 
+def _schedule(root, stopped):
+    while not stopped.is_set():
+        try:
+            dsh.tick(root)
+        except (sqlite3.Error, OSError, ValueError):
+            print("国内任务单读取失败，将在一分钟后重试。", flush=True)
+        stopped.wait(60)
+
+
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--open", action="store_true")
-    cli.add_argument("--port", type=int, default=PORT, help="本机工作台端口，默认 8769")
+    cli.add_argument("--port", type=int, default=PORT, help="本机工作台端口，默认 8789")
     args = cli.parse_args()
     if not 1 <= args.port <= 65535:
         cli.error("端口范围为 1–65535")
     url = f"http://127.0.0.1:{args.port}/"
-    home = url + "app/" if (ROOT / "frontend/dist/index.html").is_file() else url
+    home = url + "app/#dsh" if (ROOT / "frontend/dist/index.html").is_file() else url
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Dashboard)
     except OSError:
@@ -150,10 +160,16 @@ def main():
             # An active CLI job can coexist with a read-only dashboard.
             if not (ROOT / "reports/index.html").is_file():
                 raise SystemExit("首次建库期间请稍后启动。")
-        print("Opportunity Radar", home, "· Ctrl+C 停止", flush=True)
+        print("Domestic Radar", home, "· Ctrl+C 停止", flush=True)
         if args.open:
             threading.Timer(.3, lambda: webbrowser.open(home)).start()
+        stopped = threading.Event()
+        scheduler = threading.Thread(target=_schedule, args=(ROOT, stopped), daemon=True)
+        scheduler.start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            stopped.set()
+            scheduler.join(timeout=2)

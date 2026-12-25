@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { beginTrial } from '../domestic/trials'
 import { computed, onActivated, reactive, ref, watch } from 'vue'
 import SaveExperiment from '../discovery/SaveExperiment.vue'
 import Toolbar from './Toolbar.vue'
@@ -143,6 +144,7 @@ async function importFile() {
       <div class="mk-links">
         <SourceLink v-for="(url, index) in idea.links" :key="url" :url="url">依据 {{index + 1}}</SourceLink>
         <a v-if="topics.has(idea.topic)" :href="'#needs?topic=' + encodeURIComponent(idea.topic)" class="text-btn">查看相关需求</a>
+        <button v-if="!readonly" class="text-btn" @click="beginTrial({idea:idea.name, hypothesis:idea.test, stop_rule:idea.stop, url:idea.links?.[0]})">发起国内实验 →</button>
         <SaveExperiment v-if="!readonly" :title="idea.name" :url="idea.links?.[0]" :note="idea.test"/>
       </div>
     </article>

@@ -11,7 +11,7 @@ export type CnPublished = {
 }
 export type CnFeed = { targets: CnTarget[]; published: CnPublished[] }
 export type CnRegister = {
-  action: 'register'; platform: CnPlatform; kind: CnKind; url: string
+  action: 'register'; create_only?: boolean; platform: CnPlatform; kind: CnKind; url: string
   title: string; topic?: string; source_target?: string; day?: string
 }
 export type CnDelete = { action: 'delete'; id: number }
@@ -28,4 +28,4 @@ export type CnTracked = CnPublished & {
   replies: CnReply[]; checks: CnCheck[]; unread: number
 }
 export type CnTracking = { items: CnTracked[]; unread: number }
-export type CnRead = { action: 'read'; id?: number; published_id?: number }
+export type CnRead = { action: 'read'; id?: number; published_id?: number; through_id?: number }

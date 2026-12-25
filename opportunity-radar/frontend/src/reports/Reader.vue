@@ -15,7 +15,7 @@ function parts(text: string) {
   const result: Part[] = []
   let offset=0
   for (const m of text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
-    const internal = /^http:\/\/127\.0\.0\.1:8769\/#(needs|products)$/.exec(m[2])
+    const internal = /^http:\/\/127\.0\.0\.1:(?:8769|8789)\/#(needs|products)$/.exec(m[2])
     result.push({text:text.slice(offset,m.index)}, {text:m[1], href:internal ? '#'+internal[1] : sourceUrl(m[2])})
     offset = m.index! + m[0].length
   }
