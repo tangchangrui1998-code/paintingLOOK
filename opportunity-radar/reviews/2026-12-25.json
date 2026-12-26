@@ -1,0 +1,104 @@
+{
+  "domain": "视频与剪辑",
+  "decision": "ReelPreflight 先验证一个问题。现有目录和脚本能否在交片前发现“文件在，但结尾少了几帧”？保留人工选片，暂缓自动重跑和完整播放器。今天没有新增的工具付费承诺。",
+  "coverage": "北京时间 12 月 25 日 15:18 补采。复查近 14 天已有的 4 份日报和 SQLite。上次成功采集为 24 日 09:05，之后至本轮未发现其他漏读批次。HN 命中 29 条，新增 5 条，3 组可能截断。Product Hunt 命中 2 条，新增 1 条，Clips Collect 仅作产品线索。收件箱 6 条包括近 24 小时的 2 条，均未计入一手需求。模型初筛未启用。\n\nGitHub Issues 接口返回 504，未完成查询。高星和小众高 Fork 两路采样均失败，42 个仓库与 4 份讨论样本沿用 24 日快照，不判断增长。网页补查 Tela 和 Open-Higgsfield，后者未见开放问题。另查 r/comfyui、r/aifilmmaking、r/GoogleFlow、r/runwayml、r/VideoEditing、ComfyUI 及 Adobe 论坛。公开索引有延迟，近 7 天回补按原帖或评论日期标注。r/VideoEditing 和 ComfyUI 论坛未核到可追加案例。相同作者对同一项目的补充不另计。\n\n复查 Synthesia、ElevenLabs、Vozo，入门常规月费仍为 $19、$6、$29。补记分享预览、多人对口型、画面文字翻译及其使用反馈。旧反馈仅作竞品背景。Choppity 创始人自述首单来自曾见过面的人，后来月经常性收入达到 $1,000，客服占去大部分运营时间。金额与获客归因未独立核验。\n\n15:24 只读同步。12 月 24 日直接、带渠道标记和未归因访问均为 0，演示开始、完成、预约及接受 $19 均为 0。此前 7 次直接访问可能含自测。\n\n英文讨论草稿（未发布） “Using a frame with the right cap kept the fix to just four seconds. When you cut in the new chase, how did you keep track of which parts of the original to keep?”",
+  "items": [
+    {
+      "domain": "视频与剪辑",
+      "topic": "73 帧变成 69 帧，文件数仍然正确",
+      "verdict": "验证",
+      "problem": "Tela 用户把 H3 片段放大后，73 帧只剩 69 帧。原片音轨略短，丢失的尾帧会影响下一镜衔接。另一位开发者复现了少帧现象，实际帧数有差异，按同一故障归档。",
+      "alternative": "按完整镜头编号和分隔符匹配，区分预览与成片。对明确要求保留原帧数的成片，先用 ffprobe 对比实际帧数、时长和分辨率。修复提案 #529 按预期帧数和帧率限定时长，截至复查仍未合并。",
+      "payment": "未核到重复频率、单次损失或购买意向。上游修复和免费脚本都可能解决。主动裁剪、插帧及改帧率要单独处理，否则误报会增加售后。",
+      "next": "用一张脱敏镜头表，对比分镜目录加脚本和逐镜异常清单。区分缺失、疑似截断、多个成片待选和主动裁剪，记录多查出什么、耗时和误报。5 人中至少 3 人有具体损失、2 人愿带清单试用、1 人看过结果后接受 $19 才考虑开发。若现有办法足够就停。",
+      "links": [
+        [
+          "12 月 23 日补录 · Tela #527 和 24 日复现说明",
+          "https://github.com/sfumato-ai/tela/issues/527"
+        ],
+        [
+          "12 月 23 日 · 修复提案 #529，25 日复查状态",
+          "https://github.com/sfumato-ai/tela/pull/529"
+        ],
+        [
+          "12 月 25 日抽查 · Open-Higgsfield 开放问题",
+          "https://github.com/synvia-corp/Open-Higgsfield/issues"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "手里有多版，创作者怎么决定重做哪段？",
+      "verdict": "观察",
+      "problem": "一位作者渲染 16 次，最终用了 5 个镜头，逐段试播后会为画面不理想改提示词。另一位作者按角色存放素材，场景多了就容易混乱，建议照镜头表建目录，再分入选和弃用。两人都没说因找不到现成版本而重复生成。",
+      "alternative": "有长片作者按生成批次分文件夹，每批约 40–50 段，单独保留弃片并每天回看，自述追踪不难。Flow 用户会尽量保留可用部分。Runway 作者用帽子正确的参考帧只重做了 4 秒，评论还建议列出道具和角色不能变的细节。",
+      "payment": "Runway 作者自报修正额外用了 120 积分。Flow 用户提到的一两周或更长是整部短片制作时间。两者都不能量化文件管理成本。",
+      "next": "只追问最近一次要找旧版时发生了什么。若重新生成源于画面本身不合适，从可节省的时间中剔除。多份合格成片交给剪辑者选，保留其余版本。",
+      "links": [
+        [
+          "12 月 23 日补录 · 16 次出片与 24 日审片说明",
+          "https://www.reddit.com/r/comfyui/comments/1yrndve/a_cat_interviews_a_dog_for_a_job_made_it_in/"
+        ],
+        [
+          "12 月 22 日原帖 · 24 日分镜目录建议",
+          "https://www.reddit.com/r/aifilmmaking/comments/1yrdq1z/what_is_the_actual_proccess_of_generating_an_ai/"
+        ],
+        [
+          "12 月 23 日补录 · 分批保存与每日回看",
+          "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/comment/19uk78zjsrbmo/"
+        ],
+        [
+          "12 月 22 日原帖 · 25 日剪辑取舍补充",
+          "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/is_anyone_else_getting_really_tired_of_google_flow/"
+        ],
+        [
+          "12 月 22 日补录 · 只替换 4 秒的过程与讨论",
+          "https://www.reddit.com/r/runwayml/comments/1yqxa7d/how_to_create_ai_storytelling_videos_with_runway/"
+        ],
+        [
+          "12 月 25 日复查 · Choppity 首单与支持成本",
+          "https://blog.acquire.com/choppity-bootstrapped-saas-exit/"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "任务已受理或预览黑屏，能直接判定成败吗？",
+      "verdict": "放弃",
+      "problem": "Tela 的五镜头任务在服务就绪时被接收，刚开始就找不到默认模型。用户怀疑逐镜重置覆盖了配置，原因待核。另一名 Premiere 用户看到时间线黑屏，但源监视器正常，试导出一次也正常。两起事件相互独立。",
+      "alternative": "先对照任务终态、实际文件与源素材，再判断是否补跑。重开序列后黑屏暂时消失。另有 Windows 用户给第二段视频加对象蒙版时卡死，更新驱动无效，社区仍在索取复现资料。",
+      "payment": "没有为自动恢复付费的证据。跨版本排错需要复现环境和工程文件，贸然重跑可能增加生成花费。",
+      "next": "放弃单凭受理状态、缩略图或预览画面自动补跑。对无法确认的任务只建议人工复查。跟进上游修复，不扩展到剪辑软件故障诊断。",
+      "links": [
+        [
+          "12 月 25 日 · 五镜头任务 #540",
+          "https://github.com/sfumato-ai/tela/issues/540"
+        ],
+        [
+          "12 月 24 日 · 黑屏、源素材与导出对照",
+          "https://community.adobe.com/bug-reports-728/clips-randomly-turn-black-in-timeline-and-program-monitor-premiere-27-macos-27-3-1-1661404"
+        ],
+        [
+          "12 月 24 日 · 第二个对象蒙版卡死",
+          "https://community.adobe.com/bug-reports-728/premiere-pro-27-0-1-freezes-and-becomes-not-responding-when-applying-object-mask-to-the-second-video-clip-1661412"
+        ],
+        [
+          "12 月 15 日竞品更新 · Synthesia",
+          "https://www.synthesia.io/updates"
+        ],
+        [
+          "12 月 17 日竞品更新 · ElevenLabs",
+          "https://elevenlabs.io/blog/eleven-lipsync"
+        ],
+        [
+          "12 月 18–19 日 · 口型同步成本和试片反馈",
+          "https://www.reddit.com/r/ElevenLabs/comments/1yn6om6/introducing_eleven_lipsync_our_first_lip_sync/"
+        ],
+        [
+          "11 月 19 日竞品更新 · Vozo",
+          "https://www.vozo.ai/blogs/introducing-vozo-visual-translate-v2"
+        ]
+      ]
+    }
+  ]
+}

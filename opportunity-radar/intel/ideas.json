@@ -3,8 +3,8 @@
     "name": "无人值守出片前检查",
     "topic": "运行与恢复",
     "target": "给需要通宵生成几十段视频的 ComfyUI 用户。先验尺寸、输出重名与任务清单，再列失败项供手动补跑。",
-    "test": "访谈 5 位近期跑批的创作者。用去敏清单区分未匹配、多版本、全部弃用，再问部分可用或无声的片段如何标记。比较原有办法的耗时和误报，看过报告后再试价 $19 买断。",
-    "risk": "编号和废片清单可能够用。文件名无法判断可用秒数或声音是否必需。QueueControl 可恢复队列，ImageSequencer 已提供图像断点和取舍标记。自动补跑可能重复计费。",
+    "test": "找 5 位近期跑批者，用同一批脱敏清单，先计原有脚本或分镜目录查完后还要看片多久，再试只列异常的报告。分开核对漏片、时长偏差、同长错版和画面问题。已有选择不随新文件改变。记录额外发现、误报和复核分钟数，愿意再用才试价 $19 买断。",
+    "risk": "自写脚本已能按清单检查帧数、时长和尺寸，另存选版记录就能避免新渲染覆盖选择。Tela v0.6.0 已列出少帧及逐镜配置修复。主动裁剪可能误报，同长错版或冻结仍需看片。QueueControl 可恢复队列，ImageSequencer 支持图像断点和取舍标记。自动重试可能重复计费。",
     "stop": "5 次有效访谈中，至少 3 人有近期具体损失、2 人愿用自己的清单测试、1 人看过结果后接受 $19 试价，才考虑开发。",
     "stage": "值得验证",
     "links": [
@@ -16,7 +16,15 @@
       "https://www.reddit.com/r/comfyui/comments/1ym5fba/comment/19u7d33zwdwu8/",
       "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/",
       "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/",
-      "https://github.com/hermankwan/ComfyUI-ImageSequencer"
+      "https://github.com/hermankwan/ComfyUI-ImageSequencer",
+      "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/how_are_you_handling_multiscene_ai_videos_without/",
+      "https://github.com/sfumato-ai/tela/issues/514",
+      "https://community.adobe.com/bug-reports-728/panic-save-crash-sigabrt-when-a-second-ai-object-mask-tracking-session-starts-while-one-is-already-running-nested-tracking-progress-modals-1661279",
+      "https://github.com/sfumato-ai/tela/issues/527",
+      "https://github.com/sfumato-ai/tela/pull/529",
+      "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/comment/19uk78zjsrbmo/",
+      "https://github.com/Comfy-Org/ComfyUI/issues/18664",
+      "https://github.com/sfumato-ai/tela/releases/tag/v0.6.0"
     ]
   },
   {
@@ -70,8 +78,8 @@
     "name": "分镜候选片对比交付",
     "topic": "素材检索",
     "target": "剪辑人员从同一镜头的多个视频中挑选一条，交付剪辑所需原文件及选片表。",
-    "test": "用 30 段授权素材比较手工整理与同步预览。只测试选片到导出能否省时，试报 $19 买断。",
-    "risk": "文件名前缀和弃用清单已可低成本归组。要验证用户是否仍反复误用旧版本，以及比现有审片工具多省多少时间。",
+    "test": "先问最近一次剪不顺时，是找到旧版本换上，还是所有版本都用不了。若确有找片困难，再用 30 段授权素材比较现有清单与同步预览从选片到导出的耗时，试报 $19 买断。",
+    "risk": "已有镜头表、前缀和弃用清单可能足够。若发现问题后只能重新拍或生成，归组提速也省不掉这笔制作成本。",
     "stop": "若 5 人中不足 2 人每周重复此操作，或节省不到 10 分钟，归档。",
     "stage": "待调查",
     "links": [
@@ -79,7 +87,9 @@
       "https://github.com/Comfy-Org/ComfyUI_frontend/issues/21431",
       "https://github.com/Comfy-Org/ComfyUI/issues/17061",
       "https://github.com/Rogala/MediaSyncView",
-      "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/"
+      "https://www.reddit.com/r/comfyui/comments/1ymzzbo/comment/19u9fsgjw2gf8/",
+      "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/how_are_you_handling_multiscene_ai_videos_without/",
+      "https://www.reddit.com/r/aifilmmaking/comments/1yrdq1z/comment/19uj22b8zhv8l/"
     ]
   }
 ]

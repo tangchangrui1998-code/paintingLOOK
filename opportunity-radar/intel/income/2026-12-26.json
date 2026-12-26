@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Free AI Video Upscaler",
+    "area": "AI 视频放大",
+    "title": "先让人免费放大视频，再用 1 美元订金测试付费需求",
+    "amount": "创始人称 2025 年 7 月 15 日至 8 月 15 日有 103 人各付 $1 订金。",
+    "basis": "2025 年 12 月 10 日创始人自述。收入表还含另一产品每月约 $200，未见分产品账单、退款或独立核验。订金单列。",
+    "design": "把选片和放大放在浏览器里完成，不用注册、安装或上传视频。免费版里放付费版入口，用户可先用自己的素材试效果。",
+    "path": "2023 年底在 r/VideoEditing 分享免费工具、演示和源码。作者称月活约 3 万时才测试预订，$1 可换上线后 $20 额度，逾期退款。预先约定一月内有 30 人考虑做、60 人就做。收到 103 份订金后研发，9 月 30 日上线。",
+    "limits": "单笔订单来源不明。已有大量免费用户，低额订金送高额额度，无法推断原价复购。作者自报模型研发约 6 周、训练成本约 $5,000，浏览器升级还曾两次影响编码。",
+    "test": "先帮一位创作者用脱敏清单复核一批，记录多找到了什么、能否少看片。观察是否主动带第二批回来，再向复用者试报 $19 买断。分开记录试用、接受报价和实付。",
+    "urls": [
+      "https://sambhattacharyya.com/blog/ignoring-side-project-into-profitability/",
+      "https://www.reddit.com/r/VideoEditing/comments/18s3mrk/free_open_source_ai_upscaler_in_the_browser/",
+      "https://github.com/sb2702/free-ai-video-upscaler",
+      "https://free.upscaler.video/"
+    ]
+  }
+]

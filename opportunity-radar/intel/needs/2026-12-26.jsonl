@@ -1,0 +1,4 @@
+["2026-12-24", "GitHub", "运行与恢复", "未核实付费", "补录 · MiniMax H3 排入第二段视频后，ComfyUI 以代码 3 退出。作者称自升级到 0.4.9 后已是第二次，停用自定义节点仍有问题。首段是否完整、是否重跑和损失均未知。", "https://github.com/Comfy-Org/ComfyUI/issues/18664"]
+["2026-12-25", "Reddit", "画面与参考一致性", "已有支出", "四个年代的匹配剪辑中，接力修改参考图让头部大小、肤色反差和服装细节漂移。四段 Kling V3 对照中，复用原始人像的视线和构图更稳定。作者自报整个测试花费 $1.33，没说愿买检查工具。", "https://www.reddit.com/r/comfyui/comments/1yt5oia/same_prompt_same_comfyui_graph_one_wire_movedcan/"]
+["2026-12-25", "Adobe Community", "分段与导出", "未核实付费", "Premiere 的 25 fps 序列导出 AAF 后，一小时时码以后的 WAV 在音频软件里被拉长。作者将同一段音频移到新序列开头重试，时长恢复。单人对照，尚无独立复现。", "https://community.adobe.com/bug-reports-728/aaf-export-audio-clips-stretch-when-positioned-after-01-00-00-00-in-a-25fps-sequence-1661496"]
+["2026-12-24", "Reddit", "音频与配音", "未核实付费", "补录 · Resolve 用户每次将配音轨设为待录时都会听到旧旁白。25 日评论建议检查 Fairlight 轨道下方是否保留旧录音层，未见复测，不能据此推断源文件版本混乱。", "https://www.reddit.com/r/davinciresolve/comments/1yswgrc/arming_for_record_plays_old_voice_over_that_no/"]

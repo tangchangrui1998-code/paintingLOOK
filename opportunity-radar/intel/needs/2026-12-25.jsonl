@@ -1,0 +1,8 @@
+["2026-12-25", "GitHub", "运行与恢复", "未核实付费", "Tela 0.5.26 用户提交五镜头任务，服务就绪且任务已受理，刚开始就因找不到默认模型而失败。作者怀疑逐镜重置丢失了启动配置，尚未证实。", "https://github.com/sfumato-ai/tela/issues/540"]
+["2026-12-24", "Adobe Community", "视频规格与预览", "未核实付费", "Premiere 27 用户在多层时间线上遇到黑画面，源监视器正常，重开序列能恢复。一次导出结果正常，无法推断黑屏就是坏文件。", "https://community.adobe.com/bug-reports-728/clips-randomly-turn-black-in-timeline-and-program-monitor-premiere-27-macos-27-3-1-1661404"]
+["2026-12-24", "Adobe Community", "运行与恢复", "未核实付费", "Windows 11 用户给第二段视频加对象蒙版时 Premiere 27.0.1 卡死，更新驱动、重启未解决。社区经理索要复现素材，未确认与其他崩溃同因。", "https://community.adobe.com/bug-reports-728/premiere-pro-27-0-1-freezes-and-becomes-not-responding-when-applying-object-mask-to-the-second-video-clip-1661412"]
+["2026-12-23", "GitHub", "视频规格与预览", "未核实付费", "补录 · Tela 用户放大 H3 视频后从 73 帧变成 69 帧，影响下一镜衔接。12 月 24 日跟帖指向尚未合并的修复 #529。复现和修复合计一件。", "https://github.com/sfumato-ai/tela/issues/527"]
+["2026-12-23", "Reddit", "素材检索", "未核实付费", "补录 · 5 个镜头共渲染 16 次。作者逐段看、试播，画面不合意会修改提示词再生成。没有证据表明多出的版本源于漏片或错选。", "https://www.reddit.com/r/comfyui/comments/1yrndve/a_cat_interviews_a_dog_for_a_job_made_it_in/"]
+["2026-12-23", "Reddit", "素材检索", "未核实付费", "补录 · 另一位作者按生成批次分目录，每批约 40–50 段，保留弃选目录并每天回看片子。自述容易追踪，保留大量旧版却占用硬盘。", "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/comment/19uk78zjsrbmo/"]
+["2026-12-22", "Reddit", "画面与参考一致性", "未核实付费", "补录 · 追逐镜头中帽子出错，作者取正确帧作参考，只替换 4 秒，自报多用 120 积分。评论建议列出不可变细节。积分来源未知。", "https://www.reddit.com/r/runwayml/comments/1yqxa7d/how_to_create_ai_storytelling_videos_with_runway/"]
+["2026-12-19", "Reddit", "音频与配音", "未核实付费", "补录 · 一名配音者称英语音轨与日语原片口型不符，建议先拿有停顿和辅音的短特写试对齐。未说新工具已经解决。", "https://www.reddit.com/r/ElevenLabs/comments/1yn6om6/comment/19ucxkor63h40/"]

@@ -196,8 +196,8 @@
     "recorded": "2026-12-23",
     "url": "https://www.reddit.com/r/GoogleFlow/comments/1yqxapr/comment/19uie5rgu5syr/",
     "topic": "废片与版本",
-    "note": "一段生成素材只有部分可用。核实创作者如何记录可用区间，以及何时决定舍弃这个版本。",
-    "question": "On your last project, how did you mark which part of a take was usable and decide if the shot still needed another render?",
+    "note": "创作者说角色朝向常出错，10–15 秒的片段只有 6–7 秒可用。先问怎样在剪辑补救和重新生成之间做选择。",
+    "question": "When only 6 or 7 seconds of a clip were usable, how did you decide whether to edit around the problem or generate another take?",
     "focus": false
   },
   {
@@ -206,7 +206,88 @@
     "url": "https://www.reddit.com/r/comfyui/comments/1yqfyiz/having_kind_of_a_weird_bug_i_think_with_image_to/",
     "topic": "预览验收",
     "note": "末帧接力到第四或第五段时画面回到起点。先了解怎样识别第一段异常和保留之前通过的版本。",
-    "question": "When the sequence snapped back, how did you decide which clip to restart from and which earlier takes to keep?",
+    "question": "When the sequence looped back to the start, what did you do with the clips you’d already generated?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-23",
+    "recorded": "2026-12-24",
+    "url": "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/how_are_you_handling_multiscene_ai_videos_without/",
+    "topic": "废片与版本",
+    "note": "8 场短片的候选版本混在下载目录里。要区分已有版本能救场却找不到，和所有版本都接不上。",
+    "question": "When scenes 4 and 5 didn’t cut together, did you find another take you could use, or did you have to generate a new one?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-22",
+    "recorded": "2026-12-24",
+    "url": "https://www.reddit.com/r/aifilmmaking/comments/1yrdq1z/comment/19uj22b8zhv8l/",
+    "topic": "废片与版本",
+    "note": "创作者先列镜头和时长，同一镜头生成多版后手动剪辑。用《Way of Kings》预告片了解他怎样确认最终采用的版本。",
+    "question": "For the Way of Kings trailer, how did you keep track of which take made the final cut when you had multiple versions of a shot?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-23",
+    "recorded": "2026-12-25",
+    "url": "https://github.com/sfumato-ai/tela/issues/527",
+    "topic": "预览验收",
+    "note": "73 帧放大后少了 4 帧，原帖有对照实验。先弄清在哪一步发现缺尾，以及是否已有自动校验。",
+    "question": "How did you first notice the 73-frame clip had lost its last four frames after upscaling?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-25",
+    "recorded": "2026-12-25",
+    "url": "https://github.com/sfumato-ai/tela/issues/540",
+    "topic": "中断恢复",
+    "note": "五镜头任务被接收后很早就失败。需要确认现有任务记录能否定位失败位置。",
+    "question": "When the five-shot job failed, how did you check whether any shots had finished?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-23",
+    "recorded": "2026-12-25",
+    "url": "https://www.reddit.com/r/comfyui/comments/1yrndve/a_cat_interviews_a_dog_for_a_job_made_it_in/",
+    "topic": "废片与版本",
+    "note": "16 次渲染留下 5 个镜头。先弄清查找旧版和判断画面是否达标各做了什么。",
+    "question": "When you reviewed the 16 renders, how did you find the takes you wanted to compare?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-23",
+    "recorded": "2026-12-25",
+    "url": "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/comment/19uk78zjsrbmo/",
+    "topic": "替代方案",
+    "note": "按批次保存入选和弃用素材，已有目录管理反证。了解回找弃用版是否真的发生过。",
+    "question": "Have you ever gone back to one of your discard folders for a clip, and if so, how did you find it?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-22",
+    "recorded": "2026-12-25",
+    "url": "https://www.reddit.com/r/runwayml/comments/1yqxa7d/how_to_create_ai_storytelling_videos_with_runway/",
+    "topic": "废片与版本",
+    "note": "只重做追逐片段的 4 秒，先问如何衔接原片和替换版。",
+    "question": "When you cut in the new chase, how did you keep track of which parts of the original to keep?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-24",
+    "recorded": "2026-12-26",
+    "url": "https://github.com/Comfy-Org/ComfyUI/issues/18664",
+    "topic": "中断恢复",
+    "note": "H3 排第二段时退出，用户报告再次遇到。先确认留存的可用输出，再问如何恢复。",
+    "question": "After ComfyUI exited with code 3, how did you check which renders, if any, had finished successfully?",
+    "focus": false
+  },
+  {
+    "date": "2026-12-25",
+    "recorded": "2026-12-26",
+    "url": "https://www.reddit.com/r/comfyui/comments/1yt5oia/same_prompt_same_comfyui_graph_one_wire_movedcan/",
+    "topic": "预览验收",
+    "note": "四段跨年代镜头对照。区分静帧阶段能看出的构图漂移和剪在一起才看出的差异。",
+    "question": "Which differences, if any, only showed up when you cut the four Kling clips together?",
     "focus": false
   }
 ]

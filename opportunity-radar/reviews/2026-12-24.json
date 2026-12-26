@@ -1,0 +1,104 @@
+{
+  "domain": "视频与剪辑",
+  "decision": "先核实创作者上次返工时，有没有可用的旧版本却没找到。ReelPreflight 保留 $19 试价，暂缓自动重跑、画质判断和剪辑插件。",
+  "coverage": "北京时间 12 月 24 日 09:05，视频领域 GitHub Issues、HN、Product Hunt 均成功，分别命中 10、23、2 条，新增 2、2、1 条。HN 有 3 组可能截断。未启用模型初筛。全领域近 24 小时 35 条均在收件箱 238 条内。对照近 14 天现有 3 份日报与 SQLite，上次采集后昨日另有 7 轮，部分超时，未见漏报日期。检索 r/aifilmmaking、r/comfyui、r/GoogleFlow、r/runwayml、r/VideoEditing、Adobe 和 ComfyUI 论坛。后三个 Reddit 社区未核到可追加的新案例，索引有延迟。Reddit 只有日期的按补录处理，评论以帖内上下文核实。开源快照 42 个，抽查 4 个，Tela 采样截断。只有 explainer-video 有可比基线，约 12.5 小时增加 204 星、29 个 Fork，不能据此估算需求。复查 ComfyUI、Higgsfield、HeyGen，补充视频节点、局部修改和数字人口播资料。HeyGen Creator 仍为 $29/月，Higgsfield 具体价格未核实。edie 仅作发布参考。补录 Submagic 创始人的获客自述，实收金额未核。09:06 只读汇总，昨日直接访问 1、带渠道标记 0、未归因 0，演示启动、完成、预约和接受 $19 均为 0，可能含自测。英文讨论草稿（未发布） “A rough cut with stills might help catch a tricky transition before you spend more credits. When scenes 4 and 5 didn’t cut together, did you find another take you could use, or did you have to generate a new one?”",
+  "items": [
+    {
+      "domain": "视频与剪辑",
+      "topic": "第 4 场接不上第 5 场，旧版本能救场吗？",
+      "verdict": "验证",
+      "problem": "一位创作者跨模型做 8 场，下载目录里有很多近似文件名。付费生成后，到剪辑时才发现两场接不上。跟帖者也遇到逐场做完才发现不连贯的情况。两人都没说选错了文件。",
+      "alternative": "有人建议先排静帧分镜，再用上一场截图做参考。另一位创作者先列镜头和预计时长，再为同一镜头出多版，最后手动剪辑。ComfyUI 出现了集中管理分镜的提议，尚无实施承诺。",
+      "payment": "写镜头表的作者自报一支预告片花了 $200 买订阅和生成额度。没有证据表明其中多少花在找错版本后的重做，也没人表示愿买核对工具。",
+      "next": "先问最后用了已有版本还是重新生成。若必须重做，问原因。只有找错、漏找或重复生成造成的可避免损失才计入核对需求。5 人中至少 3 人有近期具体损失、2 人愿用自己的清单实测、1 人看过结果后接受 $19，才考虑开发。",
+      "links": [
+        [
+          "12 月 23 日补录 · 8 场短片原帖与建议",
+          "https://www.reddit.com/r/aifilmmaking/comments/1yrnpuk/how_are_you_handling_multiscene_ai_videos_without/"
+        ],
+        [
+          "12 月 22 日补录 · 镜头清单与制作支出",
+          "https://www.reddit.com/r/aifilmmaking/comments/1yrdq1z/comment/19uj22b8zhv8l/"
+        ],
+        [
+          "原帖上下文",
+          "https://www.reddit.com/r/aifilmmaking/comments/1yrdq1z/what_is_the_actual_proccess_of_generating_an_ai/"
+        ],
+        [
+          "12 月 23 日 · ComfyUI 分镜管理提议",
+          "https://github.com/Comfy-Org/ComfyUI/issues/18656"
+        ],
+        [
+          "12 月 15 日 · ComfyUI 视频节点更新",
+          "https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.49.0"
+        ],
+        [
+          "12 月 24 日复查 · Higgsfield 局部编辑",
+          "https://higgsfield.ai/creator-hub/help-center/tools/how-do-i-use-editing-room"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "文件齐了，哪些检查仍要自己做？",
+      "verdict": "观察",
+      "problem": "一名 H3 用户说，多段拼接前总要手动匹配响度、核对音画时长。另一个 Windows 用户报告 Tela 放大视频后退出码正常、尺寸和 73 帧都对，画面却满是噪点。",
+      "alternative": "H3 用户已用 FFmpeg 处理。Tela 报告者次日两次重试都正常，另一台机器同样未复现，不能据此断言版本回归。还有创作者先出 4–5 个候选版再挑一个，评论建议低分辨率试片。",
+      "payment": "有模型订阅支出，未见为自动验收付费的意愿。没有实测的单次核对时长。",
+      "next": "访谈时分开问核对清单、技术参数和审看内容各花多少时间。若脚本和试片已覆盖，保留现有做法，不增加播放器或自动判废。",
+      "links": [
+        [
+          "12 月 23 日补录 · H3 用户的手动步骤",
+          "https://www.reddit.com/r/comfyui/comments/1yrdxd4/comment/19uj6nabyvg4j/"
+        ],
+        [
+          "12 月 22 日原帖 · 只采信使用者评论",
+          "https://www.reddit.com/r/comfyui/comments/1yrdxd4/iv_studio_13_my_free_opensource_film_app_that/"
+        ],
+        [
+          "12 月 22 日补录 · Tela #514 与 23 日复测",
+          "https://github.com/sfumato-ai/tela/issues/514"
+        ],
+        [
+          "12 月 20 日补录 · 先出候选版",
+          "https://www.reddit.com/r/ClaudeDesign/comments/1ypgucu/how_are_you_guys_actually_making/"
+        ],
+        [
+          "12 月 21 日同作者跨帖 · 低分辨率试片建议",
+          "https://www.reddit.com/r/aivideomaking/comments/1yq0oa3/how_are_you_guys_actually_making/"
+        ],
+        [
+          "12 月 24 日复查 · HeyGen 套餐",
+          "https://www.heygen.com/pricing"
+        ],
+        [
+          "12 月 24 日查阅 · HeyGen 重复生成反馈",
+          "https://www.reddit.com/r/generativeAI/comments/1yng1zl/what_tool_makes_talking_avatars_this_consistent/"
+        ],
+        [
+          "12 月 24 日查阅 · Submagic 创始人访谈",
+          "https://saasclub.io/podcast/submagic-david-zitoun-446/"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "自动化超时后，重复提交可能丢失进度",
+      "verdict": "放弃",
+      "problem": "Premiere 用户称自动化工具超时后重发了仍在运行的对象跟踪任务，随后崩溃并丢失未保存进度。磁盘上仍有 208 个蒙版文件，工程却没有引用最新结果。故障原因尚未独立复现。",
+      "alternative": "跟帖建议让任务逐个执行。另一条旧帖在 12 月 23 日有新反馈，带 AI 图片导出时验证停在 100%，禁用图片后能导出，但改变了交付内容。社区经理建议临时退至 26.3 或试 27.2 Beta，当事人尚未确认解决。",
+      "payment": "没有购买恢复工具的承诺。不同工程、版本和插件组合会增加排查与售后成本。",
+      "next": "放弃仅靠超时或文件存在就自动补跑的方案。状态不明时只提醒人工核实。Premiere 的案例用作风险提示，不推断 ComfyUI 有相同缺陷。",
+      "links": [
+        [
+          "12 月 22 日 UTC 补录 · 对象跟踪崩溃",
+          "https://community.adobe.com/bug-reports-728/panic-save-crash-sigabrt-when-a-second-ai-object-mask-tracking-session-starts-while-one-is-already-running-nested-tracking-progress-modals-1661279"
+        ],
+        [
+          "10 月 17 日 UTC 旧帖 · 12 月 23 日验证卡住的新反馈",
+          "https://community.adobe.com/bug-reports-728/p-issues-with-validating-ingredients-1651837"
+        ]
+      ]
+    }
+  ]
+}

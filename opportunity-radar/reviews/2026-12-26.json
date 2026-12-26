@@ -1,0 +1,100 @@
+{
+  "domain": "视频与剪辑",
+  "decision": "ReelPreflight 先测脚本跑完后还要花多久看片。保留人工选版，只验证异常清单能否节省复核时间。今天没有新增付费承诺。",
+  "coverage": "北京时间 12 月 26 日。首轮联网失败，10:14 重试三个来源成功。GitHub Issues 命中 10 条，新增 4 条。Hacker News 命中 27 条，新增 5 条，3 组可能截断。Product Hunt 命中 1 条，无新增。收件箱 15 条，采集时近 24 小时 7 条，滚动窗口会变化。回查近 14 天内已有的 5 份日报和 SQLite，昨日出报后至本轮未发现其他漏读批次。模型初筛未启用。\n\n另查 r/comfyui、r/aifilmmaking、r/GoogleFlow、r/runwayml、r/VideoEditing、r/davinciresolve、GitHub 和 Adobe 社区。公开索引有延迟，Flow 和 Runway 以旧讨论为主。未把展示、发布、旧帖回访或同一故障的修复计入新增。只有原作者说明制作过程并具体求助的对照实验才纳入。私人跟进仅提炼匿名结论。没有把问题数当作独立访谈人数。\n\n开源发现采样 46 个仓库，新抽查的 4 个仓库未采到开放议题。其余 4 份讨论快照停在 24 日，其中 Tela 有截断，另查原文。25 日缺快照，24 至 26 日可按同一仓库比较的有 36 个。video-to-markdown 增加 172 星和 133 个 Fork，explainer-video 增加 649 星和 98 个 Fork。前者的外部分支尝试修复 Windows 标题乱码，所见页面仍为开放状态。小众项目 Stickman Video Studio 仅核到分镜、越南语旁白与导出流程，议题页未能核实。热度与改动均未算需求。\n\n复查 Rask AI、Kive 和 iconik。Rask AI 月付 $39 含 25 分钟，可切换已生成版本。Kive Basic 官网年付折 $30/月，旧索引为 $15，无法确定变价日。iconik 的 $9/月仅限浏览席位，新增 Dropbox 索引。历史评价只作竞品背景。Free AI Video Upscaler 创始人自报，月活约 3 万后有 103 人各付 $1 订金换 $20 额度。可借鉴先试用再测试付款的顺序，不能套用其转化率。\n\n预约统计重试后于 10:59 只读同步。12 月 25 日直接访问 1 次，带标记和未归因各 0 次，演示开始、完成、预约、接受 $19 均为 0。今日截至同步另有 2 次直接访问，可能含自测，不能归因给社区讨论。\n\n英文讨论草稿（未发布） “Overlaying the stills at half opacity might help catch changes in head size before rendering. Which differences, if any, only showed up when you cut the clips together?”",
+  "items": [
+    {
+      "domain": "视频与剪辑",
+      "topic": "脚本已能发现少帧，剩下多少人工复核？",
+      "verdict": "验证",
+      "problem": "12 月 25 日的公开反馈中，一位创作者用自写脚本按镜头表对尺寸、帧率、帧数和时长，只复查异常，并抽看其他片段的头、中、尾。另一位把选中的版本和时长另存为 JSON，新文件不改变已有选择，时长不符就拦下。两种做法都能减少翻找文件的工作。",
+      "alternative": "先用原有脚本和选版清单。时长相同的错版、冻结画面仍可能漏过。昨天跟进的 Tela 少帧问题已由 #541 取代原提案 #529，逐镜重置配置问题由 #544 修复。两项均列入 v0.6.0，未核实原用户升级后的效果。",
+      "payment": "有人问能否读取时长。尚未说明一批要复核几分钟、最近漏过哪条或是否愿意付费。免费脚本足够好是最强反证。",
+      "next": "同一批脱敏素材，比较原流程和只列异常的清单。记录人工分钟数、多查出的错版及误报。若没有节省或新发现就停。5 位有效受访者中至少 3 位有近期具体损失、2 位愿拿清单测试、1 位看过结果后接受 $19 才考虑开发。",
+      "links": [
+        [
+          "12 月 25 日 · Tela 两项修复发布说明",
+          "https://github.com/sfumato-ai/tela/releases/tag/v0.6.0"
+        ],
+        [
+          "12 月 25 日 · #529 关闭及替代说明",
+          "https://github.com/sfumato-ai/tela/pull/529"
+        ],
+        [
+          "12 月 25 日 · 少帧修复与回归测试",
+          "https://github.com/sfumato-ai/tela/pull/541"
+        ],
+        [
+          "12 月 25 日 · 逐镜重置修复",
+          "https://github.com/sfumato-ai/tela/pull/544"
+        ],
+        [
+          "2025 年 12 月 10 日 · 订金实验复盘",
+          "https://sambhattacharyya.com/blog/ignoring-side-project-into-profitability/"
+        ],
+        [
+          "2023 年 12 月 · 免费工具初次分享",
+          "https://www.reddit.com/r/VideoEditing/comments/18s3mrk/free_open_source_ai_upscaler_in_the_browser/"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "第二段排队后崩溃，哪些镜头还可用？",
+      "verdict": "观察",
+      "problem": "一名 MiniMax H3 用户将第二段视频加入 ComfyUI 队列后，程序以代码 3 退出。作者称升级至 0.4.9 以来已是第二次，禁用自定义节点后仍有问题。没有交代第一段是否完整。",
+      "alternative": "查队列记录与落盘文件，再对照镜头表。保留已完成的版本，只把未确认的镜头交给人检查。复查时议题标为潜在缺陷，未看到已验证的处理办法。",
+      "payment": "同一人多次遇到，按一个事件归档。未知重跑次数、时间损失和预算。远程排查设备、模型和软件版本会增加售后。",
+      "next": "问清退出后如何判断哪些结果能用。若只需重启，且能直接沿用上一段，就不做自动补跑。",
+      "links": [
+        [
+          "12 月 24 日补录 · ComfyUI #18664",
+          "https://github.com/Comfy-Org/ComfyUI/issues/18664"
+        ],
+        [
+          "12 月 20 日提交，26 日抽查 · 外部分支处理 PowerShell 乱码",
+          "https://github.com/clipy-recorder/video-to-markdown/pull/6"
+        ],
+        [
+          "12 月 26 日抽查 · Stickman Video Studio 工作流",
+          "https://github.com/duykhanhit/stickman-video-studio"
+        ]
+      ]
+    },
+    {
+      "domain": "视频与剪辑",
+      "topic": "文件规格全对，四段剪在一起仍会跳",
+      "verdict": "观察",
+      "problem": "一位作者做了 16 秒跨年代匹配剪辑。沿用上一张生成图继续改，人物仍可辨认，但头部大小、肤色反差和衣饰出现漂移。对照四段 Kling V3 成片，每次回到同一原图的构图和视线更稳定。",
+      "alternative": "先把静帧半透明叠放，对比眼睛位置和头部大小。评论还建议使用深度或姿态参考，未见作者复测。另有 Premiere 用户发现 AAF 在下游软件中才拉长音频。两类问题都需要在实际使用环节回看。",
+      "payment": "作者自报 $1.33 是整个生成实验的开销，不能算作损失或工具预算。跨剪辑软件复现问题的维护成本未知。",
+      "next": "问哪些差异只有剪到一起才发现。若静帧对照已够用，就留在制作建议里。暂缓做视觉评分和跨软件排错。",
+      "links": [
+        [
+          "12 月 25 日 · 四段镜头对照与求助",
+          "https://www.reddit.com/r/comfyui/comments/1yt5oia/same_prompt_same_comfyui_graph_one_wire_movedcan/"
+        ],
+        [
+          "12 月 25 日 · Premiere AAF 回读对照",
+          "https://community.adobe.com/bug-reports-728/aaf-export-audio-clips-stretch-when-positioned-after-01-00-00-00-in-a-25fps-sequence-1661496"
+        ],
+        [
+          "12 月 24 日补录 · Resolve 配音旧层排查建议",
+          "https://www.reddit.com/r/davinciresolve/comments/1yswgrc/arming_for_record_plays_old_voice_over_that_no/"
+        ],
+        [
+          "12 月 7 日 · Rask AI 成片版本切换",
+          "https://help.rask.ai/hc/december-7-2026-dark-theme-final-video-versions"
+        ],
+        [
+          "12 月 26 日复查 · Kive 定价",
+          "https://kive.ai/pricing"
+        ],
+        [
+          "12 月 10 日 · iconik 接入 Dropbox",
+          "https://www.iconik.io/release-notes/manage-your-dropbox-media-without-moving-it"
+        ]
+      ]
+    }
+  ]
+}
