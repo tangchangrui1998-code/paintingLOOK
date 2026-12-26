@@ -10,11 +10,12 @@ export function notice(parent, message='') {
   field.hidden = !message
   field.textContent = message
 }
-export function download(name, text) {
+export function download(name, text, type='csv') {
   const link = el('a')
-  const url = URL.createObjectURL(new Blob([text], {type:'text/csv;charset=utf-8'}))
+  const mime = type==='json' ? 'application/json' : 'text/csv'
+  const url = URL.createObjectURL(new Blob([text], {type:mime+';charset=utf-8'}))
   link.href = url
-  link.download = name+'.csv'
+  link.download = name+'.'+type
   document.body.append(link)
   link.click()
   link.remove()
@@ -23,6 +24,8 @@ export function download(name, text) {
 export function page(name) {
   $('import').hidden = name !== 'import'
   $('report').hidden = name !== 'report'
+  const link = $('usage-review')
+  if (link) document.querySelector(name==='report' ? '.review-line' : 'footer').append(link)
   $(name).querySelector('h1').focus({preventScroll:true})
   window.scrollTo(0,0)
 }

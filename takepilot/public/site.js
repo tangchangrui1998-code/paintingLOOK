@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id)
 const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>'
 const api = async (path, payload) => {
   const response = await fetch('/api/' + path, payload && {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), keepalive:true,
+    referrerPolicy:'no-referrer', redirect:'error'
   })
   if (!response.ok) throw Error(response.status)
   return response.json()
@@ -23,24 +24,53 @@ function source() {
   }
   return 'other'
 }
-const measuring = navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && !!crypto.randomUUID
-let session, channel = measuring ? source() : 'unknown'
-try {
-  if (measuring) {
-    session = sessionStorage.rpSession || crypto.randomUUID()
-    channel = sessionStorage.rpSource || channel
-    sessionStorage.rpSession = session
-    sessionStorage.rpSource = channel
-  }
-} catch { session = undefined }
+const allowed = ()=>navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && !!crypto.randomUUID
+let session, channel = 'unknown'
 function track(event) {
-  if (session) api('event',{event,session,channel}).catch(()=>{})
+  if (session && allowed()) api('event',{consent:true,event,session,channel}).catch(()=>{})
 }
-track('view')
 const pricing = new IntersectionObserver(entries=>{
   if (entries.some(e=>e.isIntersecting)) {track('pricing'); pricing.disconnect()}
 })
-pricing.observe($('pricing'))
+function measure(enabled) {
+  pricing.disconnect()
+  session = undefined
+  channel = 'unknown'
+  const control = $('metrics')
+  control.disabled = !allowed()
+  control.checked = enabled && allowed()
+  try {
+    if (control.checked) {
+      session = sessionStorage.rpConsent==='v2' && sessionStorage.rpSession || crypto.randomUUID()
+      channel = sessionStorage.rpConsent==='v2' && sessionStorage.rpSource || source()
+      sessionStorage.rpSession = session
+      sessionStorage.rpSource = channel
+      sessionStorage.rpConsent = 'v2'
+    } else {
+      for (const key of ['rpConsent','rpSession','rpSource']) sessionStorage.removeItem(key)
+    }
+  } catch {
+    control.checked = false
+    control.disabled = true
+    session = undefined
+    channel = 'unknown'
+  }
+  $('metrics-status').textContent = control.disabled ? 'Sharing is disabled by your browser settings.'
+    : control.checked ? 'Website counts are on for this tab.' : 'Website counts are off.'
+  if (session) {
+    track('view')
+    pricing.observe($('pricing'))
+  }
+}
+let optedIn = false
+try { optedIn = sessionStorage.rpConsent==='v2' } catch {}
+measure(optedIn)
+$('metrics').onchange = ()=>measure($('metrics').checked)
+for (const link of document.querySelectorAll('a[download="ReelPreflight.html"]')) {
+  link.addEventListener('click',()=>{
+    if (session && allowed()) api('usage',{consent:true,channel,session,events:['offline_download']}).catch(()=>{})
+  })
+}
 
 const pad = number => String(number).padStart(2,'0')
 const file = number => 'ECL_' + pad(number) + '.mp4'

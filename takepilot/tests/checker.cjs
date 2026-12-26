@@ -134,6 +134,10 @@ async function check(browser,width) {
   await p.keyboard.press('Escape')
   await click('back')
   const ids=Array.from({length:105},(_,i)=>'V'+(i+1))
+  p.once('dialog',async d=>{
+    assert.match(d.message(),/picks/)
+    await d.accept()
+  })
   await load(csv(ids.join('\n')),csv(ids.map(id=>id+'.mp4').join('\n')))
   assert.deepEqual(await count(),['105','0','105','0'])
   assert.equal(await p.inputValue('#status'),'')

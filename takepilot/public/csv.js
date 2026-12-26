@@ -3,7 +3,8 @@ export const MAX_BYTES = 2 * 1024 * 1024
 export const MAX_ROWS = 5000
 const planFields = ['shot_id', 'min_continuous_seconds', 'sound_required']
 const outputFields = ['filename', 'version', 'review', 'usable_continuous_seconds', 'sound', 'shot_id', 'selected']
-const headers = new Set([...planFields, ...outputFields, 'id', 'shot', 'shots', 'shotid', 'shot_ids',
+const measuredFields = [...outputFields, 'clip_seconds']
+const headers = new Set([...planFields, ...measuredFields, 'id', 'shot', 'shots', 'shotid', 'shot_ids',
   'name', 'file', 'file_name', 'files', 'filenames', 'seconds', 'duration'])
 
 function fail(line, message) {
@@ -111,9 +112,9 @@ function shotId(value, line) {
 function duration(value, field, line) {
   if (!value) return null
   const n = Number(value)
-  const plan = field === 'min_continuous_seconds'
-  if (!/^\d+(?:\.\d{1,3})?$/.test(value) || n > 86400 || (plan && !n)) {
-    fail(line, 'Use ' + (plan ? 'positive' : 'non-negative') + ' seconds up to 86400 with at most 3 decimal places for ' + field + '.')
+  const positive = field !== 'usable_continuous_seconds'
+  if (!/^\d+(?:\.\d{1,3})?$/.test(value) || n > 86400 || (positive && !n)) {
+    fail(line, 'Use ' + (positive ? 'positive' : 'non-negative') + ' seconds up to 86400 with at most 3 decimal places for ' + field + '.')
   }
   return n
 }
@@ -144,13 +145,16 @@ function formula(value) {
 }
 
 export function parseOutputs(text) {
-  return table(text, outputFields, (row, line) => {
+  return table(text, measuredFields, (row, line) => {
     const name = row.filename
     if (name.length > 255 || /[\\/:]/.test(name) || !/^.+\.[a-z0-9]{1,16}$/i.test(name) || formula(name)) {
       fail(line, 'Use a filename with its extension, up to 255 characters. Remove paths and leading =, +, - or @.')
     }
     return {
       filename: name,
+      // Blank = no check. An unsuccessful probe must survive a save and reload.
+      ...(row.clip_seconds ? {duration: row.clip_seconds === 'unavailable' ? null
+        : duration(row.clip_seconds, 'clip_seconds', line)} : {}),
       shot: row.shot_id ? shotId(row.shot_id, line) : '',
       version: choice(row.version, 'version', ['final', 'preview', 'unknown'], 'unknown', line),
       review: choice(row.review, 'review', ['approved', 'rejected', 'partial', 'pending'], 'pending', line),
@@ -178,7 +182,9 @@ export function planCSV(plan) {
 }
 
 export function outputsCSV(outputs) {
-  return toCSV([outputFields, ...outputs.map(row => [
-    row.filename, row.version, row.review, row.seconds, flag(row.sound), row.shot, flag(row.selected)
+  const measured = outputs.some(row=>row.duration !== undefined)
+  return toCSV([measured ? measuredFields : outputFields, ...outputs.map(row => [
+    row.filename, row.version, row.review, row.seconds, flag(row.sound), row.shot, flag(row.selected),
+    ...(measured ? [row.duration === null ? 'unavailable' : row.duration] : [])
   ])])
 }

@@ -3,6 +3,10 @@ const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const uuid = value => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
 const validEmail = value => typeof value==='string' && value.length<=254 && emailPattern.test(value)
 const channels=['reddit','discord','youtube','x','github','forum','friend','direct','other','unknown']
+const usageEvents=new Set([
+  'checker_open','sample_open','sample_kept','batch_checked','project_saved',
+  'project_opened','renders_added','report_exported','offline_download'
+])
 const reply=(status,data={ok:status===200})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
 export async function prune(db){
   await db.prepare("DELETE FROM requests WHERE consent_at <= unixepoch('now','-90 days')").run()
@@ -16,9 +20,11 @@ async function handle(request,env){
   const mode=env.LOCAL===true?'local':validEmail(env.CONTACT_EMAIL)?'live':'offline'
   if(pathname==='/api/config' && request.method==='GET')
     return reply(200,{mode,contact:mode==='live'?env.CONTACT_EMAIL:''})
-  if(!['/api/event','/api/signup','/api/remove'].includes(pathname)) return reply(404)
+  if(!['/api/event','/api/usage','/api/signup','/api/remove'].includes(pathname)) return reply(404)
   if(request.method!=='POST') return reply(405)
   if(request.headers.get('origin')!==origin) return reply(403)
+  if((pathname==='/api/usage'||pathname==='/api/event') &&
+     (request.headers.get('DNT')==='1' || request.headers.get('Sec-GPC')==='1')) return reply(403)
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json') return reply(415)
   if(mode==='offline' && pathname!=='/api/remove') return reply(503)
   const ip=request.headers.get('cf-connecting-ip')
@@ -42,8 +48,22 @@ async function handle(request,env){
     return reply(200)
   }
   if(!channels.includes(channel)) return reply(400)
+  if(pathname==='/api/usage'){
+    const {events}=data
+    if(data.consent!==true || !uuid(session) ||
+       Object.keys(data).some(key=>!['session','channel','consent','events'].includes(key)) ||
+       !Array.isArray(events) || !events.length || events.length>usageEvents.size ||
+       !events.every(name=>usageEvents.has(name))) return reply(400)
+    // One atomic write. The events primary key also de-duplicates retries.
+    const names=[...new Set(events)]
+    const values=names.map(()=>'(?,?,?)').join(',')
+    await db.prepare('INSERT OR IGNORE INTO events(session,event,channel) VALUES '+values)
+      .bind(...names.flatMap(name=>[session,name,channel])).run()
+    return reply(200)
+  }
   if(pathname==='/api/event'){
-    if(!uuid(session)||!['view','pricing','demo_start','demo_complete'].includes(event)) return reply(400)
+    if(data.consent!==true || !uuid(session) || Object.keys(data).some(key=>!['session','channel','event','consent'].includes(key)) ||
+       !['view','pricing','demo_start','demo_complete'].includes(event)) return reply(400)
     await db.prepare('INSERT OR IGNORE INTO events(session,event,channel) VALUES (?,?,?)').bind(session,event,channel).run()
     return reply(200)
   }

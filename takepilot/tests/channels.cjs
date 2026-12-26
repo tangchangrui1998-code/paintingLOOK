@@ -53,7 +53,8 @@ async function exercise(browser,client,{tag,referrer,channel,privacy,funnel=fals
         assert.match(url.pathname,/^\/api\/(event|signup)$/)
         const data=req.postDataJSON()
         if(url.pathname==='/api/event'){
-          assert.deepEqual(Object.keys(data).sort(),['channel','event','session'])
+          assert.deepEqual(Object.keys(data).sort(),['channel','consent','event','session'])
+          assert.equal(data.consent,true)
           assert.ok(eventNames.includes(data.event))
           assert.equal(privacy,undefined,'Unexpected tracking under privacy signal')
           events.push(data)
@@ -82,6 +83,11 @@ async function exercise(browser,client,{tag,referrer,channel,privacy,funnel=fals
       const query=source?'?utm_source='+encodeURIComponent(source)+'&utm_campaign=fixture-only':''
       await page.goto(site.origin+'/'+query,{referer,waitUntil:'load'})
       await page.waitForFunction(()=>document.querySelectorAll('.tile').length===5)
+      if (!privacy && !(await page.isChecked('#metrics'))) {
+        await page.click('footer [data-privacy]')
+        await page.check('#metrics')
+        await page.click('#privacy .exit')
+      }
       checkErrors()
       return page.evaluate(()=>({source:sessionStorage.rpSource,id:sessionStorage.rpSession}))
     }
@@ -97,6 +103,7 @@ async function exercise(browser,client,{tag,referrer,channel,privacy,funnel=fals
       const next=tag==='reddit'?'github':'reddit'
       // Revisiting with a different tag in this tab retains the first channel.
       assert.deepEqual(await home(p,next),first)
+      await p.click('#legacy summary')
       for(let i=0;i<4;i++)await p.click('#advance')
       await p.locator('#invite:visible').waitFor()
       await p.click('#reset')

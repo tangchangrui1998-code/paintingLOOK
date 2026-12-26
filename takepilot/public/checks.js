@@ -33,10 +33,20 @@ function match(index, file) {
   return {plan, id:stem.split(/[._ -]/, 1)[0] || stem}
 }
 
-// The filename can establish a match, never editorial approval or media facts.
+// File duration is a ceiling. Only the reviewer knows how much is usable.
+export function durationIssue(plan, file) {
+  if (file.duration === undefined) return ''
+  if (file.duration === null) return file.seconds == null ? 'Duration unavailable. Verify playback and enter usable seconds.' : ''
+  if (file.duration < (plan?.seconds ?? 0)) return 'Clip runs '+file.duration+' s. The plan requires '+plan.seconds+' s.'
+  if (file.seconds > file.duration) return 'Usable seconds exceed the '+file.duration+' s clip length.'
+  return ''
+}
+
 function assess(plan, file) {
   if (file.review === 'rejected') return 'all_rejected'
   if (file.version === 'preview') return 'preview_only'
+  if (file.duration != null && file.duration < (plan.seconds ?? 0)) return 'too_short'
+  if (durationIssue(plan,file)) return 'pending_review'
   if (file.version !== 'final') return 'pending_review'
   if (file.seconds != null && (file.seconds <= 0 || file.seconds < (plan.seconds ?? 0))) return 'too_short'
   if (plan.sound === true && file.sound === false) return 'missing_sound'
@@ -59,7 +69,7 @@ function decide(plan, files) {
   if (picks.length > 1) return row('choose_version', null,
     'Multiple files were selected for this shot.', 'Clear the conflicting selections and choose one approved final.')
   if (picks.length && !qualified(plan, picks[0])) return row('pending_review', null,
-    'The selected file does not meet the delivery requirements.', 'Clear the selection or review the selected file.')
+    durationIssue(plan,picks[0]) || 'The selected file does not meet the delivery requirements.', 'Clear the selection or review the selected file.')
 
   const eligible = files.filter(f => qualified(plan, f))
   if (picks.length || eligible.length === 1) return row('ready', picks[0] || eligible[0],
@@ -80,7 +90,7 @@ function decide(plan, files) {
   const chosen = candidates.length === 1 ? candidates[0] : null
   if (candidates.every(f => assess(plan, f) === 'too_short')) {
     const reason = plan.seconds == null ? 'The review notes show zero usable seconds.'
-      : chosen ? 'Only '+chosen.seconds+' s usable. This shot requires '+plan.seconds+' s.'
+      : chosen ? durationIssue(plan,chosen) || 'Only '+chosen.seconds+' s usable. This shot requires '+plan.seconds+' s.'
         : 'Every candidate falls short of the required '+plan.seconds+' s.'
     return row('too_short', chosen, reason, 'Check the continuous usable range or find a longer take.')
   }
@@ -88,6 +98,8 @@ function decide(plan, files) {
     'Sound is required. Only silent finals are available.', 'Check the audio track or supply a version with sound.')
   if (!chosen) return row('pending_review', null, 'The available takes still need review.',
     'Check each take for missing details and confirm which final to deliver.')
+  const issue = durationIssue(plan,chosen)
+  if (issue) return row('pending_review',chosen,issue,'Verify the source clip and correct the review notes.')
   const missing = []
   if (chosen.version !== 'final') missing.push('final version')
   if (chosen.review !== 'approved') missing.push('approval')
@@ -119,13 +131,16 @@ export function reconcile(plan, outputs) {
 const yesNo = value => value == null ? '' : value ? 'yes' : 'no'
 
 export function reportCSV(rows) {
+  const measured = rows.some(row=>row.files.some(file=>file.duration !== undefined))
   return toCSV([
     ['shot_id','decision','selected_or_candidate','reason','next_action','min_continuous_seconds',
-      'sound_required','version','review','usable_continuous_seconds','sound','filenames'],
+      'sound_required','version','review','usable_continuous_seconds','sound','filenames',
+      ...(measured ? ['clip_seconds'] : [])],
     ...rows.map(({id, decision, chosen, reason, action, plan, files}) => [
       id, decision, chosen?.filename ?? '', reason, action, String(plan?.seconds ?? ''), yesNo(plan?.sound),
       chosen?.version ?? '', chosen?.review ?? '', String(chosen?.seconds ?? ''), yesNo(chosen?.sound),
       JSON.stringify(files.map(file => file.filename)),
+      ...(measured ? [chosen?.duration === null ? 'unavailable' : chosen?.duration] : []),
     ]),
   ])
 }

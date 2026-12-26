@@ -1,5 +1,12 @@
 # ReelPreflight 验收与基线
 
+## 2026-12-26 · 0.2 发布前验收
+
+- 48 项 Node 测试通过。Chromium 桌面和移动视口验证首页、Night Shift 选片、追加、取消、保存和新会话恢复，样例与自有清单分开。单文件在断网环境可完成同一流程。
+- 内存数据库验证预约、删除以及自愿反馈。核对页未发现自动上报。测试覆盖关闭反馈页、取消首页同意、隐私信号、发送失败后重试、服务端去重和拒绝额外字段。
+- 本机网页和离线版各验证了 100、120、500、1000、5000 个文件。120 文件批次恢复 30 个预设选片，追加 20 个新版本后全部保留。满额批次各含 250 份故障样本，拒绝追加第 5001 条清单记录后原记录不变。
+- 批量测试复用 3 段 UMBRA 影片，混入空文件、伪装文本和只保留文件头的截断文件。未验证数千个独立编码、真实客户数据或真机 Safari。
+
 ## 2026-12-25 首发验收
 
 [首页](https://reelpreflight.reelpreflight.workers.dev/) · [在线核对](https://reelpreflight.reelpreflight.workers.dev/check/) · [UMBRA 英文案例](https://reelpreflight.reelpreflight.workers.dev/umbra/) · [离线版](https://reelpreflight.reelpreflight.workers.dev/downloads/ReelPreflight.html) · [首发文案存档](LAUNCH-POSTS.md)

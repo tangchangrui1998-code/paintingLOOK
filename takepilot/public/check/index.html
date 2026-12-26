@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101113">
@@ -29,7 +29,7 @@
 <header>
  <div class="wrap top">
   <a href="/" class="brand"><img src="/mark.svg" alt="" width="30" height="28">ReelPreflight</a>
-  <span class="breadcrumb">Batch checker</span>
+  <span class="breadcrumb">Batch checker · v0.2</span>
   <div class="top-actions"><span class="private"><svg><use href="#lock"/></svg>Local only</span><button id="help"><svg><use href="#book"/></svg>CSV guide</button></div>
  </div>
 </header>
@@ -39,10 +39,15 @@
   <div class="heading">
    <div><div class="eyebrow">Batch checker</div>
     <h1 tabindex="-1">Check your shots<span>.</span></h1>
-    <p>Match the plan to your output files. See what’s ready for the edit and what needs a second look.</p>
+    <p>Match your renders to the shot list. Keep your picks across reruns.</p>
    </div>
-   <button class="link" data-clear hidden>Clear batch</button>
+   <div class="actions">
+    <button class="link" data-clear hidden>Clear batch</button>
+    <button class="secondary" id="open-project"><svg><use href="#book"/></svg>Open project</button>
+    <input type="file" accept=".json" id="project-file" aria-label="Choose a saved project" hidden>
+   </div>
   </div>
+  <p id="project-error" class="error" role="alert" hidden></p>
   <div class="inputs">
    <section class="panel input" data-source="plan">
     <div class="between"><h2><span class="number">01</span>Shot plan</h2>
@@ -59,10 +64,10 @@
    <section class="panel input" data-source="outputs">
     <div class="between"><h2><span class="number">02</span>Output files</h2>
      <button class="link template" aria-label="Download output template"><svg><use href="#download"/></svg>Template</button></div>
-    <p>Add an output list or select clips by name.</p>
+    <p>Choose a list or local clips. New renders? Add them in the report.</p>
     <button class="drop" aria-label="Choose output files">
      <svg><use href="#film"/></svg><strong>Drop a list or clips, or <u>browse</u></strong>
-     <span>CSV, TSV, text or video files · names only</span>
+     <span>CSV, TSV, text or video files</span>
     </button>
     <input type="file" accept=".csv,.tsv,.txt,video/*,.mkv,.mov,.m4v,.avi,.webm,.mxf,.mp4" multiple hidden aria-label="Output files">
     <div class="between sub"><button class="link paste"><svg><use href="#paste-icon"/></svg>Paste filenames</button><span class="mono">S01_T01.mp4</span></div>
@@ -70,20 +75,50 @@
    </section>
   </div>
   <div class="run between">
-   <p id="progress" role="status">Add both lists to start. You can enter review notes after matching.</p>
+   <div>
+    <label class="opt"><input type="checkbox" id="measure">Read clip durations locally for selected videos</label>
+    <p id="progress" role="status">Add both lists to start. Video files use names only by default.</p>
+   </div>
    <button id="check" class="primary" disabled>Check batch <svg><use href="#arrow"/></svg></button>
   </div>
   <section class="sample panel">
    <div class="stills" aria-hidden="true"><i></i><i></i><i></i></div>
-   <div><h3>Try the Night Shift sample</h3><p>20 planned shots · 23 files · fictional review notes</p></div>
+   <div><h3>Try the Night Shift sample</h3><p>Pick a take, then add a new version. The sample uses fictional files and notes.</p></div>
    <button class="secondary" id="sample">Open sample <svg><use href="#arrow"/></svg></button>
   </section>
  </section>
  <section id="report" hidden>
   <div class="heading">
    <div><div class="eyebrow" id="batch"></div><h1 tabindex="-1">Delivery report<span>.</span></h1><p id="description"></p></div>
-   <div class="actions"><button class="secondary" id="back">Edit inputs</button><button class="primary" id="export"><svg><use href="#download"/></svg>Export CSV</button></div>
+   <div class="actions">
+    <button class="link" id="back">Edit inputs</button>
+    <button class="secondary" id="add-renders">+ Add renders</button>
+    <button class="secondary" id="save-project">Save project</button>
+    <button class="primary" id="export"><svg><use href="#download"/></svg>Export CSV</button>
+   </div>
   </div>
+  <section class="panel tour" id="tour" aria-labelledby="tour-title" hidden>
+   <div class="tour-frame" aria-hidden="true"><span>S20</span></div>
+   <div class="tour-copy" aria-live="polite" aria-atomic="true">
+    <div class="tour-progress"><span aria-hidden="true"><i></i><i></i><i></i></span><b id="tour-step"></b></div>
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <p id="tour-detail"></p>
+    <p id="tour-new" hidden></p>
+   </div>
+   <div id="tour-picks"></div>
+   <button class="primary" id="tour-next" hidden>Preview 3 sample renders <svg><use href="#arrow"/></svg></button>
+   <div class="tour-finish" id="tour-finish" hidden>
+    <button class="secondary" id="tour-save"><svg><use href="#download"/></svg>Save sample</button>
+    <button class="primary" id="tour-own">Check my batch <svg><use href="#arrow"/></svg></button>
+   </div>
+   <button class="link" id="tour-close" aria-label="Dismiss sample guide" title="Dismiss sample guide"><svg><use href="#close"/></svg></button>
+  </section>
+  <div class="updates" id="updates" hidden>
+   <p id="update-note"></p>
+   <button class="link" id="changes" aria-pressed="false" hidden>Show new takes</button>
+   <button class="link" id="flags" aria-pressed="false" hidden>Check lengths</button>
+  </div>
+  <div class="review-line"><p role="status" id="feedback"></p></div>
   <div class="panel report">
    <div class="stats" role="group" aria-label="Filter report">
     <button data-group="all"><span>All rows</span><b></b></button>
@@ -102,11 +137,26 @@
     <div class="actions"><button class="link" id="prev">Previous</button><button class="link" id="next">Next</button></div>
    </div>
   </div>
-  <div class="between after"><p id="feedback" role="status">Select a row to review a take, edit its notes or correct a match.</p>
+  <div class="between after"><p>Save your project before leaving. You can reopen it on another device.</p>
    <button class="link" data-clear>New batch</button></div>
  </section>
- <footer><svg><use href="#lock"/></svg><p>Your lists stay in this tab. Video contents are never read. Export before closing or refreshing.</p></footer>
+ <footer><svg><use href="#lock"/></svg><p>No uploads or autosave. Project files include filenames and notes. Video files stay on your device.</p>
+  <a id="usage-review" href="/feedback/" target="_blank" rel="noopener noreferrer" hidden>Review optional feedback ↗</a>
+ </footer>
 </main>
+
+<dialog id="append" aria-labelledby="append-title">
+ <div class="between"><h2 id="append-title">Add renders</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p>Keep your picks and reviews. Add new clips or a full output list. New takes start unselected and need your approval.</p>
+ <label class="opt"><input type="checkbox" id="measure-new">Read new clip durations locally</label>
+ <button class="drop" id="render-drop"><svg><use href="#film"/></svg><strong>Drop renders or <u>browse</u></strong><span>Video clips or one CSV, TSV or text list</span></button>
+ <input type="file" accept=".csv,.tsv,.txt,video/*,.mkv,.mov,.m4v,.avi,.webm,.mxf,.mp4" multiple hidden id="render-files" aria-label="Choose additional renders">
+ <button class="link" id="sample-rerun" hidden>Try 3 sample renders →</button>
+ <p id="merge-summary" role="status"></p>
+ <p class="error" role="alert" hidden></p>
+ <p class="fine">Existing names are skipped, even if their contents changed. Give a replacement a new filename. Files missing from this import stay in the project.</p>
+ <div class="actions end"><button class="secondary" data-cancel>Cancel</button><button class="primary" id="merge-renders" disabled>Add renders</button></div>
+</dialog>
 
 <dialog id="guide" aria-labelledby="guide-title">
  <div class="between"><h2 id="guide-title">CSV guide</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
@@ -117,8 +167,10 @@
  <p>Only the filename is required. Use filenames without folder paths. Version can be final, preview or unknown. Review can be approved, partial, rejected or pending. For sound, use yes or no, or leave it blank if unknown.</p>
  <p>IDs match at the start of filenames before a dot, space, dash or underscore. Case is ignored. S03 does not match S030. If multiple IDs fit, the file stays outside the plan until you assign it. Use an optional shot_id column to override matching and selected=yes to pick a preferred take.</p>
  <h3>When is a shot ready?</h3>
- <p>A final take must be approved and meet every requirement in the plan. Zero usable seconds never qualifies. Pick a preferred take if more than one qualifies. Review notes come from you. The checker cannot assess image quality, audio or actual duration.</p>
- <p>To resume later, export the shot plan and reviewed outputs. Load both as a new batch. No jobs run automatically.</p>
+ <p>Approve a final that meets the plan and pick a take when several qualify. Check “Read clip durations” before choosing videos to read their total length locally. You still decide how many consecutive seconds are usable and verify the picture and sound.</p>
+ <p>Reviewed outputs can include clip_seconds, the total length in seconds, or unavailable if the browser could not read it. Blank means unchecked. Enter usable seconds manually after checking an unsupported clip.</p>
+ <h3>How do I continue tomorrow?</h3>
+ <p>Use Save project to download both lists and your picks in one JSON file. Open project restores that snapshot. Add renders keeps previous entries and skips existing filenames, ignoring case. It cannot verify files on disk. Edit inputs replaces lists.</p>
 </dialog>
 
 <dialog id="paste" aria-labelledby="paste-title">
@@ -135,6 +187,7 @@
  <div id="resolution"><strong id="reason"></strong><p id="action"></p></div>
  <label id="takes">Output file<select id="take" aria-describedby="take-name"></select></label>
  <p id="take-name" hidden></p>
+ <p id="clip-length" hidden></p>
  <div id="notes">
   <div class="fields">
    <label>Version<select id="version"><option value="unknown">Unknown</option><option value="preview">Preview</option><option value="final">Final</option></select></label>
@@ -157,7 +210,7 @@
  <button class="export" id="full"><span><b>Full report</b><small>All decisions, filenames and next actions</small></span><svg><use href="#download"/></svg></button>
  <button class="export" id="issues"><span><b>Exceptions only</b><small>Shots to review and files outside the plan</small></span><svg><use href="#download"/></svg></button>
  <h3>Resume your work</h3>
- <p>Download both lists and import them next time.</p>
+ <p>Download both lists, or use Save project on the report for a single JSON file.</p>
  <button class="export" id="save-plan"><span>Shot plan</span><svg><use href="#download"/></svg></button>
  <button class="export" id="save-outputs"><span>Reviewed outputs</span><svg><use href="#download"/></svg></button>
  <p role="status" id="export-note"></p>

@@ -4,6 +4,7 @@ WITH sessions AS (
         MAX(event='view') AS viewed, MAX(event='demo_start') AS started,
         MAX(event='demo_complete') AS finished, MAX(event='pricing') AS pricing
  FROM events WHERE created >= unixepoch('now','+8 hours','start of day','-29 days','-8 hours')
+   AND event IN ('view','pricing','demo_start','demo_complete')
  GROUP BY session
 ), counts AS (
  SELECT date(opened,'unixepoch','+8 hours') day,channel,SUM(viewed) visits,

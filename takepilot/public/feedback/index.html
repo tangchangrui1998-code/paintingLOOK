@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Review feedback · ReelPreflight</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="./feedback.js"></script>
+</head>
+<body>
+<main class="usage-card">
+  <a href="/" class="brand"><img src="/mark.svg" alt="" width="30" height="28">ReelPreflight</a>
+  <div class="tag">Optional feedback</div>
+  <h1>Share what you tried<span>?</span></h1>
+  <p id="intro">Nothing has been sent. Close this tab to skip. Your checker stays open.</p>
+  <section id="review" hidden>
+    <ul id="actions"></ul>
+    <p>We receive only these actions, your consent, a random ID for this checker page and an “unknown” channel. We keep feedback for 30 days. No filenames, videos, shot IDs or review notes are included.</p>
+    <p>Cloudflare handles this request and uses IP addresses for rate limiting. Our feedback table does not store them.</p>
+    <button class="primary" id="send">Send this summary</button>
+  </section>
+  <p role="status" id="result"></p>
+  <noscript>JavaScript is required to review and send feedback.</noscript>
+</main>
+</body>
+</html>

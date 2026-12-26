@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "node app/local.js",
     "test": "node --test tests/*.test.js",
-    "test:browser": "node tests/import-browser.cjs && node tests/checker.cjs && node tests/browser.cjs",
-    "test:offline": "CHECKER_HTML=../output/ReelPreflight.html node tests/checker.cjs",
+    "test:browser": "node tests/import-browser.cjs && node tests/checker.cjs && node tests/reruns.cjs && node tests/tour.cjs && node tests/browser.cjs && node tests/feedback.cjs",
+    "test:offline": "CHECKER_HTML=../output/ReelPreflight.html node tests/checker.cjs && CHECKER_HTML=../output/ReelPreflight.html node tests/reruns.cjs && CHECKER_HTML=../output/ReelPreflight.html node tests/tour.cjs",
     "test:launch": "node tests/launch.cjs",
     "test:assets": "node tests/assets.cjs",
     "test:channels": "node tests/channels.cjs",

@@ -1,4 +1,4 @@
-import {qualified, reconcile, decisions} from '../checks.js'
+import {qualified, reconcile, decisions, durationIssue} from '../checks.js'
 import {MAX_BYTES, outputsCSV} from '../csv.js'
 import {$, notice, sizeOK} from './ui.js'
 
@@ -9,7 +9,7 @@ const requirements = plan => !plan ? 'No matching shot. Check the plan before as
   : [plan.seconds==null ? 'No minimum duration' : 'At least '+plan.seconds+' continuous seconds',
      plan.sound ? 'Sound required' : 'Sound optional'].join(' · ')
 
-export function reviewRow(row, rows, lists, commit) {
+export function reviewRow(row, rows, lists, commit, focusFile) {
   const unmatched = !row.files.length
   const files = unmatched ? rows.filter(r=>!r.plan).map(r=>r.files[0]) : row.files
   const take = $('take')
@@ -29,8 +29,12 @@ export function reviewRow(row, rows, lists, commit) {
     take.add(new Option('Choose a file outside the plan…',''))
     if (files.length) $('action').textContent = 'Verify the file first. Only the file shown below will be assigned and saved.'
   }
-  for (const [i,f] of files.entries()) take.add(new Option(f.filename, String(i)))
-  take.value = unmatched ? '' : String(Math.max(0, files.indexOf(row.chosen)))
+  for (const [i,f] of files.entries()) {
+    const label = [lists.added?.has(f.filename) ? 'New' : '', f.selected ? 'Picked' : '',
+      durationIssue(row.plan,f) ? 'Check length' : '', f.filename].filter(Boolean).join(' · ')
+    take.add(new Option(label, String(i)))
+  }
+  take.value = unmatched ? '' : String(Math.max(0, files.indexOf(focusFile || row.chosen || files.find(f=>f.selected))))
   const target = file => file.shot ? plans.get(key(file.shot)) : automatic
   function draft() {
     return {...current, version:$('version').value, review:$('review').value,
@@ -44,6 +48,11 @@ export function reviewRow(row, rows, lists, commit) {
     const assigned = plan && plan!==row.plan ? plan.id+' · ' : ''
     $('requirements').textContent = assigned+requirements(plan)
     const valid = qualified(plan,data)
+    const issue = durationIssue(plan,data)
+    $('clip-length').hidden = data.duration === undefined
+    $('clip-length').textContent = issue || (data.duration == null
+      ? 'Duration unavailable · manual timing' : 'Clip length · '+data.duration+' s total')
+    $('clip-length').classList.toggle('warning',!!issue)
     $('preferred').disabled = !data.selected && !valid
     $('hint').textContent = !plan ? 'Enter an existing shot ID to match this file.'
       : data.selected && !valid ? 'Clear the selection or confirm a qualifying final.'
@@ -58,6 +67,7 @@ export function reviewRow(row, rows, lists, commit) {
     $('take-name').textContent = current?.filename || ''
     $('take-name').hidden = !current || current.filename.length<=16
     $('notes').hidden = !current
+    $('clip-length').hidden = !current
     $('save').disabled = !current
     if (!current) {
       $('requirements').textContent = requirements(row.plan)
@@ -86,6 +96,10 @@ export function reviewRow(row, rows, lists, commit) {
     const original = drafts.get(current) || current
     if (!$('seconds').validity.valid) {
       notice(dialog,'Enter 0 to 86,400 seconds with up to three decimal places.')
+      return false
+    }
+    if (value.duration != null && value.seconds > value.duration && (!switching || value.seconds!==original.seconds)) {
+      notice(dialog,'Usable seconds cannot exceed the full clip length of '+value.duration+' s.')
       return false
     }
     if (unmatched && switching) {
@@ -157,6 +171,7 @@ export function reviewRow(row, rows, lists, commit) {
     take.onchange = $('save').onclick = dialog.onclose = null
     take.replaceChildren()
     $('take-name').textContent = ''
+    $('clip-length').textContent = ''
     $('requirements').textContent = ''
     $('reason').textContent = ''
     $('action').textContent = ''

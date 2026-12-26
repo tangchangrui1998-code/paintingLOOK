@@ -17,6 +17,6 @@ assert.equal((await (await probe('/api/config')).json()).contact,'local@example.
 await probe('/api/signup',{...entry,consent:false},400)
 await probe('/api/signup',entry)
 await probe('/api/signup',{...entry,token:crypto.randomUUID()})
-await probe('/api/event',{session:crypto.randomUUID(),channel:'forum',event:'view'})
+await probe('/api/event',{consent:true,session:crypto.randomUUID(),channel:'forum',event:'view'})
 await probe('/api/remove',{token})
 await probe('/cdn-cgi/local/scheduled')

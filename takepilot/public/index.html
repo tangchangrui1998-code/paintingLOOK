@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c0c0d">
 <title>ReelPreflight — Batch checks for ComfyUI video</title>
-<meta name="description" content="Match a shot list to your video filenames, review takes and export a CSV handoff report. Free in your browser, with no uploads or signup.">
+<meta name="description" content="Match video files to a shot list, keep your picks across reruns and flag short clips. Free in your browser, with no uploads or signup.">
 <link rel="icon" href="/mark.svg">
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/art/eclipse.webp" as="image">
@@ -25,16 +25,16 @@
 <div class="hero">
  <header class="wrap">
   <a href="#" class="brand"><img src="/mark.svg" alt="" width="33" height="30">ReelPreflight</a>
-  <nav aria-label="Main"><a href="#demo">Demo</a><a href="/umbra/">Case study</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+  <nav aria-label="Main"><a href="/check/#sample">Demo</a><a href="/umbra/">Case study</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
   <button class="navbtn" data-join>Get early access <svg><use href="#arrow"/></svg></button>
  </header>
  <div class="wrap intro">
-  <div class="tag">ComfyUI video workflows</div>
-  <h1>Check your batch.<br>Pick your takes<span>.</span></h1>
-  <p>Match your shot list to rendered filenames. Find missing shots, choose between takes and export a CSV for your editor.</p>
+  <div class="tag">ComfyUI video workflows · v0.2</div>
+  <h1>Check your shots.<br>Keep your picks<span>.</span></h1>
+  <p>Match renders to your shot list. When the next batch arrives, see the new takes without losing yesterday’s choices.</p>
   <div class="actions">
    <a href="/check/" class="primary">Open checker <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-   <a href="#demo" class="secondary"><svg aria-hidden="true" class="play" viewBox="0 0 18 18"><path d="M4 2.5v13L15 9Z"/></svg>Try the demo</a>
+   <a href="/check/#sample" class="secondary"><svg aria-hidden="true" class="play" viewBox="0 0 18 18"><path d="M4 2.5v13L15 9Z"/></svg>Try the demo</a>
   </div>
   <small>Free in your browser <b>·</b> No uploads <b>·</b> No signup</small>
   <div class="quick-links"><a href="/umbra/"><svg class="play" aria-hidden="true" viewBox="0 0 18 18"><path d="M4 2.5v13L15 9Z"/></svg>Watch UMBRA</a>
@@ -42,9 +42,25 @@
  </div>
 </div>
 <main class="wrap">
- <section id="demo" aria-label="Interactive demo">
+ <section id="demo" aria-labelledby="sample-title">
+  <div class="walkthrough">
+   <div class="tag">Night Shift · guided sample</div>
+   <h2 id="sample-title">One shot. Two good takes.</h2>
+   <p>Pick a take for shot S20. Add three new renders and see which one stays selected.</p>
+   <a class="checker-link" href="/check/#sample">Try it in the checker <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+  </div>
+  <div class="strip" aria-hidden="true">
+   <div class="still"><span>S01</span></div>
+   <div class="still"><span>S16</span></div>
+   <div class="still"><span>S20</span><b>2 takes</b></div>
+  </div>
+ </section>
+ <details id="legacy" class="legacy">
+  <summary>Explore the original Eclipse simulation</summary>
+  <p>Fictional naming and size checks, followed by a simulated overnight render. No jobs run. For the current workflow, <a href="/check/#sample">open Night Shift</a>.</p>
+ <section id="eclipse" aria-label="Eclipse simulation">
   <div class="appbar"><div class="project"><svg><use href="#film"/></svg>Eclipse <span>/</span> <em>Batch 01</em></div>
-   <div class="demo-label"><i></i> Sample demo</div>
+   <div class="demo-label"><i></i> Simulation</div>
    <button id="reset"><svg><use href="#refresh"/></svg>Reset</button>
   </div>
   <div class="workspace">
@@ -64,6 +80,7 @@
    </div>
   </div>
  </section>
+ </details>
  <section id="film-case" class="block" aria-labelledby="film-title">
   <a href="/umbra/" class="film-cover" aria-label="Watch UMBRA and compare both versions"><img src="/umbra/cover.jpg" loading="lazy" width="1280" height="720" alt="A ringed planet in UMBRA"><span>▶　00:20</span></a>
   <div><div class="tag">Case study · UMBRA</div>
@@ -75,9 +92,9 @@
  <section id="how" class="block">
   <div class="tag">How it works</div><h2>From shot list to handoff.</h2>
   <div class="steps">
-   <div><span>01</span><h3>Bring two lists</h3><p>Import your shot plan and output list as CSV files. You can also paste shot IDs and filenames, one per line.</p></div>
-   <div><span>02</span><h3>Review the takes</h3><p>Match files to shots. Record which takes are final, how many seconds you can use and whether they have sound.</p></div>
-   <div><span>03</span><h3>Hand off the picks</h3><p>Choose between approved takes. Export a CSV showing your picks and which shots still need attention.</p></div>
+   <div><span>01</span><h3>Check your batch</h3><p>Paste shot IDs and choose clips or a filename list. Optionally read clip lengths on your device to flag short renders.</p></div>
+   <div><span>02</span><h3>Pick a take</h3><p>Review picture and sound, mark a final and save your picks in a project file. Reopen it when the next batch arrives.</p></div>
+   <div><span>03</span><h3>Review new renders</h3><p>Add renders with new filenames. Your existing choices stay selected. Export a CSV for your editor or just the shots that need work.</p></div>
   </div>
   <a class="checker-link" href="/check/">Check your first batch <svg aria-hidden="true"><use href="#arrow"/></svg></a>
  </section>
@@ -90,9 +107,10 @@
  </section>
  <section id="faq" class="block">
   <div class="tag">FAQ</div><h2>Before you start.</h2>
-  <details><summary>Can I use this with my own workflow today?</summary><p>Yes. <a href="/check/">Open the free checker</a> to compare your plan with your outputs. The demo above uses 20 fictional shots to illustrate naming and size checks and a simulated render.</p></details>
-  <details><summary>Can I use it offline?</summary><p><a href="/downloads/ReelPreflight.html" download="ReelPreflight.html">Download the offline checker</a> and open the saved HTML file in your browser. All the code and assets are inside. To resume a review later, export both the shot plan and reviewed outputs before closing the tab.</p></details>
-  <details><summary>Does the checker inspect my footage?</summary><p>No. You review the video yourself and supply the version, approval, usable duration and sound details. The checker compares those notes with your shot requirements.</p></details>
+  <details id="release"><summary>What’s new in v0.2?</summary><p>Save and reopen reviews, keep picks when adding renders and check clip lengths locally. <a href="/check/#sample">Try the guided sample</a> with 20 fictional shots and 23 files.</p></details>
+  <details><summary>What if I replace a file with the same name?</summary><p>Add renders skips existing filenames, even if the file changed. Give each version a unique name. Projects store your decisions and filenames. They do not copy video or check for deleted files on disk.</p></details>
+  <details><summary>Can I use it offline?</summary><p><a href="/downloads/ReelPreflight.html" download="ReelPreflight.html">Download the offline checker</a> and open the saved HTML file in your browser. Choose <strong>Save project</strong> before closing and confirm the JSON file downloaded. Use <strong>Open project</strong> to continue later. There is no autosave.</p></details>
+  <details><summary>Does the checker inspect my footage?</summary><p>By default it uses filenames. You can opt in to read clip durations in your browser. You still review picture and sound, mark usable seconds and pick the final take. Nothing is uploaded.</p></details>
   <details><summary>What does a missing shot mean?</summary><p>No filename matched that shot ID. Check for a renamed file or an incomplete list before you render again. ReelPreflight doesn’t connect to ComfyUI, retry jobs or spend credits.</p></details>
   <details><summary>Will my files leave my computer?</summary><p>The checker processes your lists in this browser without uploading them. You decide who receives your exported CSV. Please keep client names, file paths and API keys out of the separate signup form.</p></details>
   <details><summary>What happens when I sign up?</summary><p>You can volunteer to test the planned desktop app. We’ll use your email for early access only. There’s no charge, guaranteed launch date or obligation to buy.</p></details>
@@ -124,7 +142,10 @@
  <h2 id="privacy-title">Privacy &amp; data</h2>
  <p>The checker processes shot lists, filenames and review notes in your browser. It never sends that information to us. Reports you download can include filenames, so check them before sharing.</p>
  <p>We use your email and optional answers to invite testers and assess interest. We keep one request per address. Requests expire after 90 days and expired records are cleared daily. Duplicate requests do not replace the original.</p>
- <p>We measure page visits, demo progress and signups by channel. We count one visit per browser tab session using a random ID. Event records expire after 30 days. We don’t ask for your footage or use advertising trackers.</p>
+ <p>Optional website counts use a random tab ID and a broad source such as Reddit. We count visits, Eclipse simulation progress, pricing views and offline download clicks on this page. Event records expire after 30 days. You can turn sharing off at any time.</p>
+ <label class="opt" id="metrics-option"><input type="checkbox" id="metrics"> Share these website counts for this tab</label>
+ <p id="metrics-status" role="status"></p>
+ <p>The checker sends no automatic events. You can review and send a separate summary of actions. Its ID is independent of this site’s visit counts. The offline file has no reporting feature.</p>
  <p id="hosting"></p>
  <p>This browser stores a random key for each request. Remove all requests linked to these keys below. If you’ve cleared browser storage or signed up elsewhere, contact the project operator.</p>
  <button class="secondary" id="remove">Remove my requests</button><p role="status" id="removed"></p>

@@ -48,7 +48,7 @@ if (/<\/script/i.test(js) || /<\/style/i.test(css) || /@import/i.test(css)) {
 
 const policy = [
   "default-src 'none'", 'script-src ' + hash(js), 'style-src ' + hash(css),
-  'img-src data:', 'font-src data:', "connect-src 'none'", "form-action 'none'", "base-uri 'none'"
+  'img-src data:', 'font-src data:', 'media-src blob:', "connect-src 'none'", "form-action 'none'", "base-uri 'none'"
 ].join('; ')
 let html = text('check/index.html')
 function replace(pattern, replacement) {
@@ -59,6 +59,7 @@ function replace(pattern, replacement) {
 replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/,
   '<meta http-equiv="Content-Security-Policy" content="' + policy + '">')
 replace(/<a href="\/" class="brand">(.*?)<\/a>/, (_, brand) => '<span class="brand">' + brand + '</span>')
+replace(/ *<a id="usage-review"[^>]*>[^<]*<\/a>\n/, '')
 html = html.replaceAll('"/mark.svg"', '"' + icon + '"')
 replace(/(<dialog id="guide"[^>]*>[\s\S]*?)<\/dialog>/, (_, guide) =>
   guide + '<details><summary>Font licenses</summary><pre>' + licenses + '</pre></details>\n</dialog>')
