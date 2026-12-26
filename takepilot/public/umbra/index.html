@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101113">
+<title>UMBRA · A five-shot case study · ReelPreflight</title>
+<meta name="description" content="Watch UMBRA, compare two takes and see how a five-shot delivery went from one approved match to a finished cut. Download the review sheets to try the same batch.">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="./umbra.css">
+<script type="module" src="./umbra.js"></script>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M5 15v5h14v-5m-7 0V3m-5 7 5 5 5-5"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l12-8z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-9 9M9 5H4v15h15v-5"/></symbol>
+</svg>
+<header>
+  <div class="wrap top">
+    <a href="/" class="brand"><img src="/mark.svg" alt="" width="30" height="28">ReelPreflight</a>
+    <span class="breadcrumb">Case study</span>
+    <a class="primary" href="/check/">Open checker <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <div class="eyebrow">Inside the edit</div>
+      <h1>UMBRA<span>.</span></h1>
+      <p>Five planned shots. Six files. Only one shot ready on the first pass.</p>
+    </div>
+    <span class="format">00:20 <i>·</i> 1080p <i>·</i> 24 fps <i>·</i> Stereo</span>
+  </div>
+
+  <section class="stage" aria-label="Watch UMBRA and compare takes">
+    <div class="player">
+      <div class="frame">
+        <video id="screen" src="./umbra.mp4" poster="./cover.jpg" aria-label="UMBRA, full film" aria-describedby="film-description" controls playsinline preload="none">
+          <a href="./umbra.mp4">Watch UMBRA as an MP4</a>
+        </video>
+        <button type="button" id="watch" aria-label="Play UMBRA" aria-controls="screen" hidden>
+          <svg aria-hidden="true"><use href="#play"/></svg>Play film
+        </button>
+      </div>
+      <p id="film-description" class="visually-hidden">A ringed planet emerges, its moon crosses the rings and a star rises. The camera pulls back into space. The soundtrack features atmospheric sound effects with no dialogue.</p>
+      <div class="controls">
+        <div class="switches" role="group" aria-label="Compare the two takes of shot S03">
+          <button type="button" data-src="umbra.mp4" aria-pressed="true" aria-controls="screen">Full film</button>
+          <button type="button" data-src="moon-a.mp4" aria-pressed="false" aria-controls="screen">S03 · A</button>
+          <button type="button" data-src="moon-b.mp4" aria-pressed="false" aria-controls="screen">S03 · B</button>
+        </div>
+        <a download class="film-link" href="./umbra.mp4" aria-label="Download the full film as an MP4"><svg aria-hidden="true"><use href="#download"/></svg>MP4</a>
+      </div>
+      <p id="hint" role="status">Compare the two takes of S03 or jump to a shot in the finished film.</p>
+      <noscript>Enable JavaScript to jump between shots and compare takes.</noscript>
+    </div>
+    <div class="chapters">
+      <h2>Shot decisions</h2>
+      <button type="button" class="jump" data-time="0" aria-current="true" aria-controls="screen">
+        <span>00:00</span><strong>First orbit<small>Kept the original four-second take with sound.</small></strong>
+        <svg aria-hidden="true"><use href="#play"/></svg>
+      </button>
+      <button type="button" class="jump" data-time="4" aria-controls="screen">
+        <span>00:04</span><strong>Through the rings<small>Replaced a 2.5-second clip with a full four seconds.</small></strong>
+        <svg aria-hidden="true"><use href="#play"/></svg>
+      </button>
+      <button type="button" class="jump" data-time="8" aria-controls="screen">
+        <span>00:08</span><strong>Moon crossing<small>Picked take B. Its silhouette sets up the sunrise.</small></strong>
+        <svg aria-hidden="true"><use href="#play"/></svg>
+      </button>
+      <button type="button" class="jump" data-time="12" aria-controls="screen">
+        <span>00:12</span><strong>First light<small>The first export had no audio track. We added the effects.</small></strong>
+        <svg aria-hidden="true"><use href="#play"/></svg>
+      </button>
+      <button type="button" class="jump" data-time="16" aria-controls="screen">
+        <span>00:16</span><strong>Into the distance<small>Watched the file labeled S050 and assigned it to S05.</small></strong>
+        <svg aria-hidden="true"><use href="#play"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="audit" aria-labelledby="review-title">
+    <div class="story">
+      <div class="eyebrow">The review</div>
+      <h2 id="review-title">What changed<span>?</span></h2>
+      <p>Every shot needed four continuous seconds and sound. We rendered this original 3D short with our own code, outside ComfyUI.</p>
+      <p>We checked duration and audio separately with FFmpeg and reviewed the footage by eye. ReelPreflight compares filenames and review notes with the plan. It never reads your video content.</p>
+      <div class="switches" role="group" aria-label="Review stage">
+        <button type="button" data-review="initial" aria-pressed="true" aria-controls="review-result">First pass</button>
+        <button type="button" data-review="final" aria-pressed="false" aria-controls="review-result">After fixes</button>
+      </div>
+      <div id="review-result" aria-live="polite">
+        <h3 id="result-title">1 of 5 shots ready</h3>
+        <p id="result-notes">Four shots needed attention. The fifth exception was the extra file labeled S050. Keeping it separate prevented a false match with S05.</p>
+        <a download id="report-download" href="./exceptions.csv"><svg aria-hidden="true"><use href="#download"/></svg><span>Download exceptions CSV</span></a>
+      </div>
+    </div>
+    <figure>
+      <a id="full-image" href="./initial.png" target="_blank" rel="noopener">
+        <img id="evidence" src="./initial.png" width="1320" height="1164" loading="lazy" alt="First pass. Six files, one shot ready, four to review and one file outside the plan.">
+        <span>View full report image <svg aria-hidden="true"><use href="#expand"/></svg></span>
+      </a>
+    </figure>
+  </section>
+
+  <section class="restore" aria-labelledby="restore-title">
+    <div>
+      <h2 id="restore-title">Try the reviewed batch</h2>
+      <p>Download both CSVs and open the checker. Load the first under <strong>Shot plan</strong> and the second under <strong>Output files</strong>. Select <strong>Check batch</strong> to see all five picks.</p>
+      <a href="/check/" class="primary">Open checker <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="records">
+      <a download href="./shot-list.csv"><span>01</span> Shot plan <small>CSV</small><svg aria-hidden="true"><use href="#download"/></svg></a>
+      <a download href="./reviewed-outputs.csv"><span>02</span> Reviewed outputs <small>CSV</small><svg aria-hidden="true"><use href="#download"/></svg></a>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <span>Want to run the checker offline?</span>
+  <a download href="/downloads/ReelPreflight.html"><svg aria-hidden="true"><use href="#download"/></svg>Download the offline checker</a>
+</footer>
+</body>
+</html>

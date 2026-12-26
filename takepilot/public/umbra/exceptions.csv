@@ -1,0 +1,6 @@
+﻿"shot_id","decision","selected_or_candidate","reason","next_action","min_continuous_seconds","sound_required","version","review","usable_continuous_seconds","sound","filenames"
+"S02","too_short","S02_rings_short.mp4","Only 2.5 s usable. This shot requires 4 s.","Check the continuous usable range or find a longer take.","4","yes","final","approved","2.5","yes","[""S02_rings_short.mp4""]"
+"S03","choose_version","","2 approved finals meet the requirements.","Choose one final after comparing the takes.","4","yes","","","","","[""S03_moon_A.mp4"",""S03_moon_B.mp4""]"
+"S04","missing_sound","S04_sun_muted.mp4","Sound is required. Only silent finals are available.","Check the audio track or supply a version with sound.","4","yes","final","approved","4","no","[""S04_sun_muted.mp4""]"
+"S05","unmatched","","No filename matches this shot.","Check for a rename or a missing entry before rendering again.","4","yes","","","","","[]"
+"S050","outside_plan","","No planned shot ID matches this filename.","Verify the filename and assign a shot only if it belongs in the plan.","","","","","","","[""S050_home.mp4""]"

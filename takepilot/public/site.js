@@ -9,12 +9,19 @@ const api = async (path, payload) => {
 }
 
 const sources = ['reddit','discord','youtube','x','github','forum','friend']
+const referrers = {
+  github:['github.com'], reddit:['reddit.com','redd.it'], discord:['discord.com','discord.gg'],
+  youtube:['youtube.com','youtu.be'], x:['x.com','twitter.com','t.co'], forum:['forum.comfy.org']
+}
 function source() {
   const tag = new URLSearchParams(location.search).get('utm_source')
   if (tag) return sources.includes(tag) ? tag : 'other'
   if (!document.referrer) return 'direct'
-  const host = new URL(document.referrer).hostname.split('.').slice(-2)[0]
-  return sources.includes(host) ? host : 'other'
+  const host = new URL(document.referrer).hostname.toLowerCase().replace(/\.$/,'')
+  for (const [channel,domains] of Object.entries(referrers)) {
+    if (domains.some(domain=>host===domain || host.endsWith('.'+domain))) return channel
+  }
+  return 'other'
 }
 const measuring = navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl && !!crypto.randomUUID
 let session, channel = measuring ? source() : 'unknown'

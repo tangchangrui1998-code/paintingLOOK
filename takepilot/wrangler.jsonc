@@ -1,8 +1,12 @@
 {
   "name": "reelpreflight",
   "main": "app/worker.js",
+  "build": {"command":"node app/movie-info.mjs"},
   "compatibility_date": "2026-05-01",
-  "assets": {"directory":"./public","run_worker_first":["/api/*"]},
+  "assets": {
+    "directory":"./public","binding":"ASSETS",
+    "run_worker_first":["/api/*","/umbra/umbra.mp4","/umbra/moon-a.mp4","/umbra/moon-b.mp4"]
+  },
   "d1_databases": [{
     "binding":"DB","database_name":"reelpreflight","database_id":"00000000-0000-0000-0000-000000000000"
   }],

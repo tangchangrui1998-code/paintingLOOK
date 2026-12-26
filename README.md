@@ -6,7 +6,7 @@
 |---|---|---|
 | `video-library.html` | AI 漫剧创作工作台的单文件原型（本地存储，假生成） | 浏览器直接打开 |
 | `opportunity-radar/` | 海外 AI 视频创作者需求观察：需求库、机会雷达、获客中心、竞品实测与专项研究 | [README](opportunity-radar/README.md)、`python3 -B serve.py` |
-| `takepilot/` | ReelPreflight 英文验证站（交互原型 + Cloudflare Worker/D1） | [README](takepilot/README.md)、`npm run dev` |
+| `takepilot/` | ReelPreflight 本地镜头核对工具、单文件离线版和英文验证站 | [README](takepilot/README.md)、`npm run dev` 后打开 `/check/` |
 | `yunqidoc-radar-candidate/` | yunqidoc.xyz 看板候选（本机审查用） | [README](yunqidoc-radar-candidate/README.md)、`demo.html` |
 
 ## 不纳入版本库的内容

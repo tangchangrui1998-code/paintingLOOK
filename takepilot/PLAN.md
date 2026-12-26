@@ -1,5 +1,7 @@
 # ReelPreflight 第一轮海外验证
 
+**12 月 25 日首发进展**　现有英文站已发布[镜头核对工具](https://reelpreflight.reelpreflight.workers.dev/check/)、[单文件离线版](https://reelpreflight.reelpreflight.workers.dev/downloads/ReelPreflight.html)和 [UMBRA 英文实片案例](https://reelpreflight.reelpreflight.workers.dev/umbra/)。[使用方法](README.md)和[验收记录](VALIDATION.md)已整理。站主已发布 [GitHub 技术展示与 Reddit 讨论](LAUNCH-POSTS.md)。后续可用创作者自己的去敏清单观察匹配错误、人工改派次数、核对耗时和再次使用意愿。首页渠道统计无法衡量实际使用次数。
+
 **当前进度**　[英文站](https://reelpreflight.reelpreflight.workers.dev/) 已上线。12 月 22 日通过演示、下载、预约、去重、删除和渠道验收。查看[产品验证中心](http://127.0.0.1:8769/app/#validation)和[英文招募草稿](OUTREACH.md)。12 月 23 日开始社区讨论，12 月 24 日发布首篇主帖。后续进度见[讨论跟进](http://127.0.0.1:8769/app/#replies)。社区调研与正式试用招募分别记录。[TakePilot](https://takepilot.ai/en/) 已有同名视频产品，暂用 ReelPreflight，目录保留原名。品牌和独立域名仍待核查。
 
 **第 14 天要做的决定**　是否值得再投入两个周末，给经常用 ComfyUI 批量生成视频的人做一款本地工具。

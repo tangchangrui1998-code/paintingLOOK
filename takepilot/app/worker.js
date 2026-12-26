@@ -1,3 +1,4 @@
+import {isMovie, serveMovie} from './range.js'
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const uuid = value => typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
 const validEmail = value => typeof value==='string' && value.length<=254 && emailPattern.test(value)
@@ -9,6 +10,9 @@ export async function prune(db){
 }
 async function handle(request,env){
   const {origin,pathname}=new URL(request.url)
+  if(isMovie(pathname) && env.ASSETS && ['GET','HEAD'].includes(request.method)){
+    return serveMovie(request,env.ASSETS)
+  }
   const mode=env.LOCAL===true?'local':validEmail(env.CONTACT_EMAIL)?'live':'offline'
   if(pathname==='/api/config' && request.method==='GET')
     return reply(200,{mode,contact:mode==='live'?env.CONTACT_EMAIL:''})

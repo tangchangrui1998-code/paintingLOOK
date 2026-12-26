@@ -1,19 +1,56 @@
-# ReelPreflight 英文验证站
+# ReelPreflight 镜头核对工具
 
-面向 ComfyUI 视频创作者的交互原型。访客操作 20 个虚构镜头，修正重名和尺寸问题，模拟渲染，核对 18 个匹配项并下载 2 个待复查项。不会访问本地素材、调用模型、发邮件或收款。19 美元买断是访谈试价。参见 [两周计划](PLAN.md)。
+用浏览器把计划镜头与生成的视频文件名逐一核对，标记缺片、记录审片结论、选择交付版本，最后导出交付报告或待办清单。英文版已于 2026 年 12 月 25 日上线。
 
-## 本机预览
+## 直接使用
 
-使用 Node 22.13 或更新版本。在本目录运行 `npm run dev`，打开 [本机预览](http://127.0.0.1:8789/)。预览服务只监听本机地址，使用 Node 内置 SQLite。首次运行自动创建 `private/preview.sqlite`。Node 22 的 SQLite 实验性提示不影响运行。不要把这个服务直接映射到公网。
+打开[在线工具](https://reelpreflight.reelpreflight.workers.dev/check/)，或[下载单文件版](https://reelpreflight.reelpreflight.workers.dev/downloads/ReelPreflight.html)，将保存的 HTML 文件放到本地用浏览器打开。单文件版可以断网使用，无需启动服务。先点 **Open sample** 可用 20 个虚构镜头和 23 个文件走完流程。每张输入卡的 **Template** 都可下载对应样例。
+
+也可以从 [UMBRA 实片案例](https://reelpreflight.reelpreflight.workers.dev/umbra/) 开始。看完影片后，在 **Try the reviewed batch** 下载两份 CSV，分别导入 **Shot plan** 和 **Output files**。核对后应看到全部 5 个镜头可交付。首轮异常与最终报告可在案例页切换对照。
+
+1. **Shot plan** 导入镜头计划，或每行粘贴一个编号，例如 `S01`、`S02`。只有 `shot_id` 必填。
+2. **Output files** 导入输出清单、粘贴文件名或一次选择多个视频。选择视频只取文件名。尚无输出时，在 **Paste filenames** 里只输入表头 `filename`。
+3. 点 **Check batch**。用 **To review** 筛选未达标镜头，用 **Outside plan** 查看多出或匹配不明确的文件。点击一行可填写版本、审片结果、连续可用秒数和声音情况。改名的文件可用 **Assign to shot** 指定编号。多个合格版本用 **Use this take for delivery** 选定一条，再点 **Save review**。
+4. 点 **Export CSV**。**Full report** 包含全部镜头和计划外文件，**Exceptions only** 仅含待处理项。这两个报告都覆盖整批数据，不受搜索、筛选和分页影响。
+5. **关闭或刷新前** 请另存 **Shot plan** 和 **Reviewed outputs**。下次将这两份表分别导入，可接着上次审片。报告用于交付，恢复进度用两份输入表。导出的文件可能包含项目名称，分享前请检查。
+
+核对页在当前标签页内处理清单，无上传、统计或本地数据库写入。它不会读取视频内容、自动判断画质和音轨、触发渲染或改动源文件。首页保留原有 Eclipse 模拟演示、预约与删除，演示中的重名和尺寸检查只用于虚构项目。19 美元是桌面版的访谈试价，未收款。参见[验证计划](PLAN.md)。
+
+### 清单格式
+
+每份清单使用 UTF-8 CSV、TSV 或逐行文本，最多 5,000 条数据、2 MiB。大量长文件名建议直接导入文件，粘贴到文本框可能较慢。带逗号的文件名要在 CSV 里用双引号包住。只使用文件名和扩展名，去掉路径。每份表的主列必须唯一，大小写视为相同。
+
+```csv
+shot_id,min_continuous_seconds,sound_required
+S01,6,yes
+S02,,no
+```
+
+```csv
+filename,version,review,usable_continuous_seconds,sound,shot_id,selected
+S01_T01.mp4,final,approved,7,yes,,yes
+S01_T02.mp4,final,approved,6,yes,,no
+renamed.mov,preview,pending,,,S02,
+```
+
+- 文件名以完整镜头编号开头，后接扩展名、点、空格、横线或下划线。比如 `S03` 不会匹配 `S030.mp4`。如果同时符合两个编号，文件留在计划外。输出表的 `shot_id` 可手工覆盖匹配。
+- 输出表只有 `filename` 必填。`version` 可用 `final / preview / unknown`，`review` 可用 `approved / partial / rejected / pending`。声音和首选标记使用 `yes / no`。留空表示未提供，空白首选标记表示尚未选定。
+- 单靠文件名不会判定可交付。只有已批准的最终版本且满足所有计划要求时才可交付。零秒不可用。时长最多 86,400 秒，保留至多三位小数。必需信息未知时仍需人工核实。
+
+## 本机预览与测试
+
+使用 Node 22.13 或更新版本，在本目录运行 `PORT=8793 npm run dev`，打开[首页](http://127.0.0.1:8793/)或[核对页](http://127.0.0.1:8793/check/)。省略 PORT 时默认 8789。服务只监听本机地址。首页预约使用 Node 内置 SQLite，首次运行创建 `private/preview.sqlite`。Node 22 的 SQLite 实验性提示不影响运行。不要把这个服务直接映射到公网。
 
 - `npm run stats` 展示本机最近 30 天的渠道汇总。命令不会列出个人信息。
-- `npm test` 用内存数据库检查预约、去重、删除权限、限流、汇总及过期清理。
-- 浏览器验收需要环境提供 Playwright 和 Chromium。预览启动后执行 `node tests/browser.cjs`，截图位于 `test-results/`。测试用模拟邮箱走完整流程并删除测试预约。
-- 首次使用边缘工具先运行 `npm ci`。执行 `npm run check:edge` 检查打包，命令使用 dry run。
+- `npm test` 检查清单边界、匹配、选片、导出恢复及原有预约数据流程。独立验收表来自[调研样本](../opportunity-radar/research/2026-12-23-fieldwork/answer-key.csv)。
+- 浏览器验收需要环境提供 Playwright 和 Chromium。另开测试服务 `REEL_EPHEMERAL=1 PORT=8794 npm run dev`，再执行 `BASE_URL=http://127.0.0.1:8794 npm run test:browser`。测试用虚构邮箱在内存数据库走完预约和删除，截图在 `test-results/`。
+- `npm ci` 安装锁定的开发依赖后执行 `npm run build:offline`，同时生成仓库根目录的 `output/ReelPreflight.html` 和公开目录的 `public/downloads/ReelPreflight.html`。每次更新核对页后重新构建。用 `npm run test:offline` 在断网的 Chromium 中直接打开成品测试。
+- `npm run test:launch` 检查首页、下载内容、影片播放与定位、A/B 版本、两轮报告和断网恢复。`npm run test:assets` 下载全部公开文件，对比 SHA-256 并验证影片起始、中段、尾部和越界请求。`npm run test:channels` 读取首页资源，使用本地 Worker 和内存数据库测试渠道、去重、隐私信号及预约。这三项默认访问 8793，可设置 `BASE_URL` 指向本地模拟器或正式站。三项都不会把测试事件或预约发往线上。
+- 公开影片来自[本机实片流程](production/umbra/README.md)。仅在更换影片时用支持 VideoToolbox 的 FFmpeg 运行 `python3 app/film.py`，然后执行 `node app/movie-info.mjs` 并重启本地边缘模拟器，确保新的片长信息生效。边缘构建也会同步影片字节数。`npm run check:edge` 只检查打包。
 
 ## 海外托管
 
-访客只访问同一站点。静态文件从 Cloudflare Workers Static Assets 提供，只有 /api/ 路径进入 Worker，数据写入独立的 D1。字体、图片、脚本均随站点发布。境内阿里云和内部商机雷达均不在访问路径上。只发布 public 目录及 Worker，避免把整个工作区当站点根目录。无需先买服务器或域名。
+访客只访问同一站点。Cloudflare Workers Static Assets 提供静态文件。Worker 处理 `/api/*` 及 UMBRA 的三段 MP4，按需返回视频片段以支持拖动和跳转。仅首页的事件和预约数据会写入 D1。字体、图片、脚本均随站点发布。境内阿里云和内部商机雷达均不在访问路径上。只发布 public 目录及 Worker，避免把整个工作区当站点根目录。
 
 [静态托管说明](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Workers 额度](https://developers.cloudflare.com/workers/platform/pricing/) · [D1 额度](https://developers.cloudflare.com/d1/platform/pricing/)。小流量从免费档开始，发布时复核限额，实际访问质量需上线后测试。
 
@@ -26,16 +63,16 @@ npm run preview:edge -- --port 8791 --var CONTACT_EMAIL:local@example.com
 
 另开终端运行 `node tests/edge.mjs`，会在本地模拟器写入测试事件并触发清理。执行 `npx wrangler d1 execute reelpreflight --local --file=report.sql` 查看汇总。模拟数据在 .wrangler 中，与 8789 端口预览分开。
 
-### 公开发布前
+### 更新现有站点
 
-1. 确认临时品牌、公开联系邮箱、英文文案、数据处理说明和托管账号。可先用 workers.dev 地址，后续再考虑域名。未确认前保持本地。
-2. 获得发布授权后，在目标 Cloudflare 账号中创建专用 D1。复制 wrangler.jsonc 为本地忽略的 wrangler.deploy.jsonc，在副本里换掉占位 database_id，并添加顶层 vars.CONTACT_EMAIL 对应的真实公开邮箱。没有有效邮箱时线上预约和事件写入默认关闭。不要在 vars 中放密钥。
-3. 确认配置中数据库和站点名属于本项目。先运行下方建表与打包检查，最后一条命令会公开发布。
+1. 核对托管账号、站点、当前版本及原有 D1 绑定，记下回滚版本。已有数据库无需重复创建或建表。
+2. 本机忽略的 `wrangler.deploy.jsonc` 源自 `wrangler.jsonc`。保持构建命令和资源路由一致，沿用已有的账号、database_id 和 vars.CONTACT_EMAIL。没有有效邮箱时线上预约和事件写入默认关闭。不要在 vars 中放密钥。
+3. 构建后检查打包和公开目录内容。获得发布授权后执行最后一条命令。
 
 ```sh
-npx wrangler d1 execute reelpreflight --config wrangler.deploy.jsonc --remote --file=schema.sql
-npx wrangler deploy --config wrangler.deploy.jsonc --dry-run
-npx wrangler deploy --config wrangler.deploy.jsonc
+npm run build:offline
+npx wrangler deploy --config wrangler.deploy.jsonc --keep-vars --dry-run
+npx wrangler deploy --config wrangler.deploy.jsonc --keep-vars
 ```
 
 4. 上线后从目标地区核对 HTTPS、首屏和 API 响应、重复提交和删除，验证后台数字，再开始分渠道分享。公开发帖和邮件邀请需另行确认。

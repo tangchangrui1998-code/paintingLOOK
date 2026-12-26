@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101113">
+<title>Batch checker · ReelPreflight</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="./check.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="more" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M5 15v5h14v-5m-7 0V3m-5 7 5 5 5-5"/></symbol>
+ <symbol id="list" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h1m3 0h4m-8 4h1m3 0h4m-8 4h1m3 0h4"/></symbol>
+ <symbol id="film" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4m10-6h4m-4 6h4M7 12h10"/></symbol>
+ <symbol id="paste-icon" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H5v16h14V5h-3M9 12h6m-6 4h4"/></symbol>
+ <symbol id="ok" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="edit" viewBox="0 0 24 24"><path d="m16 4 4 4-12 12H4v-4zM13 7l4 4"/></symbol>
+</svg>
+<header>
+ <div class="wrap top">
+  <a href="/" class="brand"><img src="/mark.svg" alt="" width="30" height="28">ReelPreflight</a>
+  <span class="breadcrumb">Batch checker</span>
+  <div class="top-actions"><span class="private"><svg><use href="#lock"/></svg>Local only</span><button id="help"><svg><use href="#book"/></svg>CSV guide</button></div>
+ </div>
+</header>
+<main class="wrap">
+ <noscript>Enable JavaScript to check your files on this device.</noscript>
+ <section id="import">
+  <div class="heading">
+   <div><div class="eyebrow">Batch checker</div>
+    <h1 tabindex="-1">Check your shots<span>.</span></h1>
+    <p>Match the plan to your output files. See what’s ready for the edit and what needs a second look.</p>
+   </div>
+   <button class="link" data-clear hidden>Clear batch</button>
+  </div>
+  <div class="inputs">
+   <section class="panel input" data-source="plan">
+    <div class="between"><h2><span class="number">01</span>Shot plan</h2>
+     <button class="link template" aria-label="Download shot plan template"><svg><use href="#download"/></svg>Template</button></div>
+    <p>List the shot IDs you expect to deliver.</p>
+    <button class="drop" aria-label="Choose shot plan">
+     <svg><use href="#list"/></svg><strong>Drop a shot list or <u>browse</u></strong>
+     <span>CSV, TSV or text · one shot ID per row</span>
+    </button>
+    <input type="file" accept=".csv,.tsv,.txt" hidden aria-label="Shot plan file">
+    <div class="between sub"><button class="link paste"><svg><use href="#paste-icon"/></svg>Paste shot IDs</button><span class="mono">S01, S02, S03…</span></div>
+    <p role="alert" class="error" hidden></p>
+   </section>
+   <section class="panel input" data-source="outputs">
+    <div class="between"><h2><span class="number">02</span>Output files</h2>
+     <button class="link template" aria-label="Download output template"><svg><use href="#download"/></svg>Template</button></div>
+    <p>Add an output list or select clips by name.</p>
+    <button class="drop" aria-label="Choose output files">
+     <svg><use href="#film"/></svg><strong>Drop a list or clips, or <u>browse</u></strong>
+     <span>CSV, TSV, text or video files · names only</span>
+    </button>
+    <input type="file" accept=".csv,.tsv,.txt,video/*,.mkv,.mov,.m4v,.avi,.webm,.mxf,.mp4" multiple hidden aria-label="Output files">
+    <div class="between sub"><button class="link paste"><svg><use href="#paste-icon"/></svg>Paste filenames</button><span class="mono">S01_T01.mp4</span></div>
+    <p role="alert" class="error" hidden></p>
+   </section>
+  </div>
+  <div class="run between">
+   <p id="progress" role="status">Add both lists to start. You can enter review notes after matching.</p>
+   <button id="check" class="primary" disabled>Check batch <svg><use href="#arrow"/></svg></button>
+  </div>
+  <section class="sample panel">
+   <div class="stills" aria-hidden="true"><i></i><i></i><i></i></div>
+   <div><h3>Try the Night Shift sample</h3><p>20 planned shots · 23 files · fictional review notes</p></div>
+   <button class="secondary" id="sample">Open sample <svg><use href="#arrow"/></svg></button>
+  </section>
+ </section>
+ <section id="report" hidden>
+  <div class="heading">
+   <div><div class="eyebrow" id="batch"></div><h1 tabindex="-1">Delivery report<span>.</span></h1><p id="description"></p></div>
+   <div class="actions"><button class="secondary" id="back">Edit inputs</button><button class="primary" id="export"><svg><use href="#download"/></svg>Export CSV</button></div>
+  </div>
+  <div class="panel report">
+   <div class="stats" role="group" aria-label="Filter report">
+    <button data-group="all"><span>All rows</span><b></b></button>
+    <button data-group="ready"><span>Ready</span><b></b></button>
+    <button data-group="attention"><span>To review</span><b></b></button>
+    <button data-group="extra"><span>Outside plan</span><b></b></button>
+   </div>
+   <div class="toolbar">
+    <label class="search"><svg><use href="#search"/></svg><input type="search" aria-label="Find a shot or file" id="query" placeholder="Find a shot or file" maxlength="255" autocomplete="off" spellcheck="false"></label>
+    <select id="status" aria-label="Filter by status"></select>
+    <button class="link" id="reset-filter">Clear filters</button>
+   </div>
+   <div class="row labels" aria-hidden="true"><span>Shot ID</span><span>Status</span><span>File / Next action</span><span>Review</span></div>
+   <div id="rows"></div>
+   <div class="between pages"><span id="range" role="status"></span>
+    <div class="actions"><button class="link" id="prev">Previous</button><button class="link" id="next">Next</button></div>
+   </div>
+  </div>
+  <div class="between after"><p id="feedback" role="status">Select a row to review a take, edit its notes or correct a match.</p>
+   <button class="link" data-clear>New batch</button></div>
+ </section>
+ <footer><svg><use href="#lock"/></svg><p>Your lists stay in this tab. Video contents are never read. Export before closing or refreshing.</p></footer>
+</main>
+
+<dialog id="guide" aria-labelledby="guide-title">
+ <div class="between"><h2 id="guide-title">CSV guide</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p>Drop one UTF-8 CSV, TSV or text file per list. Each list can contain up to 5,000 entries and 2 MiB. The template buttons download the sample inputs.</p>
+ <h3>Shot plan</h3><code>shot_id,min_continuous_seconds,sound_required<br>S01,6,yes</code>
+ <p>Only the ID is required. Set a minimum continuous duration in seconds and require sound with yes or no. Leave an optional rule blank to skip that check.</p>
+ <h3>Output files</h3><code>filename,version,review,usable_continuous_seconds,sound<br>S01_T01.mp4,final,approved,7,yes</code>
+ <p>Only the filename is required. Use filenames without folder paths. Version can be final, preview or unknown. Review can be approved, partial, rejected or pending. For sound, use yes or no, or leave it blank if unknown.</p>
+ <p>IDs match at the start of filenames before a dot, space, dash or underscore. Case is ignored. S03 does not match S030. If multiple IDs fit, the file stays outside the plan until you assign it. Use an optional shot_id column to override matching and selected=yes to pick a preferred take.</p>
+ <h3>When is a shot ready?</h3>
+ <p>A final take must be approved and meet every requirement in the plan. Zero usable seconds never qualifies. Pick a preferred take if more than one qualifies. Review notes come from you. The checker cannot assess image quality, audio or actual duration.</p>
+ <p>To resume later, export the shot plan and reviewed outputs. Load both as a new batch. No jobs run automatically.</p>
+</dialog>
+
+<dialog id="paste" aria-labelledby="paste-title">
+ <div class="between"><h2 id="paste-title"></h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p id="paste-help"></p>
+ <textarea id="text" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" rows="9" aria-label="List text"></textarea>
+ <p class="error" role="alert" hidden></p>
+ <div class="actions end"><button class="secondary" data-cancel>Cancel</button><button class="primary" id="apply">Use list</button></div>
+</dialog>
+
+<dialog id="inspect" aria-labelledby="inspect-title">
+ <div class="between"><h2 id="inspect-title"></h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p id="requirements"></p>
+ <div id="resolution"><strong id="reason"></strong><p id="action"></p></div>
+ <label id="takes">Output file<select id="take" aria-describedby="take-name"></select></label>
+ <p id="take-name" hidden></p>
+ <div id="notes">
+  <div class="fields">
+   <label>Version<select id="version"><option value="unknown">Unknown</option><option value="preview">Preview</option><option value="final">Final</option></select></label>
+   <label>Review<select id="review"><option value="pending">Pending</option><option value="approved">Approved</option><option value="partial">Partially usable</option><option value="rejected">Rejected</option></select></label>
+   <label>Usable seconds<input id="seconds" type="number" min="0" max="86400" step="0.001" placeholder="Unknown" autocomplete="off"></label>
+   <label>Sound<select id="sound"><option value="">Unknown</option><option value="yes">Present</option><option value="no">Silent</option></select></label>
+  </div>
+  <label>Assign to shot<input type="text" list="shot-options" id="assignment" placeholder="Auto-match by filename" autocomplete="off" maxlength="100" spellcheck="false"></label>
+  <datalist id="shot-options"></datalist>
+  <label class="opt"><input type="checkbox" id="preferred">Use this take for delivery</label>
+  <p id="hint"></p>
+ </div>
+ <p class="error" role="alert" hidden></p>
+ <div class="actions end"><button class="secondary" data-cancel>Cancel</button><button class="primary" id="save">Save review</button></div>
+</dialog>
+
+<dialog id="downloads" aria-labelledby="downloads-title">
+ <div class="between"><h2 id="downloads-title">Export CSV</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p>Exports cover the entire batch, regardless of filters. Files may contain sensitive project names.</p>
+ <button class="export" id="full"><span><b>Full report</b><small>All decisions, filenames and next actions</small></span><svg><use href="#download"/></svg></button>
+ <button class="export" id="issues"><span><b>Exceptions only</b><small>Shots to review and files outside the plan</small></span><svg><use href="#download"/></svg></button>
+ <h3>Resume your work</h3>
+ <p>Download both lists and import them next time.</p>
+ <button class="export" id="save-plan"><span>Shot plan</span><svg><use href="#download"/></svg></button>
+ <button class="export" id="save-outputs"><span>Reviewed outputs</span><svg><use href="#download"/></svg></button>
+ <p role="status" id="export-note"></p>
+</dialog>
+</body></html>

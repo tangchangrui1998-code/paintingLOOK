@@ -1,0 +1,178 @@
+import {parsePlan, parseOutputs, planCSV, outputsCSV, MAX_BYTES, MAX_ROWS} from '../csv.js'
+import {examplePlan, exampleOutputs} from './sample.js'
+import {$, notice, download, page, sizeOK} from './ui.js'
+
+const kinds = {
+  plan: {read:parsePlan, write:planCSV, title:'Shot plan', label:'shot', sample:examplePlan,
+    example:'S01\nS02\nS03', hint:'Enter one shot ID per line, or paste a table starting with shot_id.'},
+  outputs: {read:parseOutputs, write:outputsCSV, title:'Output files', label:'file', sample:exampleOutputs,
+    example:'S01_T01.mp4\nS01_T02.mp4\nS02_T01.mp4', hint:'Enter one filename per line, or paste a table starting with filename. For no files, enter just the filename header.'}
+}
+
+async function readFiles(files, key) {
+  if (!files.length) throw Error('Choose a file or paste your list.')
+  if (files.length === 1 && !files[0].type.startsWith('video/') && /\.(csv|txt|tsv)$/i.test(files[0].name)) {
+    const file = files[0]
+    if (file.size > MAX_BYTES) throw Error('Use a list no larger than 2 MiB.')
+    try {
+      return new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer())
+    } catch {
+      throw Error('Could not read this list. Save it as UTF-8 and try again.')
+    }
+  }
+  if (key === 'plan') throw Error('Choose one CSV, TSV or text file for your shot plan.')
+  if (files.length > MAX_ROWS) throw Error('Choose up to 5,000 clips at a time.')
+  // Only use File.name. Never read media, paths, metadata or object URLs.
+  const names = files.map(file=>{
+    if (!/\.(mov|m4v|mkv|mp4|webm|avi|mxf|mpg|mpeg|mts|m2ts|wmv|ogv|flv|3gp|prores)$/i.test(file.name)) {
+      throw Error('Choose one list or a group of video clips. For other formats, paste the filenames.')
+    }
+    if (file.name !== file.name.trim()) throw Error('Remove leading or trailing spaces in filenames before matching.')
+    return '"' + file.name.replaceAll('"','""') + '"'
+  })
+  return ['filename', ...names].join('\n')
+}
+
+export function setupInputs(openReport, unsaved) {
+  const lists = {plan:null, outputs:null}
+  const cards = [...document.querySelectorAll('[data-source]')]
+  const loading = new Set()
+  const stale = new Set()
+  const ticket = {plan:0, outputs:0}
+  let pasteKey, sample = false
+  const paste = $('paste')
+  function render() {
+    const complete = lists.plan && lists.outputs
+    const any = lists.plan || lists.outputs
+    const busy = !!loading.size
+    $('check').disabled = busy || !complete || !!stale.size
+    $('sample').disabled = busy
+    $('import').querySelector('[data-clear]').hidden = !any && !stale.size && !busy
+    $('progress').textContent = busy ? 'Reading your list…' : stale.size ? 'Correct the highlighted input to continue.'
+      : complete ? lists.plan.length + ' planned · ' + lists.outputs.length + ' output files. Review your matches next.'
+      : 'Add both lists to start. You can enter review notes after matching.'
+    for (const card of cards) {
+      const key = card.dataset.source
+      const config = kinds[key], rows = lists[key]
+      const drop = card.querySelector('.drop')
+      const primary = drop.querySelector('strong'), detail = drop.querySelector('span')
+      if (!drop.original) drop.original = [primary.cloneNode(true),detail.cloneNode(true)]
+      const pending = loading.has(key)
+      card.classList.toggle('filled', !!rows && !pending && !stale.has(key))
+      card.classList.toggle('invalid', stale.has(key))
+      card.querySelector('.paste').disabled = pending
+      card.querySelector('.paste').lastChild.textContent = rows ? 'Edit list' : key==='plan'?'Paste shot IDs':'Paste filenames'
+      drop.querySelector('use').setAttribute('href', card.classList.contains('filled') ? '#ok' : key==='plan'?'#list':'#film')
+      if (pending) {
+        primary.textContent = 'Reading…'
+        detail.textContent = 'Processing in this tab'
+      } else if (rows) {
+        primary.textContent = rows.length+' '+config.label+(rows.length===1?'':'s')+(stale.has(key)?' retained':' loaded')
+        detail.textContent = 'Choose a replacement or edit the list below'
+      } else {
+        primary.replaceWith(drop.original[0].cloneNode(true))
+        detail.replaceWith(drop.original[1].cloneNode(true))
+      }
+    }
+  }
+  function clear() {
+    for (const key of Object.keys(kinds)) {
+      lists[key] = null
+      ticket[key]++
+    }
+    cards.forEach(card=>notice(card))
+    loading.clear()
+    stale.clear()
+    unsaved.clear()
+    sample = false
+    render()
+  }
+  function accept(key, text, pasted=false) {
+    const config = kinds[key]
+    const parsed = config.read(text)
+    const encoded = config.write(parsed)
+    if (!sizeOK(encoded, MAX_BYTES)) throw Error('Split this batch so the reviewed CSV also fits within 2 MiB.')
+    if (!lists[key] || encoded !== config.write(lists[key])) {
+      if (unsaved.has(key) && !confirm('Replace your unexported edits to '+config.title+'? Cancel to keep the current list.')) return false
+      if (pasted) unsaved.add(key)
+      else unsaved.delete(key)
+    }
+    lists[key] = parsed
+    sample = false
+    stale.delete(key)
+    notice(document.querySelector('[data-source="'+key+'"]'))
+    return true
+  }
+  async function load(key, files, card) {
+    const current = ++ticket[key]
+    loading.add(key)
+    notice(card)
+    render()
+    try {
+      const text = await readFiles(files, key)
+      if (current !== ticket[key]) return
+      if (!accept(key, text)) stale.delete(key)
+    } catch (e) {
+      if (current !== ticket[key]) return
+      notice(card,e.message + (lists[key]?' Edit the previous list to reuse it.':''))
+      stale.add(key)
+    } finally {
+      if (current === ticket[key]) {
+        loading.delete(key)
+        render()
+      }
+    }
+  }
+  for (const card of cards) {
+    const key = card.dataset.source
+    const config = kinds[key]
+    const input = card.querySelector('input'), drop = card.querySelector('.drop')
+    card.querySelector('.template').onclick = ()=>download(key==='plan'?'shot-list':'outputs',config.sample)
+    drop.onclick = ()=>input.click()
+    input.onchange = ()=>{
+      if (input.files.length) load(key,[...input.files],card)
+      input.value = ''
+    }
+    drop.ondragover = e=>{e.preventDefault();drop.classList.add('over')}
+    drop.ondragleave = ()=>drop.classList.remove('over')
+    drop.ondrop = e=>{
+      e.preventDefault()
+      drop.classList.remove('over')
+      if (!document.querySelector('dialog[open]')) load(key,[...e.dataTransfer.files],card)
+    }
+    card.querySelector('.paste').onclick = ()=>{
+      pasteKey = key
+      $('paste-title').textContent = config.title
+      $('paste-help').textContent = config.hint
+      $('text').value = lists[key] ? config.write(lists[key]).replace(/^\uFEFF/,'') : ''
+      $('text').placeholder = config.example
+      notice(paste)
+      paste.showModal()
+      $('text').focus()
+    }
+  }
+  // Dropping a clip outside the picker must not navigate away from a review.
+  for (const type of ['dragover','drop']) window.addEventListener(type,e=>{
+    if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+  })
+  $('apply').onclick = ()=>{
+    try {
+      if (!accept(pasteKey,$('text').value,true)) return
+      render()
+      paste.close()
+    } catch (e) { notice(paste,e.message) }
+  }
+  paste.onclose = ()=>{if (!paste.open) $('text').value=''}
+  $('sample').onclick = ()=>{
+    if ((lists.plan || lists.outputs) && !confirm('Replace both lists with the sample? Export any reviews you want to keep first.')) return
+    clear()
+    lists.plan = parsePlan(examplePlan)
+    lists.outputs = parseOutputs(exampleOutputs)
+    sample = true
+    render()
+    openReport(lists, sample)
+  }
+  $('check').onclick = ()=>openReport(lists, sample)
+  $('back').onclick = ()=>{render();page('import')}
+  return clear
+}

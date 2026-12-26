@@ -1,0 +1,6 @@
+﻿"shot_id","decision","selected_or_candidate","reason","next_action","min_continuous_seconds","sound_required","version","review","usable_continuous_seconds","sound","filenames"
+"S01","ready","S01_orbit.mp4","One approved final meets the shot requirements.","Use this file for delivery.","4","yes","final","approved","4","yes","[""S01_orbit.mp4""]"
+"S02","ready","S02_rings.mp4","One approved final meets the shot requirements.","Use this file for delivery.","4","yes","final","approved","4","yes","[""S02_rings_short.mp4"",""S02_rings.mp4""]"
+"S03","ready","S03_moon_B.mp4","The chosen final meets the shot requirements.","Use this file for delivery.","4","yes","final","approved","4","yes","[""S03_moon_A.mp4"",""S03_moon_B.mp4""]"
+"S04","ready","S04_sun.mp4","One approved final meets the shot requirements.","Use this file for delivery.","4","yes","final","approved","4","yes","[""S04_sun_muted.mp4"",""S04_sun.mp4""]"
+"S05","ready","S050_home.mp4","One approved final meets the shot requirements.","Use this file for delivery.","4","yes","final","approved","4","yes","[""S050_home.mp4""]"

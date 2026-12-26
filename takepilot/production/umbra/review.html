@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>UMBRA · ReelPreflight 交付复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f3f0;background:#0e1013;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:1410px;width:92%;margin:auto;padding:24px 0 52px}
+header,footer,.bar,.sources,.switches{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid #2c2e32}header strong{letter-spacing:-.03em;font-size:19px}
+.brand{color:#fc8249;letter-spacing:-1px;margin-right:9px}
+header small{color:#9cdcc0}small,p,footer{color:#a3aab6}
+.title{margin:26px 0 15px}h1,h2,h3,p{margin:0}h1{font-size:32px;font-weight:510;letter-spacing:.28em}h2{font-size:19px}
+a{color:#ffc299;text-decoration:none}a:hover{text-decoration:underline}
+.download{border-radius:8px;padding:9px 18px;background:#ff844d;color:#151515;font-weight:620}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:20px;align-items:start}
+video{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;background:#000}
+.side{background:#171a1f;border-radius:12px;border:1px solid #2e333b;padding:17px}
+.side h2{font-size:17px;margin:0 6px 11px}
+button{border:0;color:inherit;background:none;cursor:pointer;font:inherit}
+.jump{border-top:1px solid #2c3037;text-align:left;display:flex;align-items:baseline;padding:12px 7px;gap:14px;width:100%;border-radius:4px}
+.jump span{font:13px ui-monospace,monospace;color:#c5c7cc}.jump b{font-size:15px;font-weight:550}
+.jump small{display:block;margin-top:2px;line-height:1.55;font-size:13px;font-weight:400}
+.jump.on,.jump:hover{background:#25292f}.jump.on span{color:#ff915b}
+.switches{justify-content:flex-start;margin:15px 0 10px;gap:7px}
+.switches button{background:#191d23;padding:7px 15px;font-size:13px;border:1px solid #323740;border-radius:24px}
+.switches [aria-pressed=true]{background:#482b22;color:#ffbd98;border-color:#894426}
+p{font-size:14px}#hint{min-height:2em}
+h2.next{margin:30px 0 12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+article{background:#15181d;border:1px solid #2b3037;padding:20px;border-radius:10px}
+article h3{font-size:16px;font-weight:550}article p{margin:9px 0}
+article a{font-size:13px;display:inline-block;margin-right:12px}
+details{margin-top:20px;padding:15px 0;border-block:1px solid #30333b}
+summary{cursor:pointer}
+details img{max-width:100%;display:block;border-radius:10px;margin-top:15px}
+footer{margin-top:20px;font-size:13px}
+.sources{justify-content:flex-start;gap:16px}
+@media(max-width:1020px){.stage{grid-template-columns:1fr}.side{padding:14px}.grid{grid-template-columns:1fr}.title{margin-top:19px}.jump{padding:10px 8px}}
+@media(max-width:540px){main{padding-top:12px}.bar{gap:6px}.title small{width:100%;order:3}.download{font-size:13px;padding:7px 12px}h1{font-size:24px}.switches button{font-size:12px;padding:7px 12px}header strong{font-size:16px}}
+</style>
+<main>
+<header><strong><i class="brand">///</i>ReelPreflight</strong><small>●　交付复盘 · 本机</small></header>
+<div class="bar title"><h1>UMBRA</h1><small>20 秒　·　1920 × 1080　·　24 fps　·　立体声</small><a class="download" href="UMBRA.mp4" download>下载成片 ↓</a></div>
+<div class="stage">
+<section>
+<video id="screen" controls playsinline preload="metadata" poster="cover.jpg" src="UMBRA.mp4" aria-label="UMBRA 成片"></video>
+<div class="switches">
+<button data-src="UMBRA.mp4" aria-pressed="true">完整成片</button>
+<button data-src="initial/S03_moon_A.mp4" aria-pressed="false">第三镜 A</button>
+<button data-src="initial/S03_moon_B.mp4" aria-pressed="false">第三镜 B · 入选</button>
+</div>
+<p id="hint">比较两个机位，或点选镜头从对应时间开始播放。片中有环境音效。</p>
+</section>
+<section class="side">
+<h2>五个镜头 · 点击定位</h2>
+<button class="jump on" data-time="0"><span>00:00</span><b>行星初现<small>首轮通过。片名浮现在星云前方。</small></b></button>
+<button class="jump" data-time="4"><span>00:04</span><b>掠过星环<small>初版只有 2.5 秒，换成 4 秒完整镜头。</small></b></button>
+<button class="jump" data-time="8"><span>00:08</span><b>卫星过境<small>两版都合格。选 B 的背光轮廓，为日出留出明暗反差。</small></b></button>
+<button class="jump" data-time="12"><span>00:12</span><b>恒星越过地平线<small>初版没有音轨。补上声效，在出光时刻加入低频冲击。</small></b></button>
+<button class="jump" data-time="16"><span>00:16</span><b>远离行星<small>文件名 S050 并不匹配 S05。确认内容后手动指定归属。</small></b></button>
+</section>
+</div>
+<h2 class="next">从原片到交付</h2>
+<div class="grid">
+<article><h3>01　清单审核</h3><p>最初 6 个文件，仅凭文件名可交付 0 个。补入审片记录后，1 个通过、4 个待处理，另有 1 个计划外文件。</p>
+<a href="reports/initial.png">首轮截图</a><a download href="reports/exceptions.csv">异常 CSV ↓</a><a href="reports/final.png">终审截图</a></article>
+<article><h3>02　独立媒体检查</h3><p>本机脚本检查音画和文件内容。33 组边界用例通过，另用本片做了 8 次错误交付测试，均被拦截。</p>
+<a href="cases/results.json">边界用例</a><a href="reports/rejected-edits.json">交付拦截</a><a href="reports/guard.json">入选文件</a></article>
+<article><h3>03　成片核对</h3><p>480 帧解码校验值逐帧匹配，音画从零起始。全片响度 −18.4 LUFS，真峰值 −3.5 dBTP。</p>
+<a download href="reports/delivery-report.csv">交付 CSV ↓</a><a href="reports/final-qa.json">音画检测记录</a></article>
+</div>
+<details><summary>查看 15 帧分镜图</summary><img src="reports/contact.jpg" alt="成片每四秒取三帧，依次排列" loading="lazy"></details>
+<footer><span>在核对工具中恢复本次审核，请分别导入这两份表。</span>
+<div class="sources"><a href="reports/shot-list.csv" download>镜头计划 ↓</a><a href="reports/reviewed-outputs.csv" download>审核记录 ↓</a></div></footer>
+</main>
+<script>
+const v=document.getElementById('screen'),hint=document.getElementById('hint')
+const chapters=[...document.querySelectorAll('.jump')],buttons=[...document.querySelectorAll('[data-src]')]
+const notes=['成片共 5 个镜头。点选任一镜头可重新定位。','A 版 · 顺光下能看清卫星表面，背景行星同样明亮。','B 版 · 卫星逆光掠过星环，随后切到恒星升起的镜头。']
+function update(){
+ const inFilm=v.getAttribute('src')==='UMBRA.mp4'
+ chapters.forEach((button,i)=>button.classList.toggle('on',inFilm?Math.min(4,Math.floor(v.currentTime/4))===i:i===2))
+}
+function play(i,at){
+ if(v.getAttribute('src')!==buttons[i].dataset.src){
+   v.removeAttribute('poster')
+   v.src=buttons[i].dataset.src
+ }
+ v.currentTime=at
+ hint.textContent=notes[i]
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ v.play().catch(err=>{if(err.name!=='AbortError')hint.textContent='请用系统播放器打开下载的 MP4。'})
+ update()
+}
+buttons.forEach((b,i)=>b.onclick=()=>play(i,0))
+chapters.forEach(b=>b.onclick=()=>{play(0,Number(b.dataset.time));if(v.getBoundingClientRect().top<0)v.scrollIntoView({block:'start'})})
+v.addEventListener('timeupdate',update)
+v.addEventListener('error',()=>{hint.textContent='当前浏览器无法播放，请下载 MP4 后在系统播放器中打开。'})
+</script>
+</html>
