@@ -1,3 +1,5 @@
+import {inspectFile} from './integrity.js'
+
 const MAX_ACTIVE = 4
 const TIMEOUT_MS = 8000
 
@@ -38,7 +40,7 @@ function probe(file, signal) {
   })
 }
 
-export async function readDurations(files, {signal, onProgress} = {}) {
+async function collect(files, inspect, {signal, onProgress} = {}) {
   const total = files.length
   const results = new Array(total)
   const batch = new AbortController()
@@ -47,7 +49,7 @@ export async function readDurations(files, {signal, onProgress} = {}) {
   async function worker() {
     while (next < total && !batch.signal.aborted) {
       const index = next++
-      results[index] = await probe(files[index], batch.signal)
+      results[index] = await inspect(files[index], batch.signal)
       if (batch.signal.aborted) return
       onProgress?.(++done, total)
     }
@@ -62,4 +64,20 @@ export async function readDurations(files, {signal, onProgress} = {}) {
     signal?.removeEventListener('abort', cancel)
     cancel() // Also release other in-flight probes if the caller's progress handler fails.
   }
+}
+
+export function readDurations(files, options) {
+  return collect(files,probe,options)
+}
+
+export function checkClips(files, {existing, ...options} = {}) {
+  return collect(files,async (file,signal)=>{
+    const evidence = await inspectFile(file,signal)
+    const prior = existing?.(file.name)
+    if (evidence.mediaIssue) return {...evidence,duration:null}
+    // A matching fingerprint can reuse the old timing. A matching name cannot.
+    const reuse = prior?.fingerprint===evidence.fingerprint && prior.duration!==undefined
+    const duration = reuse ? prior.duration : await probe(file,signal)
+    return {...evidence,duration}
+  },options)
 }

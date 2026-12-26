@@ -29,7 +29,7 @@
 <header>
  <div class="wrap top">
   <a href="/" class="brand"><img src="/mark.svg" alt="" width="30" height="28">ReelPreflight</a>
-  <span class="breadcrumb">Batch checker · v0.2</span>
+  <span class="breadcrumb">Batch checker · v0.2.1</span>
   <div class="top-actions"><span class="private"><svg><use href="#lock"/></svg>Local only</span><button id="help"><svg><use href="#book"/></svg>CSV guide</button></div>
  </div>
 </header>
@@ -76,7 +76,8 @@
   </div>
   <div class="run between">
    <div>
-    <label class="opt"><input type="checkbox" id="measure">Read clip durations locally for selected videos</label>
+    <label class="opt"><input type="checkbox" id="measure" aria-describedby="check-info">Read clip durations and check files locally</label>
+    <p class="fine" id="check-info">Reads each video to compare future renders and flag missing data in MP4 and MOV files. No uploads.</p>
     <p id="progress" role="status">Add both lists to start. Video files use names only by default.</p>
    </div>
    <button id="check" class="primary" disabled>Check batch <svg><use href="#arrow"/></svg></button>
@@ -140,21 +141,26 @@
   <div class="between after"><p>Save your project before leaving. You can reopen it on another device.</p>
    <button class="link" data-clear>New batch</button></div>
  </section>
- <footer><svg><use href="#lock"/></svg><p>No uploads or autosave. Project files include filenames and notes. Video files stay on your device.</p>
+ <footer><svg><use href="#lock"/></svg><p>No uploads or autosave. Projects include filenames, notes and any file fingerprints. Videos stay on your device.</p>
   <a id="usage-review" href="/feedback/" target="_blank" rel="noopener noreferrer" hidden>Review optional feedback ↗</a>
  </footer>
 </main>
 
 <dialog id="append" aria-labelledby="append-title">
  <div class="between"><h2 id="append-title">Add renders</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
- <p>Keep your picks and reviews. Add new clips or a full output list. New takes start unselected and need your approval.</p>
- <label class="opt"><input type="checkbox" id="measure-new">Read new clip durations locally</label>
+ <p>New takes need approval. Unchanged videos keep their reviews and picks.</p>
+ <label class="opt"><input type="checkbox" id="measure-new">Read durations and compare video contents locally</label>
  <button class="drop" id="render-drop"><svg><use href="#film"/></svg><strong>Drop renders or <u>browse</u></strong><span>Video clips or one CSV, TSV or text list</span></button>
  <input type="file" accept=".csv,.tsv,.txt,video/*,.mkv,.mov,.m4v,.avi,.webm,.mxf,.mp4" multiple hidden id="render-files" aria-label="Choose additional renders">
  <button class="link" id="sample-rerun" hidden>Try 3 sample renders →</button>
  <p id="merge-summary" role="status"></p>
+ <section id="merge-conflicts" class="warning" hidden aria-labelledby="conflict-title">
+  <strong id="conflict-title">Review replacements before continuing</strong>
+  <ul id="replacement-list" tabindex="0"></ul>
+  <p>Continuing clears the listed reviews, timings and picks. Cancel to keep the project as it is. Your video files stay untouched.</p>
+ </section>
  <p class="error" role="alert" hidden></p>
- <p class="fine">Existing names are skipped, even if their contents changed. Give a replacement a new filename. Files missing from this import stay in the project.</p>
+ <p class="fine">Enable checks to compare same-name videos. A list alone cannot verify video contents. Files left out of this import stay in the project.</p>
  <div class="actions end"><button class="secondary" data-cancel>Cancel</button><button class="primary" id="merge-renders" disabled>Add renders</button></div>
 </dialog>
 
@@ -167,10 +173,11 @@
  <p>Only the filename is required. Use filenames without folder paths. Version can be final, preview or unknown. Review can be approved, partial, rejected or pending. For sound, use yes or no, or leave it blank if unknown.</p>
  <p>IDs match at the start of filenames before a dot, space, dash or underscore. Case is ignored. S03 does not match S030. If multiple IDs fit, the file stays outside the plan until you assign it. Use an optional shot_id column to override matching and selected=yes to pick a preferred take.</p>
  <h3>When is a shot ready?</h3>
- <p>Approve a final that meets the plan and pick a take when several qualify. Check “Read clip durations” before choosing videos to read their total length locally. You still decide how many consecutive seconds are usable and verify the picture and sound.</p>
+ <p>Approve a final that meets the plan and pick a take when several qualify. Enable local checks to read each video, measure its total length and compare file fingerprints. Incomplete MP4 or MOV data can block approval. These checks do not decode every frame. Verify playback, usable seconds and sound yourself.</p>
  <p>Reviewed outputs can include clip_seconds, the total length in seconds, or unavailable if the browser could not read it. Blank means unchecked. Enter usable seconds manually after checking an unsupported clip.</p>
  <h3>How do I continue tomorrow?</h3>
- <p>Use Save project to download both lists and your picks in one JSON file. Open project restores that snapshot. Add renders keeps previous entries and skips existing filenames, ignoring case. It cannot verify files on disk. Edit inputs replaces lists.</p>
+ <p>Save project stores both lists and your picks in one JSON file. Opening a snapshot does not rescan the disk. Use Add renders with local checks to compare the actual videos again. Changed files and files without a previous fingerprint need fresh reviews. Cancel to keep the old project.</p>
+ <p>Reviewed outputs and projects can include file_fingerprint, media_issue and review_hold. Keep these columns when editing notes. Add renders skips existing names in plain lists. Edit inputs replaces lists.</p>
 </dialog>
 
 <dialog id="paste" aria-labelledby="paste-title">
@@ -187,6 +194,7 @@
  <div id="resolution"><strong id="reason"></strong><p id="action"></p></div>
  <label id="takes">Output file<select id="take" aria-describedby="take-name"></select></label>
  <p id="take-name" hidden></p>
+ <p id="replacement-note" class="warning" hidden></p>
  <p id="clip-length" hidden></p>
  <div id="notes">
   <div class="fields">

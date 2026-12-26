@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8Aj3hcnRAl/j2w046o+IxFV/TfHonIrrqqSkZkDQqJI='; style-src 'sha256-U1G4Q/aLSOhYZZI6Jc1cyRdleDDDvNMylUWyrCpcBhs='; img-src data:; font-src data:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VyHa1Av+LexUJXVS1AQE8BaHBvGOfAHGBaTIQRTiaJ0='; style-src 'sha256-jyq1wAa+A91xP0MosoKklXRRdoR35uCFCr8+zyq0ZTQ='; img-src data:; font-src data:; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101113">
@@ -77,11 +77,19 @@ h3{font-size:17px;font-weight:590;letter-spacing:-.025em}
 .pick{background:#17342b;color:var(--good)}
 .new{background:#302b48;color:#c6c1ff}
 .warning{color:#ffc394;background:#362b20}
-#clip-length{font-size:13px;padding:8px 10px;border-radius:6px}
+#clip-length,#replacement-note{font-size:13px;padding:8px 10px;border-radius:6px}
 #clip-length:not(.warning){background:#242529}
 #append .drop{min-height:116px;margin:15px 0 8px}
-#append .fine{font-size:12px;color:var(--muted)}
+#append .fine,.run .fine{font-size:12px;color:var(--muted);margin-top:5px}
+.run>div{min-width:0}
+.run>button{flex:none}
 #merge-summary{color:var(--good)}
+#merge-conflicts{border:1px solid #63442a;border-radius:10px;padding:12px 14px;font-size:14px}
+#merge-conflicts p{margin:8px 0 0;font-size:13px;color:inherit}
+#replacement-list{max-height:150px;overflow:auto;overscroll-behavior:contain;list-style:none;margin:8px 0 0;padding:0}
+#replacement-list li{overflow-wrap:anywhere;font:12px/1.5 var(--mono);color:#fff1df;padding:4px 0}
+#replacement-list small{display:block;color:#ffbf91;font:12px/1.5 Inter,Arial,sans-serif}
+#append .end{flex-wrap:wrap}
 #back{padding:0 7px}
 #report .heading .actions{flex-wrap:wrap;justify-content:flex-end}
 .run p,.after p{font-size:14px;overflow-wrap:anywhere}
@@ -168,7 +176,14 @@ select{height:44px;text-overflow:ellipsis}
 .search svg{position:absolute;left:13px;top:12px;color:var(--muted)}
 .toolbar select{width:200px;height:42px}
 .toolbar button{margin-left:auto}
-.row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 155px minmax(0,4fr) 54px;text-align:left;padding:15px 24px;border-top:1px solid var(--subtle);gap:18px}
+.row,.length-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 155px minmax(0,4fr) 54px;padding-inline:24px;gap:18px}
+.row{text-align:left;padding-block:15px;border-top:1px solid var(--subtle)}
+.row:has(+ .length-actions){padding-bottom:8px}
+.length-actions{padding-bottom:14px}
+.length-actions>div{grid-column:3/-1;display:flex;flex-wrap:wrap;gap:6px}
+.length-actions button{font-size:12px;min-height:30px;border-radius:6px;padding:5px 10px;text-align:left;gap:7px}
+.length-actions button:after{content:"›";font-size:16px;line-height:1}
+.length-actions button:hover,.length-actions button:focus-visible{background:#503822}
 .row.labels,.pages{color:var(--muted);background:#161719;font-size:12px;padding-block:11px}
 .row.labels{letter-spacing:.05em;text-transform:uppercase;font-size:11px}
 button.row:hover{background:#202125}
@@ -219,7 +234,7 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
  .stills i:first-child{display:none}
  .sample{gap:14px}
  .sample p{max-width:270px}
- .row{grid-template-columns:minmax(0,1fr) 138px minmax(0,3fr) 48px;gap:12px}
+ .row,.length-actions{grid-template-columns:minmax(0,1fr) 138px minmax(0,3fr) 48px;gap:12px}
 }
 @media(max-width:700px){
  .top{min-height:63px}
@@ -264,7 +279,10 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
  .toolbar .search{grid-column:1/-1;max-width:none}
  .toolbar select{width:100%}
  .row.labels{display:none}
- .row{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 10px;padding:13px 15px}
+ .row,.length-actions{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 10px;padding-inline:15px}
+ .row{padding-block:13px}
+ .length-actions>div{grid-column:1/-1}
+ .length-actions button{min-height:38px}
  .row .badge{font-size:11px}
  .detail{grid-column:1/3}
  .chevron{grid-column:3;grid-row:1/3}
@@ -303,7 +321,7 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
 <header>
  <div class="wrap top">
   <span class="brand"><img src="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNDAgMzYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgZmlsbD0iI2ZmNzEzZCI+CiA8cGF0aCBkPSJNMSAzMCAxNiA0aDhMOSAzMHpNMTMgMzAgMjggNGg4TDIxIDMwek0yNSAzMGw3LTEyIDcgMTJ6Ii8+Cjwvc3ZnPgo=" alt="" width="30" height="28">ReelPreflight</span>
-  <span class="breadcrumb">Batch checker · v0.2</span>
+  <span class="breadcrumb">Batch checker · v0.2.1</span>
   <div class="top-actions"><span class="private"><svg><use href="#lock"/></svg>Local only</span><button id="help"><svg><use href="#book"/></svg>CSV guide</button></div>
  </div>
 </header>
@@ -350,7 +368,8 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
   </div>
   <div class="run between">
    <div>
-    <label class="opt"><input type="checkbox" id="measure">Read clip durations locally for selected videos</label>
+    <label class="opt"><input type="checkbox" id="measure" aria-describedby="check-info">Read clip durations and check files locally</label>
+    <p class="fine" id="check-info">Reads each video to compare future renders and flag missing data in MP4 and MOV files. No uploads.</p>
     <p id="progress" role="status">Add both lists to start. Video files use names only by default.</p>
    </div>
    <button id="check" class="primary" disabled>Check batch <svg><use href="#arrow"/></svg></button>
@@ -414,20 +433,25 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
   <div class="between after"><p>Save your project before leaving. You can reopen it on another device.</p>
    <button class="link" data-clear>New batch</button></div>
  </section>
- <footer><svg><use href="#lock"/></svg><p>No uploads or autosave. Project files include filenames and notes. Video files stay on your device.</p>
+ <footer><svg><use href="#lock"/></svg><p>No uploads or autosave. Projects include filenames, notes and any file fingerprints. Videos stay on your device.</p>
  </footer>
 </main>
 
 <dialog id="append" aria-labelledby="append-title">
  <div class="between"><h2 id="append-title">Add renders</h2><button data-cancel aria-label="Close"><svg><use href="#close"/></svg></button></div>
- <p>Keep your picks and reviews. Add new clips or a full output list. New takes start unselected and need your approval.</p>
- <label class="opt"><input type="checkbox" id="measure-new">Read new clip durations locally</label>
+ <p>New takes need approval. Unchanged videos keep their reviews and picks.</p>
+ <label class="opt"><input type="checkbox" id="measure-new">Read durations and compare video contents locally</label>
  <button class="drop" id="render-drop"><svg><use href="#film"/></svg><strong>Drop renders or <u>browse</u></strong><span>Video clips or one CSV, TSV or text list</span></button>
  <input type="file" accept=".csv,.tsv,.txt,video/*,.mkv,.mov,.m4v,.avi,.webm,.mxf,.mp4" multiple hidden id="render-files" aria-label="Choose additional renders">
  <button class="link" id="sample-rerun" hidden>Try 3 sample renders →</button>
  <p id="merge-summary" role="status"></p>
+ <section id="merge-conflicts" class="warning" hidden aria-labelledby="conflict-title">
+  <strong id="conflict-title">Review replacements before continuing</strong>
+  <ul id="replacement-list" tabindex="0"></ul>
+  <p>Continuing clears the listed reviews, timings and picks. Cancel to keep the project as it is. Your video files stay untouched.</p>
+ </section>
  <p class="error" role="alert" hidden></p>
- <p class="fine">Existing names are skipped, even if their contents changed. Give a replacement a new filename. Files missing from this import stay in the project.</p>
+ <p class="fine">Enable checks to compare same-name videos. A list alone cannot verify video contents. Files left out of this import stay in the project.</p>
  <div class="actions end"><button class="secondary" data-cancel>Cancel</button><button class="primary" id="merge-renders" disabled>Add renders</button></div>
 </dialog>
 
@@ -440,10 +464,11 @@ dialog label>input,dialog label>select{margin-top:6px;color:#f5f5f6}
  <p>Only the filename is required. Use filenames without folder paths. Version can be final, preview or unknown. Review can be approved, partial, rejected or pending. For sound, use yes or no, or leave it blank if unknown.</p>
  <p>IDs match at the start of filenames before a dot, space, dash or underscore. Case is ignored. S03 does not match S030. If multiple IDs fit, the file stays outside the plan until you assign it. Use an optional shot_id column to override matching and selected=yes to pick a preferred take.</p>
  <h3>When is a shot ready?</h3>
- <p>Approve a final that meets the plan and pick a take when several qualify. Check “Read clip durations” before choosing videos to read their total length locally. You still decide how many consecutive seconds are usable and verify the picture and sound.</p>
+ <p>Approve a final that meets the plan and pick a take when several qualify. Enable local checks to read each video, measure its total length and compare file fingerprints. Incomplete MP4 or MOV data can block approval. These checks do not decode every frame. Verify playback, usable seconds and sound yourself.</p>
  <p>Reviewed outputs can include clip_seconds, the total length in seconds, or unavailable if the browser could not read it. Blank means unchecked. Enter usable seconds manually after checking an unsupported clip.</p>
  <h3>How do I continue tomorrow?</h3>
- <p>Use Save project to download both lists and your picks in one JSON file. Open project restores that snapshot. Add renders keeps previous entries and skips existing filenames, ignoring case. It cannot verify files on disk. Edit inputs replaces lists.</p>
+ <p>Save project stores both lists and your picks in one JSON file. Opening a snapshot does not rescan the disk. Use Add renders with local checks to compare the actual videos again. Changed files and files without a previous fingerprint need fresh reviews. Cancel to keep the old project.</p>
+ <p>Reviewed outputs and projects can include file_fingerprint, media_issue and review_hold. Keep these columns when editing notes. Add renders skips existing names in plain lists. Edit inputs replaces lists.</p>
 <details><summary>Font licenses</summary><pre>Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -648,6 +673,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div id="resolution"><strong id="reason"></strong><p id="action"></p></div>
  <label id="takes">Output file<select id="take" aria-describedby="take-name"></select></label>
  <p id="take-name" hidden></p>
+ <p id="replacement-note" class="warning" hidden></p>
  <p id="clip-length" hidden></p>
  <div id="notes">
   <div class="fields">
@@ -683,9 +709,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var planFields = ["shot_id", "min_continuous_seconds", "sound_required"];
   var outputFields = ["filename", "version", "review", "usable_continuous_seconds", "sound", "shot_id", "selected"];
   var measuredFields = [...outputFields, "clip_seconds"];
+  var checkedFields = [...measuredFields, "file_fingerprint", "media_issue", "review_hold"];
   var headers = /* @__PURE__ */ new Set([
     ...planFields,
-    ...measuredFields,
+    ...checkedFields,
     "id",
     "shot",
     "shots",
@@ -821,13 +848,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return /^[\s\p{Cc}\p{Cf}]*[=+\-@]/u.test(value.normalize("NFKC"));
   }
   function parseOutputs(text) {
-    return table(text, measuredFields, (row, line) => {
+    return table(text, checkedFields, (row, line) => {
       const name = row.filename;
       if (name.length > 255 || /[\\/:]/.test(name) || !/^.+\.[a-z0-9]{1,16}$/i.test(name) || formula(name)) {
         fail(line, "Use a filename with its extension, up to 255 characters. Remove paths and leading =, +, - or @.");
       }
-      return {
+      if (row.file_fingerprint && !/^(sha256|blocks8)-[a-f0-9]{64}$/.test(row.file_fingerprint)) {
+        fail(line, "Use an exported file_fingerprint or leave it blank.");
+      }
+      const mediaIssue = choice(row.media_issue, "media_issue", ["truncated"], "", line);
+      const hold = choice(row.review_hold, "review_hold", ["changed", "unverified", "candidate"], "", line);
+      const file = {
         filename: name,
+        ...row.file_fingerprint ? { fingerprint: row.file_fingerprint } : {},
+        ...mediaIssue ? { mediaIssue } : {},
+        ...hold ? { hold } : {},
         // Blank = no check. An unsuccessful probe must survive a save and reload.
         ...row.clip_seconds ? { duration: row.clip_seconds === "unavailable" ? null : duration(row.clip_seconds, "clip_seconds", line) } : {},
         shot: row.shot_id ? shotId(row.shot_id, line) : "",
@@ -837,6 +872,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         sound: yesNo(row.sound, "sound", line),
         selected: yesNo(row.selected, "selected", line) ?? false
       };
+      if (mediaIssue && file.duration !== null) fail(line, "Incomplete clips require unavailable in clip_seconds.");
+      if ((hold || mediaIssue) && (file.selected || file.review === "approved")) {
+        fail(line, "Clear the pick and approval for a blocked file.");
+      }
+      return file;
     });
   }
   function encode(value) {
@@ -852,8 +892,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return toCSV([planFields, ...plan.map((row) => [row.id, row.seconds, flag(row.sound)])]);
   }
   function outputsCSV(outputs) {
-    const measured = outputs.some((row) => row.duration !== void 0);
-    return toCSV([measured ? measuredFields : outputFields, ...outputs.map((row) => [
+    const checked = outputs.some((row) => row.fingerprint || row.mediaIssue || row.hold);
+    const measured = checked || outputs.some((row) => row.duration !== void 0);
+    return toCSV([checked ? checkedFields : measured ? measuredFields : outputFields, ...outputs.map((row) => [
       row.filename,
       row.version,
       row.review,
@@ -861,7 +902,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       flag(row.sound),
       row.shot,
       flag(row.selected),
-      ...measured ? [row.duration === null ? "unavailable" : row.duration] : []
+      ...measured ? [row.duration === null ? "unavailable" : row.duration] : [],
+      ...checked ? [row.fingerprint, row.mediaIssue, row.hold] : []
     ])]);
   }
 
@@ -892,15 +934,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     return { plan, id: stem.split(/[._ -]/, 1)[0] || stem };
   }
-  function durationIssue(plan, file) {
+  function durationProblem(plan, file) {
+    if (file.mediaIssue === "truncated") return "truncated";
     if (file.duration === void 0) return "";
-    if (file.duration === null) return file.seconds == null ? "Duration unavailable. Verify playback and enter usable seconds." : "";
-    if (file.duration < (plan?.seconds ?? 0)) return "Clip runs " + file.duration + " s. The plan requires " + plan.seconds + " s.";
-    if (file.seconds > file.duration) return "Usable seconds exceed the " + file.duration + " s clip length.";
+    if (file.duration === null) return file.seconds == null ? "unavailable" : "";
+    if (file.duration < (plan?.seconds ?? 0)) return "short";
+    if (file.seconds > file.duration) return "overrun";
     return "";
+  }
+  function durationIssue(plan, file) {
+    switch (durationProblem(plan, file)) {
+      case "truncated":
+        return "Incomplete video. Data is missing. Replace the file before approval.";
+      case "unavailable":
+        return "Duration unavailable. Verify playback and enter usable seconds.";
+      case "short":
+        return "Clip runs " + file.duration + " s. The plan requires " + plan.seconds + " s.";
+      case "overrun":
+        return "Usable seconds exceed the " + file.duration + " s clip length.";
+      default:
+        return "";
+    }
+  }
+  function durationWarnings({ plan, files, chosen }) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const file of files) {
+      const problem = durationProblem(plan, file);
+      if (!problem) continue;
+      if (!groups.has(problem)) groups.set(problem, []);
+      groups.get(problem).push(file);
+    }
+    return Array.from(groups, ([problem, takes]) => {
+      const n = takes.length;
+      const subject = n + (chosen && !takes.includes(chosen) ? " other" : "") + (n === 1 ? " take" : " takes");
+      const label = problem === "short" ? subject + (n === 1 ? " is short" : " are short") : problem === "truncated" ? "Incomplete video \xB7 " + subject : problem === "unavailable" ? "Duration unavailable for " + subject : "Usable time exceeds clip length for " + subject;
+      return { label, file: takes[0] };
+    });
   }
   function assess(plan, file) {
     if (file.review === "rejected") return "all_rejected";
+    if (file.mediaIssue || file.hold) return "pending_review";
     if (file.version === "preview") return "preview_only";
     if (file.duration != null && file.duration < (plan.seconds ?? 0)) return "too_short";
     if (durationIssue(plan, file)) return "pending_review";
@@ -934,6 +1007,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       durationIssue(plan, picks[0]) || "The selected file does not meet the delivery requirements.",
       "Clear the selection or review the selected file."
     );
+    const held = files.find((f) => f.hold && f.hold !== "candidate");
+    if (!picks.length && held) return row(
+      "pending_review",
+      null,
+      held.mediaIssue ? durationIssue(plan, held) : held.hold === "changed" ? "The delivery file changed. Its previous approval was cleared." : "The previous delivery file could not be verified. Its approval was cleared.",
+      "Review " + held.filename + " or explicitly pick another approved final."
+    );
     const eligible = files.filter((f) => qualified(plan, f));
     if (picks.length || eligible.length === 1) return row(
       "ready",
@@ -962,6 +1042,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       "Find or export a final and review it."
     );
     const chosen = candidates.length === 1 ? candidates[0] : null;
+    if (candidates.every((f) => f.mediaIssue)) return row(
+      "pending_review",
+      null,
+      durationIssue(plan, candidates[0]),
+      "Add a complete render or choose a different take."
+    );
     if (candidates.every((f) => assess(plan, f) === "too_short")) {
       const reason = plan.seconds == null ? "The review notes show zero usable seconds." : chosen ? durationIssue(plan, chosen) || "Only " + chosen.seconds + " s usable. This shot requires " + plan.seconds + " s." : "Every candidate falls short of the required " + plan.seconds + " s.";
       return row("too_short", chosen, reason, "Check the continuous usable range or find a longer take.");
@@ -1050,6 +1136,150 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var examplePlan = '\uFEFF"shot_id","min_continuous_seconds","sound_required"\n"S01","6","yes"\n"S02","6","yes"\n"S03","6","yes"\n"S04","6","yes"\n"S05","6","no"\n"S06","6","yes"\n"S07","6","yes"\n"S08","6","yes"\n"S09","6","yes"\n"S10","6","yes"\n"S11","6","yes"\n"S12","6","no"\n"S13","6","yes"\n"S14","6","yes"\n"S15","6","yes"\n"S16","6","yes"\n"S17","6","yes"\n"S18","6","yes"\n"S19","6","yes"\n"S20","6","yes"\n';
   var exampleOutputs = '\uFEFF"filename","version","review","usable_continuous_seconds","sound"\n"S10_T01_00001_.mp4","final","approved","8","no"\n"S20_T01_00001_.mp4","final","approved","7","yes"\n"S20_T01_00002_.mp4","final","approved","9","yes"\n"S07_T01_00001_.mp4","final","approved","7","yes"\n"S030_T01_00001_.mp4","final","approved","7","yes"\n"S17_T01_00001_.mp4","final","approved","7","yes"\n"S04_T01_00001_.mp4","final","approved","7","yes"\n"S14_T01_00001_.mp4","final","rejected","0","yes"\n"S14_T02_00001_.mp4","final","approved","7","yes"\n"S01_T01_00001_.mp4","final","approved","7","yes"\n"S11_T01_00001_.mp4","final","approved","7","yes"\n"S08_T01_00001_.mp4","final","partial","4","yes"\n"S18_T01_00001_.mp4","final","pending","","yes"\n"S05_T01_00001_.mp4","final","approved","7","yes"\n"S15_T01_00001_.mp4","final","approved","7","yes"\n"S02_T01_00001_.mp4","final","approved","7","yes"\n"S12_T01_00001_.mp4","final","approved","7","no"\n"S09_T01_00001_.mp4","final","approved","7","yes"\n"S19_T01_00001_.mp4","final","approved","7","yes"\n"S06_T01_00001_.mp4","final","rejected","0","yes"\n"S06_T02_00001_.mp4","final","rejected","0","yes"\n"S16_T01_00002_.mp4","preview","approved","8","yes"\n"S13_T01_00001_.mp4","final","approved","7","yes"\n';
 
+  // public/check/integrity.js
+  var BLOCK = 8 * 1024 * 1024;
+  var hex = (buffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, "0")).join("");
+  var digest = (bytes) => crypto.subtle.digest("SHA-256", bytes);
+  var tag = (data, at) => String.fromCharCode(...new Uint8Array(data.buffer, data.byteOffset + at, 4));
+  async function read(file, offset2, length, signal) {
+    signal?.throwIfAborted();
+    const bytes = await file.slice(offset2, offset2 + length).arrayBuffer();
+    signal?.throwIfAborted();
+    if (bytes.byteLength !== length) throw Error("Short read");
+    return new DataView(bytes);
+  }
+  function box(header, at, remaining) {
+    if (remaining < 8) return;
+    const type = tag(header, at + 4);
+    const n = header.getUint32(at);
+    if (n === 1 && remaining < 16) return { type, truncated: true };
+    const length = n === 1 ? Number(header.getBigUint64(at + 8)) : n || remaining;
+    const prefix = n === 1 ? 16 : 8;
+    if (length < prefix) return;
+    return { type, length, prefix, truncated: length > remaining };
+  }
+  function* children(parent) {
+    let at = 0;
+    while (at + 8 <= parent.byteLength) {
+      const item = box(parent, at, parent.byteLength - at);
+      if (!item || item.truncated) return;
+      const { type, length, prefix } = item;
+      yield [type, new DataView(parent.buffer, parent.byteOffset + at + prefix, length - prefix)];
+      at += length;
+    }
+  }
+  function lastChunkOutside(table2, size2) {
+    const fields2 = /* @__PURE__ */ new Map();
+    for (const [type, data] of children(table2)) {
+      if (["stco", "co64", "stsc", "stsz"].includes(type)) fields2.set(type, data);
+    }
+    const chunks = fields2.get("stco") || fields2.get("co64");
+    const width = fields2.has("stco") ? 4 : 8;
+    if (!chunks || chunks.byteLength < 8) return false;
+    const count = chunks.getUint32(4);
+    if (!count || count * width + 8 > chunks.byteLength) return false;
+    const pos = 8 + (count - 1) * width;
+    const start = width === 4 ? chunks.getUint32(pos) : Number(chunks.getBigUint64(pos));
+    if (start > size2) return true;
+    const map = fields2.get("stsc"), sizes = fields2.get("stsz");
+    if (!map || map.byteLength < 8 || !sizes || sizes.byteLength < 12) return false;
+    const entries = map.getUint32(4);
+    if (!entries || entries * 12 + 8 > map.byteLength) return false;
+    const samples = map.getUint32(8 + (entries - 1) * 12 + 4);
+    const total = sizes.getUint32(8), fixed = sizes.getUint32(4);
+    if (!samples || samples > total) return false;
+    if (fixed) return samples * fixed > size2 - start;
+    if (12 + total * 4 > sizes.byteLength) return false;
+    let end = start;
+    for (let i = total - samples; i < total; i++) end += sizes.getUint32(12 + i * 4);
+    return end > size2;
+  }
+  function missingSamples(movie, size2, depth = 0) {
+    const path = ["trak", "mdia", "minf", "stbl"];
+    for (const [type, data] of children(movie)) {
+      if (type !== path[depth]) continue;
+      if (type === "stbl" ? lastChunkOutside(data, size2) : missingSamples(data, size2, depth + 1)) return true;
+    }
+    return false;
+  }
+  async function ebmlIncomplete(size2, view) {
+    let at = 0;
+    for (let n = 0; at < size2 && n < 4096; n++) {
+      const head = await view(at, Math.min(12, size2 - at));
+      const idWidth = Math.clz32(head.getUint8(0)) - 23;
+      if (idWidth > 4) return false;
+      if (idWidth >= head.byteLength) return true;
+      const width = Math.clz32(head.getUint8(idWidth)) - 23;
+      if (width > 8) return false;
+      if (idWidth + width > head.byteLength) return true;
+      let length = head.getUint8(idWidth) & 255 >> width;
+      let unknown = length === 255 >> width;
+      for (let i = 1; i < width; i++) {
+        const byte = head.getUint8(idWidth + i);
+        unknown = unknown && byte === 255;
+        length = length * 256 + byte;
+      }
+      at += idWidth + width;
+      if (!unknown && length > size2 - at) return true;
+      const segment = idWidth === 4 && head.getUint32(0) === 408125543;
+      if (!unknown) at += length;
+      else if (!segment) return false;
+    }
+    return false;
+  }
+  async function incomplete(size2, view) {
+    if (size2 < 8) return true;
+    const first = await view(0, Math.min(16, size2));
+    if (first.getUint32(0) === 440786851) return ebmlIncomplete(size2, view);
+    if (tag(first, 0) === "RIFF" && size2 >= 12 && tag(first, 8) === "AVI ") return first.getUint32(4, true) > size2 - 8;
+    if (!["ftyp", "moov", "mdat", "wide", "free", "skip"].includes(tag(first, 4))) return false;
+    let at = 0, movie, media = false, fragmentPending = false;
+    for (let n = 0; at < size2 && n < 4096; n++) {
+      const remaining = size2 - at;
+      if (remaining < 8) return true;
+      const header = at === 0 ? first : await view(at, Math.min(16, remaining));
+      const item = box(header, 0, remaining);
+      if (!item) return false;
+      if (item.truncated) return true;
+      if (item.type === "moov") movie = { start: at + item.prefix, length: item.length - item.prefix };
+      if (item.type === "moof") fragmentPending = true;
+      if (item.type === "mdat") {
+        media = true;
+        fragmentPending = false;
+      }
+      at += item.length;
+    }
+    if (at === size2 && (!movie || !media || fragmentPending)) return true;
+    return !!movie && movie.length <= BLOCK && missingSamples(await view(movie.start, movie.length), size2);
+  }
+  async function inspectFile(file, signal) {
+    signal?.throwIfAborted();
+    if (!globalThis.crypto?.subtle) throw Error("File checks need a secure browser. Open the offline page or use HTTPS.");
+    try {
+      const { size: size2 } = file;
+      let fingerprint, view;
+      if (size2 <= BLOCK) {
+        const data = await read(file, 0, size2, signal);
+        fingerprint = "sha256-" + hex(await digest(data));
+        view = (offset2, length) => new DataView(data.buffer, offset2, length);
+      } else {
+        const parts = new Uint8Array(32 * Math.ceil(size2 / BLOCK));
+        for (let i = 0; i < size2; i += BLOCK) {
+          const data = await read(file, i, Math.min(BLOCK, size2 - i), signal);
+          parts.set(new Uint8Array(await digest(data)), 32 * (i / BLOCK));
+        }
+        fingerprint = "blocks8-" + hex(await digest(parts));
+        view = (offset2, length) => read(file, offset2, length, signal);
+      }
+      const truncated = await incomplete(size2, view);
+      signal?.throwIfAborted();
+      return truncated ? { fingerprint, mediaIssue: "truncated" } : { fingerprint };
+    } catch {
+      signal?.throwIfAborted();
+      throw Error("Could not finish the file checks. Make sure the videos are available and try again.");
+    }
+  }
+
   // public/check/media.js
   var MAX_ACTIVE = 4;
   var TIMEOUT_MS = 8e3;
@@ -1087,7 +1317,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
     });
   }
-  async function readDurations(files, { signal, onProgress } = {}) {
+  async function collect(files, inspect, { signal, onProgress } = {}) {
     const total = files.length;
     const results = new Array(total);
     const batch = new AbortController();
@@ -1096,7 +1326,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     async function worker() {
       while (next < total && !batch.signal.aborted) {
         const index = next++;
-        results[index] = await probe(files[index], batch.signal);
+        results[index] = await inspect(files[index], batch.signal);
         if (batch.signal.aborted) return;
         onProgress?.(++done, total);
       }
@@ -1112,6 +1342,98 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       cancel();
     }
   }
+  function checkClips(files, { existing, ...options } = {}) {
+    return collect(files, async (file, signal) => {
+      const evidence = await inspectFile(file, signal);
+      const prior = existing?.(file.name);
+      if (evidence.mediaIssue) return { ...evidence, duration: null };
+      const reuse = prior?.fingerprint === evidence.fingerprint && prior.duration !== void 0;
+      const duration2 = reuse ? prior.duration : await probe(file, signal);
+      return { ...evidence, duration: duration2 };
+    }, options);
+  }
+
+  // public/check/reruns.js
+  var key2 = (name) => name.normalize("NFC").toLowerCase();
+  function keepChecks(previous, incoming, { videos = false } = {}) {
+    const prior = new Map(previous.map((f) => [key2(f.filename), f]));
+    return incoming.map((file) => {
+      const old = prior.get(key2(file.filename));
+      if (!old?.fingerprint && !old?.mediaIssue && !old?.hold) return file;
+      if (videos) {
+        if ((old.mediaIssue || old.hold) && !file.fingerprint) {
+          throw Error("Enable local checks and select the videos again before replacing a blocked file.");
+        }
+        return file;
+      }
+      if (old.fingerprint && file.fingerprint && file.fingerprint !== old.fingerprint) {
+        throw Error("This list refers to different video content. Use Add renders to compare files or start a new batch.");
+      }
+      if ((old.hold || old.mediaIssue) && (file.selected || file.review === "approved")) {
+        throw Error("This list would approve a blocked file. Review the replacement in the report first.");
+      }
+      return {
+        ...file,
+        ...old.fingerprint ? { fingerprint: old.fingerprint } : {},
+        ...old.duration !== void 0 && !file.mediaIssue ? { duration: old.duration } : {},
+        ...old.mediaIssue ? { mediaIssue: old.mediaIssue } : {},
+        ...old.hold ? { hold: old.hold } : {}
+      };
+    });
+  }
+  function prepareRerun(previous, plan) {
+    const seen = new Map(previous.map((file) => [key2(file.filename), file]));
+    const existing = (name) => seen.get(key2(name));
+    const deliveries = new Set(plan && reconcile(plan, previous).filter((r) => r.decision === "ready").map((r) => r.chosen));
+    function preview(incoming, { listOnly = false } = {}) {
+      const fresh = [], replacements = /* @__PURE__ */ new Map();
+      let namesOnly = 0;
+      for (const file of incoming) {
+        const prior = existing(file.filename);
+        if (!prior) {
+          fresh.push({ ...file, selected: false, review: file.review === "approved" ? "pending" : file.review });
+          continue;
+        }
+        if (listOnly || !file.fingerprint && !file.mediaIssue) {
+          namesOnly++;
+          continue;
+        }
+        if (file.fingerprint && file.fingerprint === prior.fingerprint && (!file.mediaIssue || prior.mediaIssue)) continue;
+        const reason = file.fingerprint && prior.fingerprint && file.fingerprint !== prior.fingerprint ? "changed" : "unverified";
+        const delivery = prior.selected || deliveries.has(prior) || prior.hold && prior.hold !== "candidate";
+        const next = {
+          filename: file.filename,
+          shot: prior.shot,
+          version: "unknown",
+          review: "pending",
+          selected: false,
+          seconds: null,
+          sound: null,
+          ...file.fingerprint ? { fingerprint: file.fingerprint } : {},
+          ...file.duration !== void 0 ? { duration: file.duration } : {},
+          ...file.mediaIssue ? { mediaIssue: file.mediaIssue } : {},
+          // Protect alternate takes from stale CSV approvals, too. They do not
+          // place an unrelated, still-valid delivery on hold.
+          hold: delivery ? reason : "candidate"
+        };
+        replacements.set(prior, { reason, next });
+      }
+      if (previous.length + fresh.length > MAX_ROWS) throw Error("Adding these files would exceed 5,000 outputs. Split the batch first.");
+      const outputs = previous.map((f) => replacements.get(f)?.next || f).concat(fresh);
+      if (new TextEncoder().encode(outputsCSV(outputs)).length > MAX_BYTES) {
+        throw Error("The combined list exceeds 2 MiB. Split the batch first.");
+      }
+      const replaced = [...replacements.values()];
+      return {
+        outputs,
+        added: new Set(fresh.map((f) => f.filename)),
+        replaced,
+        namesOnly,
+        skipped: incoming.length - fresh.length - replaced.length
+      };
+    }
+    return { existing, preview };
+  }
 
   // public/check/project.js
   var MAX_PROJECT_BYTES = 4 * MAX_BYTES;
@@ -1124,12 +1446,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       throw Error("Use a project file no larger than 8 MiB.");
     }
   }
-  function exportTable(rows2, write, read) {
+  function exportTable(rows2, write, read2) {
     if (!Array.isArray(rows2) || rows2.length > MAX_ROWS || rows2.some((r) => !r || typeof r !== "object")) {
       throw Error("Each project list must contain at most 5,000 rows.");
     }
     const csv = write(rows2);
-    const checked = read(csv);
+    const checked = read2(csv);
     if (checked.some((row, i) => Object.keys(row).some((k) => rows2[i][k] !== void 0 && rows2[i][k] !== row[k]))) {
       throw Error("Check the filenames and review fields before saving this project.");
     }
@@ -1169,8 +1491,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   // public/check/ui.js
   var $ = (id) => document.getElementById(id);
-  function el(tag, text, cls) {
-    const node = document.createElement(tag);
+  function el(tag2, text, cls) {
+    const node = document.createElement(tag2);
     if (text != null) node.textContent = text;
     if (cls) node.className = cls;
     return node;
@@ -1232,7 +1554,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
   };
   var isList = (files) => files.length === 1 && !files[0].type.startsWith("video/") && /\.(csv|txt|tsv)$/i.test(files[0].name);
-  async function readFiles(files, key4, { measure, signal, onProgress, skip } = {}) {
+  async function readFiles(files, key4, { measure, signal, onProgress, existing } = {}) {
     if (!files.length) throw Error("Choose a file or paste your list.");
     if (isList(files)) {
       const file = files[0];
@@ -1255,13 +1577,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return '"' + file.name.replaceAll('"', '""') + '"';
     });
     const outputs = parseOutputs(["filename", ...names].join("\n"));
-    if (!measure) return outputs;
-    const indices = outputs.map((_, i) => i).filter((i) => !skip?.(outputs[i]));
-    const lengths = await readDurations(indices.map((i) => files[i]), { signal, onProgress });
-    indices.forEach((i, j) => {
-      outputs[i].duration = lengths[j];
-    });
-    return outputs;
+    if (!measure) {
+      if (existing && files.some((f) => existing(f.name))) {
+        throw Error("Some videos share existing names. Enable local file checks above to compare them, or choose only new filenames.");
+      }
+      return outputs;
+    }
+    const evidence = await checkClips(files, { signal, onProgress, existing });
+    return outputs.map((row, i) => ({ ...row, ...evidence[i] }));
   }
   function setupInputs(openReport, unsaved2) {
     const lists2 = { plan: null, outputs: null };
@@ -1281,7 +1604,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       $("check").disabled = busy || !complete || !!stale.size;
       $("sample").disabled = busy;
       $("import").querySelector("[data-clear]").hidden = !any && !stale.size && !busy;
-      $("progress").textContent = restoring ? "Opening project\u2026" : busy ? progress || "Reading your list\u2026" : stale.size ? "Correct the highlighted input to continue." : complete ? lists2.plan.length + " planned \xB7 " + lists2.outputs.length + " output files. Review your matches next." : "Add both lists to start. Clip duration checks are optional.";
+      $("progress").textContent = restoring ? "Opening project\u2026" : busy ? progress || "Reading your list\u2026" : stale.size ? "Correct the highlighted input to continue." : complete ? lists2.plan.length + " planned \xB7 " + lists2.outputs.length + " output files. Review your matches next." : "Add both lists to start. Videos use filenames only unless you enable local checks.";
       for (const card of cards) {
         const key4 = card.dataset.source;
         const config = kinds[key4], rows2 = lists2[key4];
@@ -1315,6 +1638,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       $("measure").checked = false;
       $("project-error").hidden = true;
       lists2.added = null;
+      lists2.replaced = null;
       for (const key4 of Object.keys(kinds)) {
         lists2[key4] = null;
         ticket[key4]++;
@@ -1363,14 +1687,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         }
       }
     };
-    function accept(key4, parsed, pasted = false) {
+    function accept(key4, parsed, pasted = false, table2 = false) {
       const config = kinds[key4];
+      if (key4 === "outputs" && lists2.outputs) parsed = keepChecks(lists2.outputs, parsed, { videos: !table2 && !pasted });
       const encoded = config.write(parsed);
       if (!sizeOK(encoded, MAX_BYTES)) throw Error("Split this batch so the reviewed CSV also fits within 2 MiB.");
       if (!lists2[key4] || encoded !== config.write(lists2[key4])) {
         if (unsaved2.has(key4) && !confirm("Replace your unexported edits to " + config.title + "? Cancel to keep the current list.")) return false;
         if (!pasted && key4 === "outputs" && !unsaved2.has(key4) && lists2.outputs?.some((f) => f.selected) && !confirm("Replace the list, including your picks? To keep them, cancel and use Add renders on the report.")) return false;
-        if (key4 === "outputs") lists2.added = null;
+        if (key4 === "outputs") lists2.added = lists2.replaced = null;
         if (pasted) unsaved2.add(key4);
         else unsaved2.delete(key4);
       }
@@ -1398,12 +1723,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           measure: $("measure").checked,
           signal: probe2?.signal,
           onProgress: (done, total) => {
-            progress = "Reading durations \xB7 " + done + " of " + total;
+            progress = "Checking local files \xB7 " + done + " of " + total;
             $("progress").textContent = progress;
           }
         });
         if (current !== ticket[key4]) return;
-        if (!accept(key4, parsed)) stale.delete(key4);
+        if (!accept(key4, parsed, false, isList(files))) stale.delete(key4);
         else if (key4 === "outputs" && !isList(files)) clips = files;
       } catch (e) {
         if (current !== ticket[key4]) return;
@@ -1488,7 +1813,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
 
   // public/check/review.js
-  var key2 = (id) => id.normalize("NFC").toLowerCase();
+  var key3 = (id) => id.normalize("NFC").toLowerCase();
   var dialog = $("inspect");
   var fields = ["version", "review", "seconds", "sound", "assignment", "preferred"];
   var requirements = (plan) => !plan ? "No matching shot. Check the plan before assigning this file." : [
@@ -1499,14 +1824,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const unmatched = !row.files.length;
     const files = unmatched ? rows2.filter((r) => !r.plan).map((r) => r.files[0]) : row.files;
     const take = $("take");
-    const plans = new Map(lists2.plan.map((p) => [key2(p.id), p]));
+    const plans = new Map(lists2.plan.map((p) => [key3(p.id), p]));
     const drafts = /* @__PURE__ */ new Map();
     const picks = /* @__PURE__ */ new Map();
     let current, automatic, choseTake;
     $("inspect-title").textContent = row.id + " \xB7 " + decisions[row.decision];
     $("requirements").textContent = requirements(row.plan);
     $("reason").textContent = row.reason;
-    $("action").textContent = row.action;
+    $("action").textContent = row.decision === "ready" ? "Delivery file \xB7 " + row.chosen.filename : row.action;
     notice(dialog);
     take.replaceChildren();
     $("takes").hidden = !files.length;
@@ -1517,17 +1842,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     for (const [i, f] of files.entries()) {
       const label = [
-        lists2.added?.has(f.filename) ? "New" : "",
+        f.hold ? "Review again" : lists2.replaced?.has(f.filename) ? "Replaced" : lists2.added?.has(f.filename) ? "New" : "",
         f.selected ? "Picked" : "",
-        durationIssue(row.plan, f) ? "Check length" : "",
+        f.mediaIssue ? "Incomplete" : durationIssue(row.plan, f) ? "Check length" : "",
         f.filename
       ].filter(Boolean).join(" \xB7 ");
       take.add(new Option(label, String(i)));
     }
-    take.value = unmatched ? "" : String(Math.max(0, files.indexOf(focusFile || row.chosen || files.find((f) => f.selected))));
-    const target = (file) => file.shot ? plans.get(key2(file.shot)) : automatic;
+    const held = files.find((f) => f.hold && f.hold !== "candidate") || files.find((f) => f.hold);
+    take.value = unmatched ? "" : String(Math.max(0, files.indexOf(focusFile || row.chosen || files.find((f) => f.selected) || held)));
+    const target = (file) => file.shot ? plans.get(key3(file.shot)) : automatic;
     function draft() {
-      return {
+      const value = {
         ...current,
         version: $("version").value,
         review: $("review").value,
@@ -1536,6 +1862,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         shot: $("assignment").value.trim(),
         selected: $("preferred").checked
       };
+      if (value.hold && (value.review === "rejected" || qualified(target(value), { ...value, hold: void 0 }))) delete value.hold;
+      return value;
     }
     function describe() {
       if (!current) return;
@@ -1544,19 +1872,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       $("requirements").textContent = assigned + requirements(plan);
       const valid = qualified(plan, data);
       const issue = durationIssue(plan, data);
-      $("clip-length").hidden = data.duration === void 0;
-      $("clip-length").textContent = issue || (data.duration == null ? "Duration unavailable \xB7 manual timing" : "Clip length \xB7 " + data.duration + " s total");
+      $("clip-length").hidden = data.duration === void 0 && !issue;
+      $("clip-length").textContent = data.mediaIssue ? "Incomplete video \xB7 timing unavailable" : issue || (data.duration == null ? "Duration unavailable \xB7 manual timing" : "Clip length \xB7 " + data.duration + " s total");
       $("clip-length").classList.toggle("warning", !!issue);
       $("preferred").disabled = !data.selected && !valid;
-      $("hint").textContent = !plan ? "Enter an existing shot ID to match this file." : data.selected && !valid ? "Clear the selection or confirm a qualifying final." : valid ? "Selecting a take replaces any earlier choice for this shot." : "Only an approved final that meets the plan can be selected.";
+      $("hint").textContent = data.mediaIssue ? "You can reject this take or leave it pending." : !plan ? "Enter an existing shot ID to match this file." : data.selected && !valid ? "Clear the selection or confirm a qualifying final." : valid ? "Selecting a take replaces any earlier choice for this shot." : "Only an approved final that meets the plan can be selected.";
     }
     function show() {
       notice(dialog);
       choseTake = false;
       current = take.value === "" ? null : files[Number(take.value)];
+      if (row.decision === "ready") {
+        $("reason").textContent = current === row.chosen ? row.reason : "Reviewing another take.";
+      }
       $("take-name").textContent = current?.filename || "";
-      $("take-name").hidden = !current || current.filename.length <= 16;
+      $("take-name").hidden = !current || take.selectedOptions[0].text.length <= 16;
       $("notes").hidden = !current;
+      $("replacement-note").hidden = !current?.hold;
+      $("replacement-note").textContent = !current?.hold ? "" : current.hold === "candidate" ? "This take was replaced. Review the new version before picking it." : (current.hold === "changed" ? "File contents changed." : "Previous contents could not be verified.") + " Review this file again or pick another take.";
       $("clip-length").hidden = !current;
       $("save").disabled = !current;
       if (!current) {
@@ -1565,6 +1898,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       automatic = current.shot ? reconcile(lists2.plan, [{ ...current, shot: "" }]).find((r) => r.files.length)?.plan : row.plan;
       const file = drafts.get(current) || current;
+      $("review").querySelector("option[value=approved]").disabled = !!current.mediaIssue;
       $("version").value = file.version;
       $("review").value = file.review;
       $("seconds").value = file.seconds ?? "";
@@ -1579,6 +1913,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const value = draft();
       const plan = target(value);
       const original = drafts.get(current) || current;
+      if (value.mediaIssue && (value.review === "approved" || value.selected)) {
+        notice(dialog, "Incomplete videos cannot be approved or picked. Add a complete render first.");
+        return false;
+      }
+      if (value.hold && value.review === "approved") {
+        notice(dialog, "Review the replacement against the shot requirements before approving it.");
+        return false;
+      }
       if (!$("seconds").validity.valid) {
         notice(dialog, "Enter 0 to 86,400 seconds with up to three decimal places.");
         return false;
@@ -1654,6 +1996,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       take.replaceChildren();
       $("take-name").textContent = "";
       $("clip-length").textContent = "";
+      $("replacement-note").textContent = "";
       $("requirements").textContent = "";
       $("reason").textContent = "";
       $("action").textContent = "";
@@ -1665,38 +2008,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     dialog.scrollTop = 0;
   }
 
-  // public/check/reruns.js
-  var key3 = (name) => name.normalize("NFC").toLowerCase();
-  function prepareRerun(previous) {
-    const seen = new Set(previous.map((file) => key3(file.filename)));
-    const skip = (file) => seen.has(key3(file.filename));
-    function preview(incoming) {
-      const fresh = incoming.filter((file) => !skip(file)).map((file) => ({
-        ...file,
-        selected: false,
-        review: file.review === "approved" ? "pending" : file.review
-      }));
-      if (previous.length + fresh.length > MAX_ROWS) throw Error("Adding these files would exceed 5,000 outputs. Split the batch first.");
-      const outputs = previous.concat(fresh);
-      if (new TextEncoder().encode(outputsCSV(outputs)).length > MAX_BYTES) {
-        throw Error("The combined list exceeds 2 MiB. Split the batch first.");
-      }
-      return { outputs, added: new Set(fresh.map((f) => f.filename)), skipped: incoming.length - fresh.length };
-    }
-    return { skip, preview };
-  }
-
   // public/check/append.js
   function appendRenders(lists2, sample, onCommit, previewSample = false) {
     const dialog2 = $("append"), input = $("render-files"), apply = $("merge-renders");
     const drop = $("render-drop"), summary = $("merge-summary"), measure = $("measure-new");
-    const { skip, preview } = prepareRerun(lists2.outputs);
+    const { existing, preview } = prepareRerun(lists2.outputs, lists2.plan);
+    const conflicts = $("merge-conflicts"), items = $("replacement-list");
+    function showConflicts(replaced) {
+      items.replaceChildren();
+      conflicts.hidden = !replaced.length;
+      for (const { next, reason } of replaced) {
+        const prior = existing(next.filename);
+        const item = el("li", next.filename);
+        const facts = [reason === "changed" ? "Content changed" : "No previous fingerprint"];
+        if (next.hold !== "candidate") facts.push("Delivery on hold");
+        if (next.mediaIssue) facts.push("Incomplete video");
+        else if (prior.duration != null && next.duration != null) facts.push(prior.duration + " s \u2192 " + next.duration + " s");
+        item.append(el("small", facts.join(" \xB7 ")));
+        items.append(item);
+      }
+    }
     let pending, proposal, choice2;
     apply.disabled = true;
     apply.textContent = "Add renders";
     measure.checked = $("measure").checked;
     notice(dialog2);
     summary.textContent = "";
+    showConflicts([]);
     $("sample-rerun").hidden = !sample || previewSample;
     drop.hidden = input.disabled = measure.closest("label").hidden = sample;
     const fine = dialog2.querySelector(".fine");
@@ -1709,22 +2047,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       choice2 = files;
       proposal = null;
       apply.disabled = true;
+      apply.textContent = "Add renders";
+      showConflicts([]);
       notice(dialog2);
       summary.textContent = "Checking filenames\u2026";
       try {
         const incoming = await readFiles(files, "outputs", {
           signal,
-          skip,
+          existing,
           measure: measure.checked,
           onProgress: (done, total) => {
-            summary.textContent = "Reading new clip durations \xB7 " + done + " of " + total;
+            summary.textContent = "Checking local files \xB7 " + done + " of " + total;
           }
         });
         if (signal.aborted) return;
-        proposal = preview(incoming);
-        const n = proposal.added.size;
-        summary.textContent = (n ? n + " new " + (n === 1 ? "file" : "files") : "No new filenames") + " \xB7 " + proposal.skipped + " existing skipped \xB7 " + proposal.outputs.length + " total";
-        apply.textContent = n ? "Add " + n + (n === 1 ? " render" : " renders") : "Done";
+        proposal = preview(incoming, { listOnly: isList(files) });
+        const n = proposal.added.size, r = proposal.replaced.length;
+        const parts = [n ? n + " new " + (n === 1 ? "file" : "files") : "No new filenames"];
+        if (r) parts.push(r + " to review again");
+        if (proposal.skipped || !r) parts.push(proposal.skipped + " existing skipped");
+        parts.push(proposal.outputs.length + " total");
+        if (proposal.namesOnly) parts.push("List only \xB7 contents not compared");
+        summary.textContent = parts.join(" \xB7 ");
+        showConflicts(proposal.replaced);
+        apply.textContent = r ? n ? "Add " + n + " & reset " + r : "Reset " + r + (r === 1 ? " review" : " reviews") : n ? "Add " + n + (n === 1 ? " render" : " renders") : "Done";
         apply.disabled = false;
       } catch (err) {
         if (signal.aborted) return;
@@ -1762,6 +2108,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     dialog2.onclose = () => {
       if (dialog2.open) return;
       pending?.abort();
+      showConflicts([]);
       drop.classList.remove("over");
       choice2 = proposal = null;
       input.onchange = measure.onchange = apply.onclick = dialog2.onclose = null;
@@ -1904,7 +2251,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     $("report").querySelector("[data-clear]").textContent = sample ? "Start my own batch" : "New batch";
     tour.start(sample && !restored);
     $("batch").textContent = sample ? "Night Shift \xB7 Sample" : "Batch checker";
-    $("feedback").textContent = "Select a row to review a take, edit its notes or correct a match.";
+    $("feedback").textContent = restored && !sample ? "Opened a snapshot. " + lists.outputs.filter((f) => f.fingerprint).length + " of " + lists.outputs.length + " files have saved fingerprints. Use Add renders with local checks to compare your videos again." : "Select a row to review a take, edit its notes or correct a match.";
     $("shot-options").replaceChildren(...lists.plan.map((shot) => new Option(shot.id, shot.id)));
     $("query").value = "";
     $("status").value = "";
@@ -1918,17 +2265,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     rows = reconcile(lists.plan, lists.outputs);
     for (const row of rows) {
       row.added = row.files.filter((f) => lists.added?.has(f.filename)).length;
-      row.flags = row.files.filter((f) => durationIssue(row.plan, f)).length;
+      row.flags = durationWarnings(row);
     }
     const changed = rows.filter((row) => row.added).length;
-    const flagged = rows.filter((row) => row.flags).length;
+    const flagged = rows.filter((row) => row.flags.length).length;
     if (group === "changes" && !changed || group === "flags" && !flagged) group = "all";
     $("updates").hidden = !changed && !flagged;
     $("changes").hidden = !changed;
     $("flags").hidden = !flagged;
-    $("changes").textContent = "New takes \xB7 " + changed + " " + (changed === 1 ? "row" : "rows");
+    const replaced = lists.replaced?.size || 0;
+    $("changes").textContent = (replaced ? "Updated takes" : "New takes") + " \xB7 " + changed + " " + (changed === 1 ? "row" : "rows");
     $("flags").textContent = "Check length \xB7 " + flagged + " " + (flagged === 1 ? "row" : "rows");
-    $("update-note").textContent = changed ? "Last import added " + lists.added.size + " " + (lists.added.size === 1 ? "file" : "files") + "." : "Some clips need a duration check.";
+    $("update-note").textContent = replaced ? "Last import \xB7 " + (lists.added.size - replaced) + " new \xB7 " + replaced + " replaced." : changed ? "Last import added " + lists.added.size + " " + (lists.added.size === 1 ? "file" : "files") + "." : "Some clips need a duration check.";
     const ready = rows.filter((r) => r.decision === "ready").length;
     $("description").textContent = ready + " of " + lists.plan.length + " shots ready for delivery \xB7 " + lists.outputs.length + " output files";
     for (const button of filters) {
@@ -1950,7 +2298,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const search = normalize($("query").value.trim());
     for (const button of filters) button.setAttribute("aria-pressed", String(button.dataset.group === group));
     for (const id of ["changes", "flags"]) $(id).setAttribute("aria-pressed", String(group === id));
-    const matches = (r) => group === "changes" ? r.added : group === "flags" ? r.flags : group === "all" || bucket(r) === group;
+    const matches = (r) => group === "changes" ? r.added : group === "flags" ? r.flags.length : group === "all" || bucket(r) === group;
     const visible = rows.filter((r) => matches(r) && (!status || r.decision === status) && (!search || normalize(r.id).includes(search) || r.files.some((f) => normalize(f.filename).includes(search))));
     $("reset-filter").disabled = !search && !status && group === "all";
     const list = $("rows");
@@ -1963,11 +2311,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const badge = el("span", decisions[row.decision], "badge");
       const info = el("span", null, "detail");
       const main = row.chosen || row.files.length === 1 && row.files[0];
-      const file = main ? main.filename : row.files.length ? row.files.length + " matching files" : "No matching file";
-      const headline = el("b", file);
+      const filename = main ? main.filename : row.files.length ? row.files.length + " matching files" : "No matching file";
+      const headline = el("b", filename);
       if (main?.selected) headline.append(el("span", "Picked", "pick"));
-      if (row.added) headline.append(el("span", "+" + row.added + " new", "new"));
-      if (row.flags) headline.append(el("span", "Check length", "warning"));
+      if (row.added) headline.append(el("span", row.files.some((f) => lists.replaced?.has(f.filename)) ? "Updated" : "+" + row.added + " new", "new"));
       info.append(headline);
       if (row.decision === "ready") {
         const facts = [main.selected ? "Approved final" : "Only qualifying final"];
@@ -1983,18 +2330,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const chevron = el("span", "\u203A", "chevron");
       chevron.setAttribute("aria-hidden", "true");
       button.append(el("b", row.id, "id"), badge, info, chevron);
-      const focusFile = group === "changes" ? row.files.find((f) => lists.added?.has(f.filename)) : group === "flags" ? row.files.find((f) => durationIssue(row.plan, f)) : null;
-      button.onclick = () => reviewRow(row, rows, lists, (saved) => {
+      const focusFile = group === "changes" ? row.files.find((f) => lists.replaced?.has(f.filename)) || row.files.find((f) => lists.added?.has(f.filename)) : group === "flags" ? row.flags[0].file : null;
+      if (focusFile) button.setAttribute("aria-description", "Review " + focusFile.filename);
+      const review = (file) => reviewRow(row, rows, lists, (saved) => {
         unsaved.add("outputs");
         update();
         const changed = rows.find((r) => r.files.includes(saved));
         $("feedback").textContent = "Review updated \xB7 " + changed.id + " \xB7 " + decisions[changed.decision] + ". Save project to keep your edits.";
         const index = visible.indexOf(row);
-        const buttons = list.querySelectorAll("button");
+        const buttons = list.querySelectorAll("button.row");
         const target = buttons[Math.min(index - offset, buttons.length - 1)] || $("reset-filter");
         target.focus({ preventScroll: true });
-      }, focusFile);
+      }, file);
+      button.onclick = () => review(focusFile);
       list.append(button);
+      if (row.flags.length) {
+        const actions = el("div", null, "length-actions");
+        const shortcuts = el("div");
+        for (const { label, file } of row.flags) {
+          const shortcut = el("button", label, "warning");
+          shortcut.title = "Review " + file.filename;
+          shortcut.setAttribute("aria-label", label + " \xB7 " + row.id + " \xB7 " + shortcut.title);
+          shortcut.onclick = () => review(file);
+          shortcuts.append(shortcut);
+        }
+        actions.append(shortcuts);
+        list.append(actions);
+      }
     }
     if (!visible.length) list.append(el("p", "No rows match this view. Clear the filters or try a different search.", "empty"));
     $("prev").disabled = !offset;
@@ -2025,7 +2387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   for (const name of ["prev", "next"]) $(name).onclick = () => {
     offset += name === "prev" ? -size : size;
     render();
-    $("rows").querySelector("button")?.focus();
+    $("rows").querySelector("button.row")?.focus();
   };
   $("save-project").onclick = () => {
     try {
@@ -2038,13 +2400,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
   };
   function addRenders(previewSample = false) {
-    appendRenders(lists, isSample, ({ outputs, added, skipped }) => {
-      if (!added.size) {
-        $("feedback").textContent = "No new filenames. Kept all existing reviews and picks.";
+    appendRenders(lists, isSample, ({ outputs, added, skipped, replaced, namesOnly }) => {
+      if (!added.size && !replaced.length) {
+        $("feedback").textContent = namesOnly ? "No new filenames. Lists cannot verify video contents." : "No new filenames. Kept all existing reviews and picks.";
         return;
       }
       lists.outputs = outputs;
-      lists.added = added;
+      lists.replaced = new Set(replaced.map((r) => r.next.filename));
+      lists.added = /* @__PURE__ */ new Set([...added, ...lists.replaced]);
       unsaved.add("outputs");
       $("query").value = $("status").value = "";
       group = "all";
@@ -2052,7 +2415,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       update();
       if (!isSample) note("renders_added");
       else if ($("tour").dataset.step === "3") note("sample_kept");
-      $("feedback").textContent = (skipped ? skipped + " existing filenames skipped. " : "") + "Previous picks kept. Save project to keep the new takes.";
+      $("feedback").textContent = replaced.length ? "Previous reviews cleared for " + replaced.length + " replacement" + (replaced.length === 1 ? "" : "s") + ". Check Updated takes before delivery." : (skipped ? skipped + " existing filenames skipped. " : "") + "Previous picks kept. Save project to keep the new takes.";
       if (previewSample && !$("tour").hidden) $("tour-title").focus();
     }, previewSample);
   }

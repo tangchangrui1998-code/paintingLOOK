@@ -34,16 +34,49 @@ function match(index, file) {
 }
 
 // File duration is a ceiling. Only the reviewer knows how much is usable.
-export function durationIssue(plan, file) {
+function durationProblem(plan, file) {
+  if (file.mediaIssue==='truncated') return 'truncated'
   if (file.duration === undefined) return ''
-  if (file.duration === null) return file.seconds == null ? 'Duration unavailable. Verify playback and enter usable seconds.' : ''
-  if (file.duration < (plan?.seconds ?? 0)) return 'Clip runs '+file.duration+' s. The plan requires '+plan.seconds+' s.'
-  if (file.seconds > file.duration) return 'Usable seconds exceed the '+file.duration+' s clip length.'
+  if (file.duration === null) return file.seconds == null ? 'unavailable' : ''
+  if (file.duration < (plan?.seconds ?? 0)) return 'short'
+  if (file.seconds > file.duration) return 'overrun'
   return ''
+}
+
+export function durationIssue(plan, file) {
+  switch (durationProblem(plan,file)) {
+    case 'truncated': return 'Incomplete video. Data is missing. Replace the file before approval.'
+    case 'unavailable': return 'Duration unavailable. Verify playback and enter usable seconds.'
+    case 'short': return 'Clip runs '+file.duration+' s. The plan requires '+plan.seconds+' s.'
+    case 'overrun': return 'Usable seconds exceed the '+file.duration+' s clip length.'
+    default: return ''
+  }
+}
+
+// Keep one shortcut per problem, in file order. A shot can be ready while
+// another take needs attention. Never infer a delivery pick from the order.
+export function durationWarnings({plan,files,chosen}) {
+  const groups = new Map()
+  for (const file of files) {
+    const problem = durationProblem(plan,file)
+    if (!problem) continue
+    if (!groups.has(problem)) groups.set(problem,[])
+    groups.get(problem).push(file)
+  }
+  return Array.from(groups, ([problem,takes])=>{
+    const n = takes.length
+    const subject = n+(chosen && !takes.includes(chosen) ? ' other' : '')+(n===1 ? ' take' : ' takes')
+    const label = problem==='short' ? subject+(n===1 ? ' is short' : ' are short')
+      : problem==='truncated' ? 'Incomplete video · '+subject
+      : problem==='unavailable' ? 'Duration unavailable for '+subject
+      : 'Usable time exceeds clip length for '+subject
+    return {label,file:takes[0]}
+  })
 }
 
 function assess(plan, file) {
   if (file.review === 'rejected') return 'all_rejected'
+  if (file.mediaIssue || file.hold) return 'pending_review'
   if (file.version === 'preview') return 'preview_only'
   if (file.duration != null && file.duration < (plan.seconds ?? 0)) return 'too_short'
   if (durationIssue(plan,file)) return 'pending_review'
@@ -71,6 +104,15 @@ function decide(plan, files) {
   if (picks.length && !qualified(plan, picks[0])) return row('pending_review', null,
     durationIssue(plan,picks[0]) || 'The selected file does not meet the delivery requirements.', 'Clear the selection or review the selected file.')
 
+  // Replacing a delivery file must never indirectly promote another approved
+  // take. Only a deliberate new pick or review can resolve this hold.
+  const held = files.find(f=>f.hold && f.hold!=='candidate')
+  if (!picks.length && held) return row('pending_review',null,
+    held.mediaIssue ? durationIssue(plan,held) : held.hold==='changed'
+      ? 'The delivery file changed. Its previous approval was cleared.'
+      : 'The previous delivery file could not be verified. Its approval was cleared.',
+    'Review '+held.filename+' or explicitly pick another approved final.')
+
   const eligible = files.filter(f => qualified(plan, f))
   if (picks.length || eligible.length === 1) return row('ready', picks[0] || eligible[0],
     picks.length ? 'The chosen final meets the shot requirements.' : 'One approved final meets the shot requirements.',
@@ -88,6 +130,8 @@ function decide(plan, files) {
   // Describe a common blocker only if all remaining candidates share it.
   // Do not invent a preferred take based on the order of the output list.
   const chosen = candidates.length === 1 ? candidates[0] : null
+  if (candidates.every(f=>f.mediaIssue)) return row('pending_review',null,
+    durationIssue(plan,candidates[0]),'Add a complete render or choose a different take.')
   if (candidates.every(f => assess(plan, f) === 'too_short')) {
     const reason = plan.seconds == null ? 'The review notes show zero usable seconds.'
       : chosen ? durationIssue(plan,chosen) || 'Only '+chosen.seconds+' s usable. This shot requires '+plan.seconds+' s.'

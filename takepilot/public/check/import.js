@@ -1,6 +1,7 @@
 import {parsePlan, parseOutputs, planCSV, outputsCSV, MAX_BYTES, MAX_ROWS} from '../csv.js'
 import {examplePlan, exampleOutputs} from './sample.js'
-import {readDurations} from './media.js'
+import {checkClips} from './media.js'
+import {keepChecks} from './reruns.js'
 import {parseProject, MAX_PROJECT_BYTES} from './project.js'
 import {$, notice, download, page, sizeOK} from './ui.js'
 
@@ -11,9 +12,9 @@ const kinds = {
     example:'S01_T01.mp4\nS01_T02.mp4\nS02_T01.mp4', hint:'Enter one filename per line, or paste a table starting with filename. For no files, enter just the filename header.'}
 }
 
-const isList = files=>files.length === 1 && !files[0].type.startsWith('video/') && /\.(csv|txt|tsv)$/i.test(files[0].name)
+export const isList = files=>files.length === 1 && !files[0].type.startsWith('video/') && /\.(csv|txt|tsv)$/i.test(files[0].name)
 
-export async function readFiles(files, key, {measure, signal, onProgress, skip} = {}) {
+export async function readFiles(files, key, {measure, signal, onProgress, existing} = {}) {
   if (!files.length) throw Error('Choose a file or paste your list.')
   if (isList(files)) {
     const file = files[0]
@@ -28,7 +29,7 @@ export async function readFiles(files, key, {measure, signal, onProgress, skip} 
   }
   if (key === 'plan') throw Error('Choose one CSV, TSV or text file for your shot plan.')
   if (files.length > MAX_ROWS) throw Error('Choose up to 5,000 clips at a time.')
-  // Validate all names before the optional local metadata pass.
+  // Validate all names before the optional local file checks.
   const names = files.map(file=>{
     if (!/\.(mov|m4v|mkv|mp4|webm|avi|mxf|mpg|mpeg|mts|m2ts|wmv|ogv|flv|3gp|prores)$/i.test(file.name)) {
       throw Error('Choose one list or a group of video clips. For other formats, paste the filenames.')
@@ -37,11 +38,14 @@ export async function readFiles(files, key, {measure, signal, onProgress, skip} 
     return '"' + file.name.replaceAll('"','""') + '"'
   })
   const outputs = parseOutputs(['filename', ...names].join('\n'))
-  if (!measure) return outputs
-  const indices = outputs.map((_,i)=>i).filter(i=>!skip?.(outputs[i]))
-  const lengths = await readDurations(indices.map(i=>files[i]), {signal, onProgress})
-  indices.forEach((i,j)=>{outputs[i].duration = lengths[j]})
-  return outputs
+  if (!measure) {
+    if (existing && files.some(f=>existing(f.name))) {
+      throw Error('Some videos share existing names. Enable local file checks above to compare them, or choose only new filenames.')
+    }
+    return outputs
+  }
+  const evidence = await checkClips(files,{signal,onProgress,existing})
+  return outputs.map((row,i)=>({...row,...evidence[i]}))
 }
 
 export function setupInputs(openReport, unsaved) {
@@ -64,7 +68,7 @@ export function setupInputs(openReport, unsaved) {
     $('import').querySelector('[data-clear]').hidden = !any && !stale.size && !busy
     $('progress').textContent = restoring ? 'Opening project…' : busy ? progress || 'Reading your list…' : stale.size ? 'Correct the highlighted input to continue.'
       : complete ? lists.plan.length + ' planned · ' + lists.outputs.length + ' output files. Review your matches next.'
-      : 'Add both lists to start. Clip duration checks are optional.'
+      : 'Add both lists to start. Videos use filenames only unless you enable local checks.'
     for (const card of cards) {
       const key = card.dataset.source
       const config = kinds[key], rows = lists[key]
@@ -98,6 +102,7 @@ export function setupInputs(openReport, unsaved) {
     $('measure').checked = false
     $('project-error').hidden = true
     lists.added = null
+    lists.replaced = null
     for (const key of Object.keys(kinds)) {
       lists[key] = null
       ticket[key]++
@@ -144,15 +149,16 @@ export function setupInputs(openReport, unsaved) {
       }
     }
   }
-  function accept(key, parsed, pasted=false) {
+  function accept(key, parsed, pasted=false, table=false) {
     const config = kinds[key]
+    if (key==='outputs' && lists.outputs) parsed = keepChecks(lists.outputs,parsed,{videos:!table && !pasted})
     const encoded = config.write(parsed)
     if (!sizeOK(encoded, MAX_BYTES)) throw Error('Split this batch so the reviewed CSV also fits within 2 MiB.')
     if (!lists[key] || encoded !== config.write(lists[key])) {
       if (unsaved.has(key) && !confirm('Replace your unexported edits to '+config.title+'? Cancel to keep the current list.')) return false
       if (!pasted && key==='outputs' && !unsaved.has(key) && lists.outputs?.some(f=>f.selected) &&
           !confirm('Replace the list, including your picks? To keep them, cancel and use Add renders on the report.')) return false
-      if (key==='outputs') lists.added = null
+      if (key==='outputs') lists.added = lists.replaced = null
       if (pasted) unsaved.add(key)
       else unsaved.delete(key)
     }
@@ -180,12 +186,12 @@ export function setupInputs(openReport, unsaved) {
         measure:$('measure').checked,
         signal:probe?.signal,
         onProgress:(done,total)=>{
-          progress = 'Reading durations · '+done+' of '+total
+          progress = 'Checking local files · '+done+' of '+total
           $('progress').textContent = progress
         }
       })
       if (current !== ticket[key]) return
-      if (!accept(key, parsed)) stale.delete(key)
+      if (!accept(key, parsed,false,isList(files))) stale.delete(key)
       else if (key==='outputs' && !isList(files)) clips = files
     } catch (e) {
       if (current !== ticket[key]) return

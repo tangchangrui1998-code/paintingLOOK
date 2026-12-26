@@ -1,10 +1,10 @@
 import {join} from 'node:path'
 import {createFiles,withScratch} from '../lib/fixtures.mjs'
 import {openPage,heapSample,download} from '../lib/browser.mjs'
-import {addedRenders,compare,plan,reviewFixture,shot} from './reel-review.mjs'
+import {addedRenders,compare,mediaExpectations,plan,reviewFixture,shot,verifyMedia} from './reel-review.mjs'
 
 export {plan}
-export const name = 'ReelPreflight 0.2'
+export const name = 'ReelPreflight 0.2.1'
 const input = key=>'[data-source="'+key+'"] input[type=file]'
 const csv = text=>({name:'bench.csv',mimeType:'text/csv',buffer:Buffer.from(text)})
 const elapsed = start=>Math.round(performance.now()-start)
@@ -16,12 +16,14 @@ const readOutputs = async page=>{
   return file.buffer.toString('utf8')
 }
 
-async function probes(page,run,expected,fail) {
+async function probes(page,run,expected,reads,fail) {
   const stats = await page.evaluate(()=>window.mediaBenchStats())
   run.peakProbes = Math.max(run.peakProbes??0,stats.peak)
   if (stats.active) fail('文件检查完成后仍有未释放的 Blob URL。')
   if (stats.peak>4) fail('视频检查的并发数超过本版本设定的 4。')
-  if (stats.probes!==expected) fail('实际读取的非空视频数量与清单不符。')
+  if (stats.checked!==reads) fail('实际读取文件内容的数量与清单不符。')
+  if (stats.probes!==expected) fail('实际送入播放器的文件数量与清单不符。')
+  return stats
 }
 
 export async function check({browser,profile,entries,run,port}) {
@@ -42,6 +44,9 @@ export async function check({browser,profile,entries,run,port}) {
       run.stage = '准备素材'
       const files = await createFiles(join(dir,'batch'),entries,profile.assets,{temporary:true})
       const reruns = await createFiles(join(dir,'extra'),extra,profile.assets,{temporary:true})
+      const expected = await mediaExpectations(entries,files)
+      const more = await mediaExpectations(extra,reruns)
+      run.incomplete = [...expected.values()].filter(v=>v.issue).length
       run.stage = '载入核对页'
       page = await openPage(browser,url,fail)
       await page.setInputFiles(input('plan'),csv(planText))
@@ -53,7 +58,9 @@ export async function check({browser,profile,entries,run,port}) {
       await waitForFiles(page)
       run.importMs = elapsed(start)
       run.heapMiB = await heapSample(page)
-      await probes(page,run,entries.length-entries.filter(e=>e.kind==='empty').length,fail)
+      const rawStats = await probes(page,run,entries.length-run.incomplete,entries.length,fail)
+      run.checkedFiles = rawStats.checked
+      run.playerProbes = rawStats.probes
 
       run.stage = '核对交付报告'
       start = performance.now()
@@ -70,7 +77,9 @@ export async function check({browser,profile,entries,run,port}) {
         if (total!==affected) fail('时长异常筛选命中的镜头数不符。')
         await page.click('#reset-filter')
       } else if (await page.isVisible('#flags')) fail('无异常批次出现时长提醒。')
-      const raw = compare(await readOutputs(page),entries)
+      const rawCSV = await readOutputs(page)
+      verifyMedia(rawCSV,expected,fail)
+      const raw = compare(rawCSV,entries)
       run.matched = raw.matched
       run.unexpected = raw.unexpected
       raw.failures.forEach(fail)
@@ -93,7 +102,9 @@ export async function check({browser,profile,entries,run,port}) {
       await page.locator('#report').waitFor()
       run.restoreMs = elapsed(start)
       await checkReady(page)
-      const restored = compare(await readOutputs(page),entries,picks)
+      const savedCSV = await readOutputs(page)
+      verifyMedia(savedCSV,expected,fail)
+      const restored = compare(savedCSV,entries,picks)
       restored.failures.forEach(fail)
       run.expectedPicks = picks.size
       if (restored.keptPicks!==picks.size) fail('从项目恢复时发生选片丢失。')
@@ -119,14 +130,18 @@ export async function check({browser,profile,entries,run,port}) {
       await page.click('#merge-renders',{timeout:60000})
       await page.locator('#append').waitFor({state:'hidden'})
       run.appendMs = elapsed(start)
-      await probes(page,run,extra.length,fail)
+      const addedStats = await probes(page,run,extra.length,entries.length+extra.length,fail)
+      run.recheckedFiles = addedStats.checked
+      run.newProbes = addedStats.probes
       await checkReady(page)
       if (extra.length) {
         await page.click('#changes')
         const changed = await page.locator('button.row .id').allTextContents()
         if (changed.join()!==extra.map(shot).join()) fail('新增镜头筛选不符。')
       }
-      const final = compare(await readOutputs(page),entries,picks,extra)
+      const finalCSV = await readOutputs(page)
+      verifyMedia(finalCSV,new Map([...expected,...more]),fail)
+      const final = compare(finalCSV,entries,picks,extra)
       run.keptPicks = final.keptPicks
       run.newFiles = final.newFiles
       final.failures.forEach(fail)

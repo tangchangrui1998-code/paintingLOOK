@@ -1,4 +1,4 @@
-import {decisions, reconcile, reportCSV, durationIssue} from '../checks.js'
+import {decisions, reconcile, reportCSV, durationIssue, durationWarnings} from '../checks.js'
 import {planCSV, outputsCSV} from '../csv.js'
 import {setupInputs} from './import.js'
 import {reviewRow} from './review.js'
@@ -32,7 +32,10 @@ const clear = setupInputs((data, sample, restored)=>{
   $('report').querySelector('[data-clear]').textContent = sample ? 'Start my own batch' : 'New batch'
   tour.start(sample && !restored)
   $('batch').textContent = sample ? 'Night Shift · Sample' : 'Batch checker'
-  $('feedback').textContent = 'Select a row to review a take, edit its notes or correct a match.'
+  $('feedback').textContent = restored && !sample
+    ? 'Opened a snapshot. '+lists.outputs.filter(f=>f.fingerprint).length+' of '+lists.outputs.length+
+      ' files have saved fingerprints. Use Add renders with local checks to compare your videos again.'
+    : 'Select a row to review a take, edit its notes or correct a match.'
   $('shot-options').replaceChildren(...lists.plan.map(shot=>new Option(shot.id,shot.id)))
   $('query').value = ''
   $('status').value = ''
@@ -47,17 +50,19 @@ function update() {
   rows = reconcile(lists.plan,lists.outputs)
   for (const row of rows) {
     row.added = row.files.filter(f=>lists.added?.has(f.filename)).length
-    row.flags = row.files.filter(f=>durationIssue(row.plan,f)).length
+    row.flags = durationWarnings(row)
   }
   const changed = rows.filter(row=>row.added).length
-  const flagged = rows.filter(row=>row.flags).length
+  const flagged = rows.filter(row=>row.flags.length).length
   if ((group==='changes' && !changed) || (group==='flags' && !flagged)) group='all'
   $('updates').hidden = !changed && !flagged
   $('changes').hidden = !changed
   $('flags').hidden = !flagged
-  $('changes').textContent = 'New takes · '+changed+' '+(changed===1?'row':'rows')
+  const replaced = lists.replaced?.size || 0
+  $('changes').textContent = (replaced ? 'Updated takes' : 'New takes')+' · '+changed+' '+(changed===1?'row':'rows')
   $('flags').textContent = 'Check length · '+flagged+' '+(flagged===1?'row':'rows')
-  $('update-note').textContent = changed ? 'Last import added '+lists.added.size+' '+(lists.added.size===1?'file':'files')+'.' : 'Some clips need a duration check.'
+  $('update-note').textContent = replaced ? 'Last import · '+(lists.added.size-replaced)+' new · '+replaced+' replaced.'
+    : changed ? 'Last import added '+lists.added.size+' '+(lists.added.size===1?'file':'files')+'.' : 'Some clips need a duration check.'
   const ready = rows.filter(r=>r.decision==='ready').length
   $('description').textContent = ready+' of '+lists.plan.length+' shots ready for delivery · '+lists.outputs.length+' output files'
   for (const button of filters) {
@@ -80,7 +85,7 @@ function render() {
   const search = normalize($('query').value.trim())
   for (const button of filters) button.setAttribute('aria-pressed',String(button.dataset.group===group))
   for (const id of ['changes','flags']) $(id).setAttribute('aria-pressed',String(group===id))
-  const matches = r=>group==='changes' ? r.added : group==='flags' ? r.flags : group==='all'||bucket(r)===group
+  const matches = r=>group==='changes' ? r.added : group==='flags' ? r.flags.length : group==='all'||bucket(r)===group
   const visible = rows.filter(r=> matches(r) && (!status || r.decision===status)
     && (!search || normalize(r.id).includes(search) || r.files.some(f=>normalize(f.filename).includes(search))))
   $('reset-filter').disabled = !search && !status && group==='all'
@@ -94,11 +99,10 @@ function render() {
     const badge = el('span',decisions[row.decision],'badge')
     const info = el('span',null,'detail')
     const main = row.chosen || (row.files.length===1 && row.files[0])
-    const file = main ? main.filename : row.files.length ? row.files.length+' matching files' : 'No matching file'
-    const headline = el('b',file)
+    const filename = main ? main.filename : row.files.length ? row.files.length+' matching files' : 'No matching file'
+    const headline = el('b',filename)
     if (main?.selected) headline.append(el('span','Picked','pick'))
-    if (row.added) headline.append(el('span','+'+row.added+' new','new'))
-    if (row.flags) headline.append(el('span','Check length','warning'))
+    if (row.added) headline.append(el('span',row.files.some(f=>lists.replaced?.has(f.filename)) ? 'Updated' : '+'+row.added+' new','new'))
     info.append(headline)
     if (row.decision==='ready') {
       const facts = [main.selected ? 'Approved final' : 'Only qualifying final']
@@ -114,19 +118,34 @@ function render() {
     const chevron = el('span','›','chevron')
     chevron.setAttribute('aria-hidden','true')
     button.append(el('b',row.id,'id'),badge,info,chevron)
-    const focusFile = group==='changes' ? row.files.find(f=>lists.added?.has(f.filename))
-      : group==='flags' ? row.files.find(f=>durationIssue(row.plan,f)) : null
-    button.onclick = ()=>reviewRow(row,rows,lists,saved=>{
+    const focusFile = group==='changes' ? row.files.find(f=>lists.replaced?.has(f.filename)) || row.files.find(f=>lists.added?.has(f.filename))
+      : group==='flags' ? row.flags[0].file : null
+    if (focusFile) button.setAttribute('aria-description','Review '+focusFile.filename)
+    const review = file=>reviewRow(row,rows,lists,saved=>{
       unsaved.add('outputs')
       update()
       const changed = rows.find(r=>r.files.includes(saved))
       $('feedback').textContent = 'Review updated · '+changed.id+' · '+decisions[changed.decision]+'. Save project to keep your edits.'
       const index = visible.indexOf(row)
-      const buttons = list.querySelectorAll('button')
+      const buttons = list.querySelectorAll('button.row')
       const target = buttons[Math.min(index-offset,buttons.length-1)] || $('reset-filter')
       target.focus({preventScroll:true})
-    },focusFile)
+    },file)
+    button.onclick = ()=>review(focusFile)
     list.append(button)
+    if (row.flags.length) {
+      const actions = el('div',null,'length-actions')
+      const shortcuts = el('div')
+      for (const {label,file} of row.flags) {
+        const shortcut = el('button',label,'warning')
+        shortcut.title = 'Review '+file.filename
+        shortcut.setAttribute('aria-label',label+' · '+row.id+' · '+shortcut.title)
+        shortcut.onclick = ()=>review(file)
+        shortcuts.append(shortcut)
+      }
+      actions.append(shortcuts)
+      list.append(actions)
+    }
   }
   if (!visible.length) list.append(el('p','No rows match this view. Clear the filters or try a different search.','empty'))
   $('prev').disabled = !offset
@@ -148,7 +167,7 @@ $('reset-filter').onclick = ()=>{$('query').value='';select('all')}
 for (const name of ['prev','next']) $(name).onclick = ()=>{
   offset += name==='prev' ? -size : size
   render()
-  $('rows').querySelector('button')?.focus()
+  $('rows').querySelector('button.row')?.focus()
 }
 $('save-project').onclick = ()=>{
   try {
@@ -159,13 +178,15 @@ $('save-project').onclick = ()=>{
   } catch (err) { $('feedback').textContent = err.message }
 }
 function addRenders(previewSample=false) {
-  appendRenders(lists,isSample,({outputs,added,skipped})=>{
-    if (!added.size) {
-      $('feedback').textContent = 'No new filenames. Kept all existing reviews and picks.'
+  appendRenders(lists,isSample,({outputs,added,skipped,replaced,namesOnly})=>{
+    if (!added.size && !replaced.length) {
+      $('feedback').textContent = namesOnly ? 'No new filenames. Lists cannot verify video contents.'
+        : 'No new filenames. Kept all existing reviews and picks.'
       return
     }
     lists.outputs = outputs
-    lists.added = added
+    lists.replaced = new Set(replaced.map(r=>r.next.filename))
+    lists.added = new Set([...added,...lists.replaced])
     unsaved.add('outputs')
     $('query').value = $('status').value = ''
     group = 'all'
@@ -173,7 +194,9 @@ function addRenders(previewSample=false) {
     update()
     if (!isSample) note('renders_added')
     else if ($('tour').dataset.step==='3') note('sample_kept')
-    $('feedback').textContent = (skipped ? skipped+' existing filenames skipped. ' : '')+'Previous picks kept. Save project to keep the new takes.'
+    $('feedback').textContent = replaced.length
+      ? 'Previous reviews cleared for '+replaced.length+' replacement'+(replaced.length===1?'':'s')+'. Check Updated takes before delivery.'
+      : (skipped ? skipped+' existing filenames skipped. ' : '')+'Previous picks kept. Save project to keep the new takes.'
     if (previewSample && !$('tour').hidden) $('tour-title').focus()
   },previewSample)
 }

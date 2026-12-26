@@ -4,7 +4,8 @@ export const MAX_ROWS = 5000
 const planFields = ['shot_id', 'min_continuous_seconds', 'sound_required']
 const outputFields = ['filename', 'version', 'review', 'usable_continuous_seconds', 'sound', 'shot_id', 'selected']
 const measuredFields = [...outputFields, 'clip_seconds']
-const headers = new Set([...planFields, ...measuredFields, 'id', 'shot', 'shots', 'shotid', 'shot_ids',
+const checkedFields = [...measuredFields, 'file_fingerprint', 'media_issue', 'review_hold']
+const headers = new Set([...planFields, ...checkedFields, 'id', 'shot', 'shots', 'shotid', 'shot_ids',
   'name', 'file', 'file_name', 'files', 'filenames', 'seconds', 'duration'])
 
 function fail(line, message) {
@@ -145,13 +146,21 @@ function formula(value) {
 }
 
 export function parseOutputs(text) {
-  return table(text, measuredFields, (row, line) => {
+  return table(text, checkedFields, (row, line) => {
     const name = row.filename
     if (name.length > 255 || /[\\/:]/.test(name) || !/^.+\.[a-z0-9]{1,16}$/i.test(name) || formula(name)) {
       fail(line, 'Use a filename with its extension, up to 255 characters. Remove paths and leading =, +, - or @.')
     }
-    return {
+    if (row.file_fingerprint && !/^(sha256|blocks8)-[a-f0-9]{64}$/.test(row.file_fingerprint)) {
+      fail(line,'Use an exported file_fingerprint or leave it blank.')
+    }
+    const mediaIssue = choice(row.media_issue,'media_issue',['truncated'],'',line)
+    const hold = choice(row.review_hold,'review_hold',['changed','unverified','candidate'],'',line)
+    const file = {
       filename: name,
+      ...(row.file_fingerprint ? {fingerprint:row.file_fingerprint} : {}),
+      ...(mediaIssue ? {mediaIssue} : {}),
+      ...(hold ? {hold} : {}),
       // Blank = no check. An unsuccessful probe must survive a save and reload.
       ...(row.clip_seconds ? {duration: row.clip_seconds === 'unavailable' ? null
         : duration(row.clip_seconds, 'clip_seconds', line)} : {}),
@@ -162,6 +171,11 @@ export function parseOutputs(text) {
       sound: yesNo(row.sound, 'sound', line),
       selected: yesNo(row.selected, 'selected', line) ?? false
     }
+    if (mediaIssue && file.duration!==null) fail(line,'Incomplete clips require unavailable in clip_seconds.')
+    if ((hold || mediaIssue) && (file.selected || file.review==='approved')) {
+      fail(line,'Clear the pick and approval for a blocked file.')
+    }
+    return file
   })
 }
 
@@ -182,9 +196,11 @@ export function planCSV(plan) {
 }
 
 export function outputsCSV(outputs) {
-  const measured = outputs.some(row=>row.duration !== undefined)
-  return toCSV([measured ? measuredFields : outputFields, ...outputs.map(row => [
+  const checked = outputs.some(row=>row.fingerprint || row.mediaIssue || row.hold)
+  const measured = checked || outputs.some(row=>row.duration !== undefined)
+  return toCSV([checked ? checkedFields : measured ? measuredFields : outputFields, ...outputs.map(row => [
     row.filename, row.version, row.review, row.seconds, flag(row.sound), row.shot, flag(row.selected),
-    ...(measured ? [row.duration === null ? 'unavailable' : row.duration] : [])
+    ...(measured ? [row.duration === null ? 'unavailable' : row.duration] : []),
+    ...(checked ? [row.fingerprint,row.mediaIssue,row.hold] : [])
   ])])
 }

@@ -20,7 +20,7 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
   $('inspect-title').textContent = row.id+' · '+decisions[row.decision]
   $('requirements').textContent = requirements(row.plan)
   $('reason').textContent = row.reason
-  $('action').textContent = row.action
+  $('action').textContent = row.decision==='ready' ? 'Delivery file · '+row.chosen.filename : row.action
   notice(dialog)
   take.replaceChildren()
   $('takes').hidden = !files.length
@@ -30,17 +30,21 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
     if (files.length) $('action').textContent = 'Verify the file first. Only the file shown below will be assigned and saved.'
   }
   for (const [i,f] of files.entries()) {
-    const label = [lists.added?.has(f.filename) ? 'New' : '', f.selected ? 'Picked' : '',
-      durationIssue(row.plan,f) ? 'Check length' : '', f.filename].filter(Boolean).join(' · ')
+    const label = [f.hold ? 'Review again' : lists.replaced?.has(f.filename) ? 'Replaced' : lists.added?.has(f.filename) ? 'New' : '',
+      f.selected ? 'Picked' : '',f.mediaIssue ? 'Incomplete' : durationIssue(row.plan,f) ? 'Check length' : '',
+      f.filename].filter(Boolean).join(' · ')
     take.add(new Option(label, String(i)))
   }
-  take.value = unmatched ? '' : String(Math.max(0, files.indexOf(focusFile || row.chosen || files.find(f=>f.selected))))
+  const held = files.find(f=>f.hold && f.hold!=='candidate') || files.find(f=>f.hold)
+  take.value = unmatched ? '' : String(Math.max(0, files.indexOf(focusFile || row.chosen || files.find(f=>f.selected) || held)))
   const target = file => file.shot ? plans.get(key(file.shot)) : automatic
   function draft() {
-    return {...current, version:$('version').value, review:$('review').value,
+    const value = {...current, version:$('version').value, review:$('review').value,
       seconds:$('seconds').value==='' ? null : $('seconds').valueAsNumber,
       sound:$('sound').value ? $('sound').value==='yes' : null,
       shot:$('assignment').value.trim(), selected:$('preferred').checked}
+    if (value.hold && (value.review==='rejected' || qualified(target(value),{...value,hold:undefined}))) delete value.hold
+    return value
   }
   function describe() {
     if (!current) return
@@ -49,12 +53,13 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
     $('requirements').textContent = assigned+requirements(plan)
     const valid = qualified(plan,data)
     const issue = durationIssue(plan,data)
-    $('clip-length').hidden = data.duration === undefined
-    $('clip-length').textContent = issue || (data.duration == null
+    $('clip-length').hidden = data.duration === undefined && !issue
+    $('clip-length').textContent = data.mediaIssue ? 'Incomplete video · timing unavailable' : issue || (data.duration == null
       ? 'Duration unavailable · manual timing' : 'Clip length · '+data.duration+' s total')
     $('clip-length').classList.toggle('warning',!!issue)
     $('preferred').disabled = !data.selected && !valid
-    $('hint').textContent = !plan ? 'Enter an existing shot ID to match this file.'
+    $('hint').textContent = data.mediaIssue ? 'You can reject this take or leave it pending.'
+      : !plan ? 'Enter an existing shot ID to match this file.'
       : data.selected && !valid ? 'Clear the selection or confirm a qualifying final.'
       : valid ? 'Selecting a take replaces any earlier choice for this shot.'
       : 'Only an approved final that meets the plan can be selected.'
@@ -63,10 +68,17 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
     notice(dialog)
     choseTake = false
     current = take.value==='' ? null : files[Number(take.value)]
+    if (row.decision==='ready') {
+      $('reason').textContent = current===row.chosen ? row.reason : 'Reviewing another take.'
+    }
     // Native selects can truncate the differentiating suffix on small screens.
     $('take-name').textContent = current?.filename || ''
-    $('take-name').hidden = !current || current.filename.length<=16
+    $('take-name').hidden = !current || take.selectedOptions[0].text.length<=16
     $('notes').hidden = !current
+    $('replacement-note').hidden = !current?.hold
+    $('replacement-note').textContent = !current?.hold ? '' : current.hold==='candidate'
+      ? 'This take was replaced. Review the new version before picking it.'
+      : (current.hold==='changed' ? 'File contents changed.' : 'Previous contents could not be verified.')+' Review this file again or pick another take.'
     $('clip-length').hidden = !current
     $('save').disabled = !current
     if (!current) {
@@ -79,6 +91,7 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
       ? reconcile(lists.plan,[{...current,shot:''}]).find(r=>r.files.length)?.plan
       : row.plan
     const file = drafts.get(current) || current
+    $('review').querySelector('option[value=approved]').disabled = !!current.mediaIssue
     $('version').value = file.version
     $('review').value = file.review
     $('seconds').value = file.seconds ?? ''
@@ -94,6 +107,14 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
     const value = draft()
     const plan = target(value)
     const original = drafts.get(current) || current
+    if (value.mediaIssue && (value.review==='approved' || value.selected)) {
+      notice(dialog,'Incomplete videos cannot be approved or picked. Add a complete render first.')
+      return false
+    }
+    if (value.hold && value.review==='approved') {
+      notice(dialog,'Review the replacement against the shot requirements before approving it.')
+      return false
+    }
     if (!$('seconds').validity.valid) {
       notice(dialog,'Enter 0 to 86,400 seconds with up to three decimal places.')
       return false
@@ -172,6 +193,7 @@ export function reviewRow(row, rows, lists, commit, focusFile) {
     take.replaceChildren()
     $('take-name').textContent = ''
     $('clip-length').textContent = ''
+    $('replacement-note').textContent = ''
     $('requirements').textContent = ''
     $('reason').textContent = ''
     $('action').textContent = ''

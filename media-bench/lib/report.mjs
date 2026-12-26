@@ -86,6 +86,11 @@ export function renderReport(data) {
     ['结果',result],['注入异常',r=>number(r.invalid)],['时长符合预期',r=>number(r.matched)],
     ['时长不符',r=>number(r.unexpected)],['保留选片',r=>number(r.keptPicks)+' / '+number(r.expectedPicks)],['新增文件',r=>number(r.newFiles)]
   ])
+  const media = runs.some(r=>r.checkedFiles!==undefined) ? table(runs,'文件核验',[
+    ['读取指纹',r=>number(r.checkedFiles)],['缺数据样本',r=>number(r.incomplete)],
+    ['读取片长',r=>number(r.playerProbes)],['追加时复查',r=>number(r.recheckedFiles)],
+    ['追加时读取片长',r=>number(r.newProbes)]
+  ]) : ''
   const issues = failures.map(r=>{
     const errors = r.errors?.length ? r.errors : ['未取得完整结果，请检查运行日志。']
     return `<details><summary>${number(r.count)} 个文件 · 查看失败原因</summary>
@@ -110,6 +115,8 @@ ${issues}
 ${checks}
 <p>符合预期包括正确读取片长和正确报告无法读取。选片列为保留数 / 预设数，使用模拟审阅记录验证恢复和追加。画质、声音与可用片段仍需人工核实。</p>
 ${runs.some(r=>r.passed && r.overflowBlocked) ? '<p>满 5,000 个文件后，重复导入未增加条目。追加第 5,001 个文件被拒绝，原有记录核对通过。</p>' : ''}</section>
+${media ? '<section><div class="title"><h2>文件核验</h2><p>首轮导入与追加 · 按文件计数</p></div>'+media+
+  '<p>空文件和可以确认缺数据的文件头应在播放器读取片长前被拦截。逐项对照导出指纹和异常状态。重复添加时重新读取素材比对指纹，只有新增文件需要重新测量片长。</p></section>' : ''}
 <section><div class="title"><h2>各阶段耗时</h2><p>每组运行一次 · 耗时单位为毫秒（ms）</p></div>
 ${timings}
 <p>横条按本次最长导入时间缩放。JS 堆在导入后取样一次。并发峰值表示同时有效的本地视频 Blob 链接数量。横线表示未取得数据。</p></section>

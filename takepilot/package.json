@@ -1,10 +1,12 @@
 {
   "name": "reelpreflight",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node app/local.js",
     "test": "node --test tests/*.test.js",
+    "test:kinetic": "node tests/kinetic.cjs",
     "test:browser": "node tests/import-browser.cjs && node tests/checker.cjs && node tests/reruns.cjs && node tests/tour.cjs && node tests/browser.cjs && node tests/feedback.cjs",
     "test:offline": "CHECKER_HTML=../output/ReelPreflight.html node tests/checker.cjs && CHECKER_HTML=../output/ReelPreflight.html node tests/reruns.cjs && CHECKER_HTML=../output/ReelPreflight.html node tests/tour.cjs",
     "test:launch": "node tests/launch.cjs",

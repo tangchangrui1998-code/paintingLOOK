@@ -38,7 +38,15 @@ export async function openPage(browser, url, fail) {
     await page.addInitScript(()=>{
       const create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL)
       const open = new Set()
-      let peak = 0, probes = 0
+      let peak = 0, probes = 0, checked = 0
+      const sliced = new WeakSet(), slice = File.prototype.slice
+      File.prototype.slice = function(...args) {
+        if (!sliced.has(this)) {
+          sliced.add(this)
+          checked++
+        }
+        return slice.apply(this,args)
+      }
       URL.createObjectURL = blob=>{
         const uri = create(blob)
         if (blob instanceof File) {
@@ -49,7 +57,7 @@ export async function openPage(browser, url, fail) {
         return uri
       }
       URL.revokeObjectURL = uri=>{ open.delete(uri); return revoke(uri) }
-      window.mediaBenchStats = ()=>({active:open.size,peak,probes})
+      window.mediaBenchStats = ()=>({active:open.size,peak,probes,checked})
     })
     const response = await page.goto(url.href,{waitUntil:'networkidle'})
     if (!response?.ok() || page.url()!==url.href) throw Error('无法打开目标页面。')

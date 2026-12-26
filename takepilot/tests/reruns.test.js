@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {MAX_ROWS, parseOutputs, parseCsv, parsePlan} from '../public/csv.js'
-import {reconcile, reportCSV} from '../public/checks.js'
+import {durationWarnings, reconcile, reportCSV} from '../public/checks.js'
 import {prepareRerun} from '../public/check/reruns.js'
 
 test('append preserves manual assignments, reviews, picks and absent files, even for a conflicting input CSV', ()=>{
@@ -45,4 +45,49 @@ test('total clip length can rule out a take but cannot certify usable seconds or
   const [columns,report] = parseCsv(reportCSV([row({seconds:4,duration:8})]))
   assert.equal(report[columns.indexOf('clip_seconds')],'8')
   assert.equal(report[columns.indexOf('usable_continuous_seconds')],'4')
+})
+
+test('S02 warnings point to the short take regardless of file order or an explicit pick', ()=>{
+  const plan = parsePlan('shot_id,min_continuous_seconds\nS02,4')
+  const [short,good] = parseOutputs(['filename,version,review,usable_continuous_seconds,clip_seconds',
+    'S02_rings_short.mp4,final,approved,2.5,2.5','S02_rings.mp4,final,approved,4,4'].join('\n'))
+  for (const pick of [good, {...good,selected:true}]) {
+    for (const files of [[short,pick],[pick,short]]) {
+      const [row] = reconcile(plan,files)
+      assert.equal(row.decision,'ready')
+      assert.equal(row.chosen,pick)
+      const before = reportCSV([row])
+      assert.deepEqual(durationWarnings(row),[{label:'1 other take is short',file:short}])
+      assert.equal(reportCSV([row]),before)
+    }
+  }
+})
+
+test('warnings group by actual problem and never count unchecked or manually verified clips', ()=>{
+  const plan = parsePlan('shot_id,min_continuous_seconds\nS02,4')
+  const files = parseOutputs(['filename,version,review,usable_continuous_seconds,clip_seconds',
+    'S02_good.mp4,final,approved,4,4','S02_over.mp4,final,approved,4.001,4',
+    'S02_short.mp4,final,approved,3,3','S02_unreadable.mov,,,,unavailable',
+    'S02_both.mp4,final,approved,4,3.999','S02_unchecked.mp4,,,,','S02_manual.mov,,,4,unavailable'].join('\n'))
+  const [row] = reconcile(plan,files)
+  assert.equal(row.chosen,files[0])
+  assert.deepEqual(durationWarnings(row),[
+    {label:'Usable time exceeds clip length for 1 other take',file:files[1]},
+    {label:'2 other takes are short',file:files[2]},
+    {label:'Duration unavailable for 1 other take',file:files[3]},
+  ])
+})
+
+test('a short candidate or an invalid pick must not be described as another take', ()=>{
+  const plan = parsePlan('shot_id,min_continuous_seconds\nS02,4')
+  const [short,good] = parseOutputs(['filename,version,review,usable_continuous_seconds,clip_seconds',
+    'S02_short.mp4,final,approved,2,2','S02_valid.mp4,final,approved,4,4'].join('\n'))
+  const [only] = reconcile(plan,[short])
+  assert.equal(only.decision,'too_short')
+  assert.deepEqual(durationWarnings(only),[{label:'1 take is short',file:short}])
+  const badPick = {...short,selected:true}
+  const [conflict] = reconcile(plan,[good,badPick])
+  assert.equal(conflict.decision,'pending_review')
+  assert.equal(conflict.chosen,null)
+  assert.deepEqual(durationWarnings(conflict),[{label:'1 take is short',file:badPick}])
 })
