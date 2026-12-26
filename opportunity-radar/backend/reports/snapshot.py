@@ -6,6 +6,8 @@ import re
 
 from ..common import ROOT, TZ, check_url, stamp, write
 from ..collectors import feeds, scout
+from ..collectors.forums import FORUMS
+from ..store.evidence import valid_forum_origin
 from . import intel, outreach, research_library
 import validation
 
@@ -75,7 +77,7 @@ def _report_data(db, now, root, ledger):
     sources = feeds.receipts(db)
     leads = [dict(r) for r in db.execute("""
         SELECT * FROM leads WHERE published>=? AND published<=? ORDER BY published DESC""",
-        (stamp(now-timedelta(days=90)), stamp(now)))]
+        (stamp(now-timedelta(days=90)), stamp(now))) if valid_forum_origin(r["source"], r["url"])]
     # Keep evidence from the web separate from unreviewed API matches.
     data = {"reviews": reviews, "sources": sources, "leads": leads,
             "generated": now.astimezone(TZ).strftime("%Y-%m-%d %H:%M")}
@@ -151,10 +153,11 @@ def render(db, now, root=ROOT, *, finalize=False, ledger=None, discovery=None):
     # Only a completed daily review can replace the last uploadable snapshot.
     # In particular, the preliminary collect and manual pulls cannot publish it.
     if finalize and reviews and reviews[0]['date'] == data['today']:
-        mirror = dict(data, mirror=True, sources=[
+        # Opting into a local community feed does not publish its raw posts or receipts.
+        mirror = dict(data, mirror=True, leads=[r for r in leads if r["source"] not in FORUMS], sources=[
             dict({k:v for k,v in r.items() if k not in ("domain", "last_success")},
                  detail=r["detail"] if r["ok"] else "采集失败，详情请在本机查看")
-            for r in sources])
+            for r in sources if r["source"] not in FORUMS])
         body = json.dumps(mirror, ensure_ascii=False).replace("<", "\\u003c")
         page = template.replace("__DATA__", body)
         page = page.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">'

@@ -19,6 +19,6 @@ export function setDomains(counts?: Record<string,number>, focus?: string) {
   initialized = true
   if (!domainNames.value.includes(domain.value)) domain.value = 'all'
 }
-export function inScope(value?: string) {
-  return domain.value === 'all' || (value || '未分类') === domain.value
+export function inScope(value?: string, scope = domain.value) {
+  return scope === 'all' || (value || '未分类') === scope
 }

@@ -61,6 +61,7 @@ function reset() {
         <dt>用户反馈</dt><dd :class="{muted: !product.complaint}">{{product.complaint || '尚未收集'}}</dd>
       </dl>
       <div class="mk-links">
+        <a class="text-btn" :href="'#compare?product='+encodeURIComponent(product.name)">对照竞品<Glyph name="right"/></a>
         <SourceLink :url="product.url">{{product.recorded}} · 产品来源</SourceLink>
         <SourceLink v-if="product.review" :url="product.review">反馈原文</SourceLink>
       </div>

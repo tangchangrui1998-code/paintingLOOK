@@ -1,10 +1,12 @@
 import { validBook, type DraftBook } from './engagement/postDrafts'
 import { validate as validFollow } from './engagement/follow'
 import { validExperiment, validLinks } from './discovery/checkLinks'
+import { validMonitors } from './monitor/schema'
 
 export const labels = {
   experiments:'实验记录', opportunities:'机会关联', ideas:'机会笔记', interviews:'匿名访谈',
   outreach:'交流进度', posts:'发帖草稿', replies:'回复草稿', followup:'匿名跟进',
+  monitors:'需求监测',
 }
 export type BookKey = keyof typeof labels
 export type Books = Partial<Record<BookKey, unknown>>
@@ -35,6 +37,7 @@ export function validData(key: BookKey, value: unknown): boolean {
     case 'posts': return validBook(value as DraftBook)
     case 'replies': return object(value) && Object.values(value).every(v=>typeof v==='string')
     case 'followup': return Array.isArray(value) && value.every(validFollow) && unique(value)
+    case 'monitors': return validMonitors(value)
   }
 }
 

@@ -1,7 +1,7 @@
 """Defaults shared by the local workbench, scheduled jobs and CLI."""
 import json
 
-from .collectors import feeds
+from .collectors import feeds, forums
 from .collectors.domain_queries import COLLECTION_DOMAINS
 from .common import run_lock, write
 
@@ -13,7 +13,14 @@ class InvalidSettings(ValueError):
 
 
 def defaults():
-    return dict(domain="all", days=7, limit=50, sources=list(feeds.SOURCES))
+    return dict(domain="all", days=7, limit=50, sources=feeds.enabled("all"))
+
+
+def options():
+    available = list(feeds.SOURCES)
+    items = [dict(source=name, domain=forum.domain, url=forum.url)
+             for name, forum in forums.FORUMS.items() if name in available]
+    return dict(available=available, **({"forums": items} if items else {}))
 
 
 def validate(data):
@@ -27,6 +34,8 @@ def validate(data):
             or not all(isinstance(s, str) and s in feeds.SOURCES for s in sources)
             or len(set(sources)) != len(sources)):
         raise ValueError("invalid collection range")
+    if not feeds.enabled(data["domain"], sources):
+        raise InvalidSettings("当前领域没有适用的已启用来源，请在采集设置中调整来源或领域。")
     return dict(domain=data["domain"], days=days, limit=limit, sources=[s for s in feeds.SOURCES if s in sources])
 
 

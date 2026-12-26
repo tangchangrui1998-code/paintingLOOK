@@ -3,6 +3,7 @@ import json
 import re
 
 from ..collectors.domain_queries import issue_domain
+from ..collectors.forums import topic_domain
 
 # The first matching topic wins. Prefer curated descriptions, then titles, then excerpts.
 # The translated cue is deliberately narrower than the domain label.
@@ -109,7 +110,7 @@ def automatic(description, title, excerpt, url):
                 and classify("", title, "")[0] == "视频与剪辑"):
             return "视频与剪辑"
         return topic
-    return issue_domain(url) or classify(description, title, excerpt)[0]
+    return issue_domain(url) or topic_domain(url) or classify(description, title, excerpt)[0]
 
 
 def _intro(item, description, cue):

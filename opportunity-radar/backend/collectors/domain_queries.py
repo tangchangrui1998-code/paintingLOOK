@@ -30,13 +30,19 @@ COLLECTION_DOMAINS = ("all", *(sample.domain for sample in SAMPLES))
 _REPOS = {repo.lower(): sample.domain for sample in SAMPLES for repo in sample.repos}
 
 
-def selected(domain):
+def selected(domain, samples=SAMPLES):
     if domain == "all":
-        return SAMPLES
-    for sample in SAMPLES:
+        return samples
+    for sample in samples:
         if sample.domain == domain:
             return (sample,)
     raise ValueError("invalid focus domain")
+
+
+def issue_query(day, repos, term):
+    """Keep the local preview and the single live GitHub query identical."""
+    scope = " ".join("repo:" + repo for repo in repos)
+    return f"is:issue {scope} created:>={day} {term} in:title,body"
 
 
 def focus(root):

@@ -44,6 +44,9 @@ function edit(change: Partial<Review>) {
       <span class="source">{{item.source}}<small>{{item.kind}} · {{item.date}} · 第 {{item.revision}} 版</small></span>
       <div class="references">
         <a v-if="url" class="text-btn" :href="url" target="_blank" rel="noopener noreferrer">查看原文<Glyph name="open"/></a>
+        <a v-if="url && item.kind==='竞品记录'" class="text-btn" :href="'#compare?product='+encodeURIComponent(item.title)">对照竞品</a>
+        <a v-else-if="url && ['需求证据','GitHub 议题','公开讨论'].includes(item.kind)" class="text-btn"
+           :href="'#compare?observation='+item.id+'&version='+encodeURIComponent(item.fingerprint)">查找关联竞品</a>
         <SaveExperiment :url="url && item.url" :title="item.title" :domain="item.domain" :observation="item.id"
           :identity="item.identity" :fingerprint="item.fingerprint" :revision="item.revision"/>
       </div>

@@ -168,7 +168,7 @@ if(data.mirror){
   const a=add($('banner'),'a',' 打开本机看板');a.href='http://127.0.0.1:8769/';return
  }
  const b=$('pull');b.disabled=true;b.textContent='采集中…'
- statusMessage('正在查询 GitHub、Hacker News 和 Product Hunt。通常需要几秒至一分钟，研判由定时任务更新。')
+ statusMessage('正在按本机启用的来源采集公开线索。任务进度可在运行记录中查看。')
  try{
   const r=await fetch('/refresh',{method:'POST',headers:{'X-Radar':'collect'}}),res=await r.json()
   if(!r.ok)throw Error(res.error||'刷新被拒绝')

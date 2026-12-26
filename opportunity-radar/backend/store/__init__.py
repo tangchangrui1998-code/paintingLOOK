@@ -11,6 +11,7 @@ import re
 import sqlite3
 
 from ..ai.policy import AnalysisError, public_fields
+from ..collectors.forums import canonical_topic
 from ..common import UTC, stamp
 from . import categories, evidence
 
@@ -164,12 +165,13 @@ def _review_rows(db, summaries):
 def domains_by_url(db, *, root=None):
     """Shared evidence URLs prefer manual, then classified, then newer entries."""
     assignments = _assignments(db, categories.descriptions(root))
-    return dict(db.execute(f"""
+    rows = db.execute(f"""
         SELECT e.url, domain FROM ({assignments}) a
         JOIN observations o ON o.id=a.id
         JOIN observation_evidence e ON e.item_id=o.id AND e.revision=o.revision
         ORDER BY domain_source='manual', domain<>'未分类', e.date, o.id
-    """))
+    """)
+    return {canonical_topic(url) or url: domain for url, domain in rows}
 
 
 def domain_counts(db, *, root=None):
@@ -244,6 +246,21 @@ def history(db, item_id):
     return dict(id=item_id, evidence=evidence_rows, analyses=analyses, reviews=reviews)
 
 
+# Rank the filtered set before LIMIT/OFFSET, so crossing a page boundary does
+# not reset the rotation. Within each Beijing day give issues and discussion
+# two turns per round. A GitHub issue and a repository have the same source
+# but very different value as evidence, hence the partition by kind.
+_DAILY_ORDER = """
+    date DESC,
+    row_number() OVER (PARTITION BY date, kind ORDER BY id DESC)
+        * CASE WHEN kind IN ('GitHub 议题','公开讨论') THEN 1 ELSE 2 END,
+    CASE kind WHEN 'GitHub 议题' THEN 1 WHEN '公开讨论' THEN 2
+              WHEN '需求证据' THEN 3 WHEN '产品发布' THEN 4
+              WHEN '开源仓库' THEN 6 ELSE 5 END,
+    id DESC
+"""
+
+
 def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
                *, unreviewed_by=None, domain="all", root=None):
     if stage not in ("all", *STAGES) or ai not in ("all", *AI_STATES):
@@ -284,7 +301,7 @@ def list_items(db, stage="all", source="all", q="", ai="all", page=1, size=30,
     stages = _stats(r[1:] for r in groups if domain == "all" or r["domain"] == domain)
     total = db.execute("SELECT count(*)" + review_rows + where, values).fetchone()[0]
     rows = db.execute("SELECT *" + review_rows + where +
-                      " ORDER BY date DESC,id DESC LIMIT ? OFFSET ?", (*values, size, (page - 1) * size))
+                      f" ORDER BY {_DAILY_ORDER} LIMIT ? OFFSET ?", (*values, size, (page - 1) * size))
     sources = db.execute("SELECT DISTINCT source FROM observation_current ORDER BY source")
     return {"total": total, "domains": list(categories.DOMAINS), "domain_counts": totals, "stage_counts": stages,
             "items": [_describe(r, summaries) for r in rows],
@@ -324,10 +341,15 @@ def claim_candidates(db, limit, *, domain="all", root=None):
     if domain != "all":
         rows = _review_rows(db, categories.descriptions(root))
         clause, args = " AND domain=?", (domain,)
+    # Defer repository samples beyond a fifth of the batch until all other
+    # pending evidence, including earlier days, has had a chance. Keeping the
+    # overflow in the same query fills spare slots even in a repo-only domain.
     pending = db.execute(f"""
         SELECT *{rows} WHERE ai_status='pending'{clause}
-        ORDER BY date DESC,id DESC LIMIT ?
-    """, (*args, limit)).fetchall()
+        ORDER BY (kind='开源仓库' AND row_number() OVER
+                  (PARTITION BY kind ORDER BY date DESC,id DESC) > ?),
+                 {_DAILY_ORDER} LIMIT ?
+    """, (*args, limit // 5, limit)).fetchall()
     retry_slots = max(int(limit > 1), limit - len(pending))
     retries = db.execute(f"""
         SELECT *{rows} WHERE ai_status='failed' AND analyzed_at<=?{clause}

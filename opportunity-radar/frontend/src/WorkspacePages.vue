@@ -16,6 +16,7 @@ import Followup from './engagement/Followup.vue'
 import Replies from './engagement/Replies.vue'
 import Posts from './engagement/Posts.vue'
 import type { ReplyInbox } from './engagement/inbox'
+import Comparison from './comparison/Comparison.vue'
 
 const props = defineProps<{tab: string; params: URLSearchParams; revision: number; day?: string; inbox:ReplyInbox}>()
 const data = shallowRef<WorkspaceData>()
@@ -25,6 +26,7 @@ const noProject = computed(() => props.tab === 'validation' && !isProjectScope.v
 const view = computed(() => {
   if (noProject.value) return null
   switch (props.tab) {
+    case 'overview': case 'digest': case 'payments': case 'monitor': case 'compare': return null
     case 'settings': case 'review': case 'runs': case 'experiments': case 'followup': case 'replies': case 'posts': case 'repo-cases': return null
     case 'brief': return Daily
     case 'raw': return RawFeed
@@ -97,6 +99,7 @@ onUnmounted(() => { sequence++; window.clearTimeout(noticeTimer) })
   <div v-if="view && !data && loading" class="surface state-panel" role="status">正在读取本机资料…</div>
   <KeepAlive>
     <Experiments v-if="tab==='experiments'" class="discovery" :day="day || 'local'"/>
+    <Comparison v-else-if="tab==='compare'" :params="params" :revision="revision"/>
     <RepoCases v-else-if="tab==='repo-cases'" :params="params"/>
     <Followup v-else-if="tab==='followup'"/>
     <Posts v-else-if="tab==='posts'" :inbox="inbox"/>

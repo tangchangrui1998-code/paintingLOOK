@@ -51,6 +51,7 @@ export interface Observation {
 
 export interface Status {
   focus_domain?: string
+  collect_domains?: string[]
   domain_counts?: Record<string,number>
   today: string
   running: boolean
@@ -101,9 +102,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data
 }
 
-export function post<T>(path: string, body: unknown) {
+export function post<T>(path: string, body: unknown, signal?: AbortSignal) {
   return request<T>(path, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json', 'X-Radar': 'collect' },
     body: JSON.stringify(body),
   })
@@ -114,9 +116,18 @@ export type ModelSettings = Status['ai'] & {
 }
 export type ModelTarget = {provider: 'official' | 'custom'; base_url: string; model: string}
 export type CollectionSettings = {domain: string; days: number; limit: number; sources: string[]}
-export type CollectionState = CollectionSettings & {domains: string[]; available: string[]; invalid?: boolean}
+export type Forum = {source: string; domain: string; url: string}
+export type CollectionState = CollectionSettings & {domains: string[]; available: string[]; invalid?: boolean; forums?: Forum[]}
 
 export const api = {
+  comparison: (domain: string, signal: AbortSignal, observation?: string | null) => {
+    const params = new URLSearchParams({domain})
+    if (observation && /^[1-9]\d{0,18}$/.test(observation)) params.set('observation',observation)
+    return request<import('./comparison/catalog').Catalog>('comparison?' + params, {signal})
+  },
+  overview: (domain: string, days: number, signal: AbortSignal) =>
+    request<import('./overview/types').OverviewData>(
+      'overview?' + new URLSearchParams({domain, days: String(days)}), {signal}),
   modelSettings: () => post<ModelSettings>('settings/model', {action: 'read'}),
   testModel: (target: ModelTarget, key: string) =>
     post<{ticket: string}>('settings/model', {action: 'test', ...target, key}),
@@ -133,14 +144,14 @@ export const api = {
   updateReplies: (change: import('./engagement/inbox').Change) => post<import('./engagement/inbox').Inbox>('replies',change),
   workspace: (domain: string) => request<import('./workspace').WorkspaceData>('workspace?domain=' + encodeURIComponent(domain)),
   status: () => request<Status>('status'),
-  runs: () => request<{items: Run[]}>('runs'),
+  runs: () => request<{items: Run[]; coverage?: import('./components/coverage').Coverage}>('runs'),
   start: (task: TaskRequest) => post<unknown>('run', task),
   observations: (filters: Filters, signal: AbortSignal) => {
     const query = new URLSearchParams()
     for (const [name, value] of Object.entries(filters)) query.set(name, String(value))
     return request<Results>('observations?' + query, {signal})
   },
-  observation: (id: number) => request<Observation>(`observations/${id}`),
+  observation: (id: number, signal?: AbortSignal) => request<Observation>(`observations/${id}`, {signal}),
   classify: ({id, revision, domain_version}: Observation, domain: string) =>
     post<Observation>(`observations/${id}/domain`, {domain, revision, domain_version: domain_version ?? 0}),
   review: (id: number, {stage, note, revision, review_version}: Review) =>

@@ -2,10 +2,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import sys
+from urllib.error import HTTPError
 
 from .sources import PartialFeed, SOURCES, failure_reason
-from . import scout
-from ..common import ROOT, check_url, stamp, write
+from .domain_queries import SAMPLES
+from . import forums, scout
+from ..common import ROOT, UTC, check_url, stamp, write
 
 
 def _record(db, now, source, examined, added, ok, detail, domain):
@@ -33,7 +35,7 @@ def receipts(db, domain="all"):
         SELECT r.*, s.domain, good.started AS last_success
         FROM latest l JOIN runs r ON r.id=l.attempt
         LEFT JOIN run_scopes s ON s.run_id=r.id LEFT JOIN runs good ON good.id=l.success
-        ORDER BY r.source""", (domain, domain, domain))]
+        ORDER BY r.source""", (domain, domain, domain)) if forums.applies(row["source"], domain)]
 
 
 def store(db, source, rows, start, current, detail, *, ok=True, domain="all"):
@@ -54,12 +56,28 @@ def store(db, source, rows, start, current, detail, *, ok=True, domain="all"):
     return len(unique), added
 
 
-def collect(db, now, days, domain="all", *, sources=None):
+def enabled(domain, sources=None):
+    # A missing preference (including old domain-only files) must never opt in.
+    return [name for name in SOURCES if forums.applies(name, domain)
+            and (name not in forums.FORUMS if sources is None else name in sources)]
+
+
+def collect(db, now, days, domain="all", *, sources=None, samples=SAMPLES):
     start = now - timedelta(days=days)
     failures = 0
     with ThreadPoolExecutor(max_workers=3) as pool:
-        tasks = {name: pool.submit(fn, start, domain=domain) for name, fn in SOURCES.items()
-                 if sources is None or name in sources}
+        tasks = {}
+        for name in enabled(domain, sources):
+            if name in forums.FORUMS:
+                detail = forums.cooldown(db, name, now)
+                if detail:
+                    with db:
+                        _record(db, stamp(now), name, 0, 0, False, detail, domain)
+                    failures += 1
+                    print(name, detail, file=sys.stderr)
+                    continue
+            extra = {"samples": samples} if samples != SAMPLES and name in ("GitHub", "Hacker News") else {}
+            tasks[name] = pool.submit(SOURCES[name], start, domain=domain, **extra)
         for name, task in tasks.items():
             try:
                 try:
@@ -75,6 +93,9 @@ def collect(db, now, days, domain="all", *, sources=None):
             except Exception as exc:
                 failures += 1
                 detail = failure_reason(exc)
+                if name in forums.FORUMS and isinstance(exc, HTTPError):
+                    with exc:
+                        detail = forums.retry_detail(exc, datetime.now(UTC))
                 with db:
                     _record(db, stamp(now), name, 0, 0, False, detail, domain)
                 print(name, detail, file=sys.stderr)

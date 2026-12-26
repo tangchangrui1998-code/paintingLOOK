@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { api, ApiError, explain, type CollectionState, type ModelSettings, type ModelTarget } from '../api'
 import Glyph from './Glyph.vue'
 import NotebookBackup from './NotebookBackup.vue'
@@ -18,10 +18,22 @@ const pending = ref('')
 const message = ref('')
 const problem = ref('')
 const collection = ref<CollectionState>()
+const forums = computed(() => collection.value?.forums || [])
+const general = computed(() => collection.value?.available.filter(name => !forums.value.some(f => f.source === name)) || [])
+const selectedForums = computed(() => forums.value.filter(f => collection.value?.sources.includes(f.source)))
+const rangeProblem = computed(() => {
+  const range = collection.value
+  if (!range?.sources.length) return '请至少选择一个来源。'
+  if (range.domain === 'all' || general.value.some(name => range.sources.includes(name))
+      || selectedForums.value.some(f => f.domain === range.domain)) return ''
+  return '请为「' + range.domain + '」选择可用来源，或更换默认关注领域。'
+})
 let savedDomain = ''
 const saving = ref(false)
 const savedRange = ref(false)
 const rangeError = ref('')
+const PublicQueries = defineAsyncComponent(() => import('./PublicQueries.vue'))
+const queriesOpened = ref(false)
 
 const official = computed(() => provider.value === 'official')
 const url = computed(() => official.value ? profile.value?.official_url ?? '' : customUrl.value.trim())
@@ -99,7 +111,7 @@ watch(collection, () => {
   rangeError.value = ''
 }, {deep: true, flush: 'sync'})
 async function saveRange() {
-  if (!collection.value || saving.value) return
+  if (!collection.value || saving.value || rangeProblem.value) return
   const {domain, days, limit, sources} = collection.value
   saving.value = true
   rangeError.value = ''
@@ -198,12 +210,28 @@ async function saveRange() {
             <div>
               <h3>公开来源</h3>
               <div class="sources">
-                <label v-for="source in collection.available" :key="source" :class="{selected:collection.sources.includes(source)}">
+                <label v-for="source in general" :key="source" :class="{selected:collection.sources.includes(source)}">
                   <input type="checkbox" v-model="collection.sources" :value="source">{{source}}
                 </label>
               </div>
-              <small v-if="!collection.sources.length" class="error">请至少选择一个来源。</small>
-              <small v-else>取消勾选会停止采集该来源，已入库的线索仍保留并参与初筛。</small>
+              <details v-if="forums.length" class="forums">
+                <summary>
+                  <b>海外社区 RSS</b><span>已选 {{selectedForums.length}} / {{forums.length}}</span><Glyph name="right"/>
+                </summary>
+                <small>仅采集与任务领域相符的社区。选择全部领域时采集所有已勾选的社区。</small>
+                <small>每站只读一页，最多检查 30 个主题，按栏目和回看时间筛选。不发送私人监测词，社区线索不参与模型初筛。</small>
+                <div class="sources">
+                  <label v-for="(f,i) in forums" :key="f.source" :class="{selected:collection.sources.includes(f.source)}">
+                    <input type="checkbox" v-model="collection.sources" :value="f.source" :aria-label="f.source" :aria-describedby="'forum-'+i">
+                    <span :id="'forum-'+i">
+                      <span class="between"><b>{{f.source}}</b><small>{{f.domain}}</small></span>
+                      <small>{{f.url.replace(/^https:\/\//,'')}}</small>
+                    </span>
+                  </label>
+                </div>
+              </details>
+              <small v-if="rangeProblem" class="error" role="alert">{{rangeProblem}}</small>
+              <small v-else>保存后，取消勾选的来源会停止采集，已入库的线索仍保留。</small>
             </div>
             <div class="numbers">
               <label>回看天数
@@ -217,13 +245,21 @@ async function saveRange() {
             <div v-if="rangeError" class="error" role="alert">{{rangeError}}</div>
             <div v-else-if="savedRange" class="ok" role="status">采集设置已保存。</div>
             <div class="controls">
-              <button class="btn primary" :disabled="!collection.sources.length">{{saving?'保存中…':'保存采集设置'}}</button>
+              <button class="btn primary" :disabled="!!rangeProblem">{{saving?'保存中…':'保存采集设置'}}</button>
             </div>
           </fieldset>
         </form>
       </section>
     </div>
   </template>
+  <details class="surface detail-pad queries" @toggle="queriesOpened ||= ($event.target as HTMLDetailsElement).open">
+    <summary>
+      <Glyph name="search"/>
+      <span><b>公开采集规则</b><small>按领域设置 GitHub 仓库、议题词和 Hacker News 检索词</small></span>
+      <Glyph name="right"/>
+    </summary>
+    <PublicQueries v-if="queriesOpened" :busy="busy" @saved="emit('saved')"/>
+  </details>
   <NotebookBackup/>
 </template>
 
@@ -242,10 +278,26 @@ small{display:block;line-height:1.7;margin-top:5px}
 .sources{margin:7px 0}
 .sources label{font-weight:500;cursor:pointer;border:1px solid var(--edge);border-radius:8px;padding:10px 13px}
 .sources label.selected{background:#f3faf6;border-color:#cce4d9;color:var(--green)}
-.sources input{margin:0;accent-color:var(--green);width:16px;height:16px}
+.sources input{margin:0;accent-color:var(--green);width:16px;height:16px;flex:none}
+.forums{border-block:1px solid var(--edge);padding-block:11px;margin-top:14px}
+.forums summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer}
+.forums summary::-webkit-details-marker{display:none}
+.forums summary span{font-size:12px;color:var(--mute);margin-left:auto}
+.forums summary .glyph{width:15px;height:15px;color:var(--green)}
+.forums[open] summary .glyph{transform:rotate(90deg)}
+.forums label>span{flex:1;min-width:0}
+.forums label small{margin:0;font-weight:400}
 .warning{padding:10px 12px;border-radius:8px;background:#fff5e4;color:#865117}
 .controls{border-top:1px solid var(--edge);padding-top:17px;flex-wrap:wrap}
 .danger{color:#a03b2a;margin-left:auto}
+.queries{margin-top:20px;max-width:1180px;font-size:13px;overflow-wrap:anywhere}
+.queries summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.queries summary::-webkit-details-marker{display:none}
+.queries summary b{font-size:18px}
+.queries summary .glyph{color:var(--green)}
+.queries summary .glyph:last-child{margin-left:auto}
+.queries[open] summary .glyph:last-child{transform:rotate(90deg)}
+@media(max-width:1000px){.queries{max-width:700px;margin-inline:auto}}
 @media(max-width:1000px){.settings{grid-template-columns:minmax(0,1fr);max-width:700px;margin:auto}}
 @media(max-width:500px){.settings{gap:13px}.btn{padding-inline:10px}.field{padding-inline:9px}.danger{margin-left:0}}
 </style>

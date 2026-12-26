@@ -122,8 +122,8 @@ def _tree(payload, sub, post, target):
                             "posted_at": posted_at})
 
     # Counts can signal a truncated listing. They never create synthetic replies.
-    if target is None and "num_comments" in thread:
-        count = thread["num_comments"]
+    if target is None:
+        count = thread.get("num_comments")
         partial |= type(count) is not int or count != len(seen)
     locked = any(flag is True for flag in (root.get("locked"), thread.get("locked"), thread.get("archived")))
     status = "partial" if partial else "locked" if locked else "ok"

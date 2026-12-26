@@ -8,7 +8,7 @@ from threading import Event, Thread
 from time import monotonic, sleep
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch, sentinel
+from unittest.mock import Mock, patch, sentinel
 
 from backend import database, pipeline, store
 from backend.common import run_lock
@@ -18,6 +18,20 @@ from tests.test_pipeline import EXTRACT, Fixture
 
 
 class RunContractTest(TestCase):
+    def test_disconnected_client_closes_response_without_masking_other_errors(self):
+        for boundary, exception in (("end_headers", BrokenPipeError), ("write", ConnectionResetError)):
+            with self.subTest(boundary=boundary):
+                request = Mock(path="/api/overview", close_connection=False)
+                output = request.end_headers if boundary == "end_headers" else request.wfile.write
+                output.side_effect = exception
+                Dashboard.send(request, 200, {})
+                self.assertTrue(request.close_connection)
+                output.assert_called_once()
+        request = Mock(path="/api/overview")
+        request.wfile.write.side_effect = OSError("unexpected")
+        with self.assertRaises(OSError):
+            Dashboard.send(request, 200, {})
+
     def post(self, **fields):
         body = json.dumps(fields, ensure_ascii=False).encode()
         headers = Message()

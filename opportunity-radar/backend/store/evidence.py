@@ -10,6 +10,7 @@ import json
 import re
 from urllib.parse import urlsplit
 
+from ..collectors.forums import FORUMS, canonical_topic, topic_source
 from ..common import TZ, check_url
 
 
@@ -65,10 +66,24 @@ def _describe(record, fields):
     return "\n".join(f"{label} · {record[key]}" for key, label in fields if record.get(key))
 
 
+def valid_forum_origin(source, url):
+    """Forum names and canonical topic links must identify the same site."""
+    if source in FORUMS:
+        return source == topic_source(url)
+    return not canonical_topic(url)
+
+
 def rows(db, ledger, discovery):
     # The collector enforces one row per lead URL. Stream those from SQLite.
     for row in db.execute("SELECT url,source,published,title,excerpt FROM leads ORDER BY published,url"):
         source, url = row["source"], row["url"]
+        if not valid_forum_origin(source, url):
+            continue
+        if source in FORUMS:
+            # Forum topics participate in local demand research only.
+            yield Evidence("lead:" + url, _day(row["published"]), source, "公开讨论", url,
+                           row["title"], row["excerpt"], eligible=False)
+            continue
         kind, hosts = FEEDS.get(source, ("公开线索", ()))
         yield Evidence("lead:" + url, _day(row["published"]), source, kind, url,
                        row["title"], row["excerpt"], _host(url) in hosts)

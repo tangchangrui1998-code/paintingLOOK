@@ -162,6 +162,126 @@ class ReplyContractTest(unittest.TestCase):
         self.assertEqual(old["summary"], first["summary"])
         self.assertEqual(old["impact"], first["impact"])
 
+    def test_post_metadata_then_partial_review_then_failed_manual_check(self):
+        post = self.post(**self.post_fields())["threads"][1]
+        ident = post["id"]
+        url = POST+"comment/child1/"
+        stamp = self.now.replace(hour=8)
+        partial = dict(url=POST+"title/CHILD1/?ref=private-marker", summary="用清单固定选片",
+                       impact="已有脚本能满足这一步", draft="How do you check duration?")
+        with patch.object(watches, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = stamp
+            item = dict(url=url, kind="direct", posted_at=stamp.isoformat())
+            self.assertEqual(watches.record(self.root, ident, dict(status="ok", replies=[item]), manual=True), 1)
+            key, = self.get(SUMMARY)["unread_keys"]
+            self.post(action="read", id=ident, keys=[key])
+            clock.now.return_value = stamp + timedelta(minutes=5)
+            report = dict(status="partial", summary="核实一条，另有评论未展开", replies=[partial])
+            self.assertEqual(watches.record(self.root, ident, report), 0)
+            self.assertEqual(watches.record(self.root, ident, report), 0)
+            clock.now.return_value = stamp + timedelta(minutes=10)
+            self.assertEqual(watches.record(self.root, ident, dict(status="unavailable", replies=[]),
+                                            manual=True), 0)
+            thread = self.get()["threads"][1]
+            check, = thread["checks"]
+            self.assertEqual((check["status"], check["source"], check["checked_at"]),
+                             ("unavailable", "manual", clock.now.return_value.isoformat()))
+            self.assertEqual((check["summary"], check["summary_source"], check["summary_at"]),
+                             (report["summary"], "review", (stamp + timedelta(minutes=5)).isoformat()))
+            reply, = thread["replies"]
+            self.assertEqual((reply["url"], reply["kind"], reply["source"]), (url, "direct", "review"))
+            self.assertEqual((reply["posted_at"], reply["detected"]), (stamp.isoformat(), stamp.isoformat()))
+            for field in ("summary", "impact", "draft"):
+                self.assertEqual(reply[field], partial[field])
+            self.assertEqual((reply["key"], reply["unread"]), (key, False))
+            self.assertEqual(self.get(SUMMARY)["unread_keys"], [])
+
+    def test_cross_day_enrichment_and_repeated_metadata_preserve_first_details(self):
+        url = BASE+"child/"
+        first = dict(url=url, posted_at=self.at(-2))
+        self.record["checks"] = [dict(self.check(-1, first), source="manual")]
+        self.store()
+        key, = self.get(SUMMARY)["unread_keys"]
+        self.post(action="read", id="001", keys=[key])
+        detail = dict(url=url, kind="direct", summary="已核实观点", draft="Which format?",
+                      impact="先核实流程", posted_at=self.at(0))
+        self.assertEqual(watches.record(self.root, "001", dict(status="ok", replies=[detail, detail])), 0)
+        with patch.object(watches, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = self.now + timedelta(days=1)
+            for row in (dict(url=url), dict(detail, draft="auto", impact="", summary="自动摘要")):
+                self.assertEqual(watches.record(self.root, "001", dict(status="ok", replies=[row])), 0)
+            thread, = self.get()["threads"]
+            self.assertEqual(len(thread["checks"]), 3)
+            reply, = thread["replies"]
+            self.assertEqual((reply["key"], reply["unread"], reply["kind"]), (key, False, "direct"))
+            self.assertEqual((reply["source"], reply["posted_at"], reply["detected"]),
+                             ("review", self.at(-2), self.at(-1)))
+            for field in ("summary", "impact", "draft"):
+                self.assertEqual(reply[field], detail[field])
+            stored = json.loads(self.path.read_text())
+            self.assertEqual(stored["seen_reply_urls"], [url])
+            self.assertEqual(stored["checks"][-1]["replies"], [])
+            self.assertEqual(self.get(SUMMARY)["unread_keys"], [])
+
+    def test_legacy_same_day_source_and_detection_survive_metadata_refresh(self):
+        first = dict(url=BASE+"child/", kind="direct", summary="保留已核实内容")
+        original = self.check(0, first)
+        self.record["checks"] = [original]
+        self.store()
+        with patch.object(watches, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = self.now.replace(hour=23, minute=59, second=59)
+            watches.record(self.root, "001", dict(status="partial", replies=[dict(url=first["url"])]),
+                           manual=True)
+            thread, = self.get()["threads"]
+            check, = thread["checks"]
+            self.assertEqual((check["source"], check["summary_source"]), ("manual", "review"))
+            self.assertEqual(check["summary_at"], original["checked_at"])
+            reply, = thread["replies"]
+            self.assertEqual((reply["source"], reply["detected"], reply["kind"]),
+                             ("review", original["checked_at"], "direct"))
+            self.assertTrue(reply["unread"])
+
+    def test_scheduled_scan_can_finish_reviewing_known_replies_after_lock(self):
+        url = BASE+"child/"
+        capture = dict(status="locked", replies=[dict(url=url, kind="direct")])
+        with patch.object(watches.reddit_replies, "fetch_replies", return_value=capture) as fetch:
+            watches.check(self.root, "001", manual=False)
+            with self.assertRaises(ValueError):
+                watches.check(self.root, "001", manual=False)
+            fetch.assert_called_once_with(self.record["comment_url"])
+        thread, = self.get()["threads"]
+        self.assertFalse(thread["active"])
+        self.assertEqual(thread["checks"][0]["source"], "review")
+        key, = self.get(SUMMARY)["unread_keys"]
+        self.post(action="read", id="001", keys=[key])
+        report = dict(status="partial", replies=[dict(url=url, summary="已锁定前的反馈")])
+        before = self.path.read_bytes()
+        for extra in (dict(replies=[]), dict(replies=[*report["replies"], dict(url=BASE+"other/")]),
+                      dict(status="deleted"), dict(status="unavailable")):
+            with self.assertRaises(ValueError):
+                watches.record(self.root, "001", dict(report, **extra))
+        with self.assertRaises(ValueError):
+            watches.record(self.root, "001", report, manual=True)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(watches.record(self.root, "001", report), 0)
+        thread, = self.get()["threads"]
+        self.assertFalse(thread["active"])
+        self.assertEqual(thread["checks"][0]["status"], "locked")
+        reply, = thread["replies"]
+        self.assertEqual((reply["key"], reply["summary"], reply["unread"]), (key, "已锁定前的反馈", False))
+
+    def test_review_of_previous_links_still_respects_pause_expiry_and_deletion(self):
+        item = dict(url=BASE+"child/", kind="direct")
+        report = dict(status="ok", replies=[dict(item, summary="不应写入")])
+        for paused, offset, status in ((True, 5, "locked"), (False, -1, "locked"), (False, 5, "deleted")):
+            self.record.update(paused=paused, until=self.day(offset),
+                               checks=[self.check(-1, item, status=status)])
+            self.store()
+            before = self.path.read_bytes()
+            with self.assertRaises(ValueError):
+                watches.record(self.root, "001", report)
+            self.assertEqual(self.path.read_bytes(), before)
+
     def test_check_rejects_cross_post_and_cannot_overwrite_paused_discussion(self):
         other = dict(url=BASE.replace("abc123", "wrong")+"child/", kind="direct")
         before = self.path.read_bytes()

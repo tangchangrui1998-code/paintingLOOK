@@ -3,7 +3,7 @@ from datetime import datetime
 import threading
 
 from . import ai, collection, config, database, store
-from .collectors import feeds, scout
+from .collectors import feeds, public_queries, scout
 from .collectors.domain_queries import COLLECTION_DOMAINS
 from .common import ROOT, TZ, UTC, check_url, run_lock, stamp
 from .reports import intel, snapshot
@@ -20,13 +20,16 @@ def runs(db, limit=40):
 
 def status(db, root=ROOT):
     try:
-        domain = collection.load(root)["domain"]
+        settings = collection.load(root)
+        domain = settings["domain"]
+        collect_domains = [scope for scope in COLLECTION_DOMAINS if feeds.enabled(scope, settings["sources"])]
     except (ValueError, OSError, RecursionError):
         domain = "invalid"
+        collect_domains = []
     recent = runs(db, 1)
     sources = [dict(source=row["source"], started=row["started"], ok=bool(row["ok"]),
                     added=row["added"], domain=row["domain"]) for row in feeds.receipts(db)]
-    return dict(today=datetime.now(TZ).date().isoformat(), focus_domain=domain,
+    return dict(today=datetime.now(TZ).date().isoformat(), focus_domain=domain, collect_domains=collect_domains,
                 ai=config.load_provider(root).public(),
                 counts=store.counts(db), sources=sources,
                 running=bool(recent and recent[0]["status"] == "running"),
@@ -50,9 +53,9 @@ def _index(db, root, now, finalize):
     return added, skipped
 
 
-def _collect(db, root, days, sources, domain):
+def _collect(db, root, days, sources, domain, samples):
     before = db.execute("SELECT coalesce(max(id),0) FROM runs").fetchone()[0]
-    feeds.collect(db, datetime.now(UTC), days, domain=domain, sources=sources)
+    feeds.collect(db, datetime.now(UTC), days, domain=domain, sources=sources, samples=samples)
     discovery = feeds.refresh_scout(datetime.now(UTC), root, domain=domain) if "GitHub" in sources else None
     rows = db.execute("SELECT source,ok,added FROM runs WHERE id>?", (before,)).fetchall()
     return dict(added=sum(r["added"] for r in rows), discovery=discovery,
@@ -89,7 +92,7 @@ def _work(db, job_id, root, action, settings, use_ai, indexed):
         parts.append("全部领域" if domain == "all" else domain)
     if action == "collect":
         days = settings["days"]
-        result = _collect(db, root, days, settings["sources"], domain)
+        result = _collect(db, root, days, settings["sources"], domain, settings["samples"])
         parts.append(f"近 {days} 天 · " + "、".join(settings["sources"]))
         parts.append(f"新增原始线索 {result['added']} 条")
         sample = result["discovery"]
@@ -145,6 +148,9 @@ def execute(action, root=ROOT, *, days=None, limit=None, use_ai=True, started=No
             if limit is not None:
                 settings["limit"] = limit
             collection.validate(settings)
+            if action == "collect":
+                settings["sources"] = feeds.enabled(settings["domain"], settings["sources"])
+                settings["samples"] = public_queries.for_run(root)
         database.initialize(root)
         with database.session(root) as db:
             _recover(db)

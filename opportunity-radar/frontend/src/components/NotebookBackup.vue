@@ -73,7 +73,7 @@ async function restore() {
 <template>
   <section class="surface detail-pad backup" aria-label="本机笔记与备份">
     <h2><Glyph name="books"/>本机笔记与备份</h2>
-    <p>工作台共用本机数据库。备份包含全部领域的实验、机会关联与笔记、访谈、草稿和跟进笔记。文件含私人内容，请妥善保存。</p>
+    <p>工作台共用本机数据库。备份包含全部领域的监测词和已读记录、实验、机会关联与笔记、访谈、草稿和跟进笔记。文件含私人内容，请妥善保存。</p>
     <div class="controls">
       <button class="btn primary" :disabled="disabled" @click="prepare('export')">导出全部笔记</button>
       <button class="btn" :disabled="disabled" @click="file?.click()">从文件恢复</button>

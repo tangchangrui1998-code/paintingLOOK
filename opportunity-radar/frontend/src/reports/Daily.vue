@@ -44,7 +44,8 @@ const discussions = computed(() => {
   const seen = new Set<string>()
   for (const row of recent.value) {
     // Product launches and date-only research notes aren't timestamped community discussions.
-    if (!['GitHub','Hacker News'].includes(row.source) || row.state === 'closed') continue
+    if (row.state === 'closed') continue
+    if (!['GitHub','Hacker News'].includes(row.source) && !props.data.forum_sources?.includes(row.source)) continue
     const url = sourceUrl(row.url)
     const title = row.title.trim()
     if (!url || !title || seen.has(url)) continue

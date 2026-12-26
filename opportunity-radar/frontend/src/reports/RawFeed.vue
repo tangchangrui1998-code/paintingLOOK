@@ -6,7 +6,12 @@ import Glyph from '../components/Glyph.vue'
 const props = defineProps<{data:WorkspaceData; tab:string; params: URLSearchParams}>()
 const term = ref(''), channel = ref(''), days = ref(90)
 const limit = ref(120)
-const feeds = computed(() => [...new Set(props.data.leads.map(l => l.source))])
+const feeds = computed(() => {
+  const sources = new Set(props.data.leads.map(l => l.source))
+  // A forum can have a receipt but no leads in this window.
+  if (channel.value) sources.add(channel.value)
+  return [...sources]
+})
 const hits = computed(() => {
   const q = term.value.toLowerCase().trim()
   const start = Date.parse(props.data.clock) - days.value*86400000
@@ -15,6 +20,13 @@ const hits = computed(() => {
 })
 watch([term,channel,days], () => limit.value=120)
 function reset() {term.value=''; channel.value=''; days.value=90}
+watch(() => props.params, (params, previous) => {
+  const source = params.get('source')
+  if (source && props.data.forum_sources?.includes(source)) {
+    reset()
+    channel.value = source
+  } else if (previous?.has('source')) reset()
+}, {immediate: true})
 </script>
 <template>
   <div class="feed">

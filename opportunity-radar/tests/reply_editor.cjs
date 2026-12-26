@@ -195,7 +195,105 @@ module.exports = async function checkReplyEditor(browser, {origin, mock, date, p
   assert.equal(await renew.count(),0)
   await button('取消').click()
   await hidden()
+  await checkVerification(page,{origin, date, initial, post, comment})
   assert.deepEqual(errors,[])
   await page.close()
-  console.log('讨论弹窗回归通过，宽度 1280、568、390、320')
+  console.log('讨论弹窗、部分核实、补录与未读状态回归通过，宽度 1280、568、390、320')
 }
+
+// A browser-verified reply arrives on the next local read. A failed manual
+// check after that must retain the reply and its original review summary.
+async function checkVerification(page,{origin,date,initial,post,comment}) {
+  const thread = {...initial,kind:'post',id:'071',topic:'如何选片',comment_url:post,parent_url:'',
+    until:'2026-12-20',active:true,paused:false,mine:[],replies:[],checks:[]}
+  const inbox = {threads:[thread],today:date,unread_keys:[],invalid:0}
+  const actions = []
+  const checked_at = date+'T09:00:05+08:00'
+  const unavailable = {day:date,checked_at:date+'T10:00:00+08:00',status:'unavailable',source:'manual',summary:''}
+  await page.route(origin+'/api/replies',route=>{
+    if(route.request().method()==='POST'){
+      const action=route.request().postDataJSON()
+      actions.push(action)
+      if(action.action==='read'){
+        thread.replies[0].unread=false
+        inbox.unread_keys=[]
+      }
+      if(action.action==='check') thread.checks=[{...unavailable,summary:'已核实一条选片建议。',summary_at:checked_at,summary_source:'review'}]
+    }
+    return route.fulfill({json:inbox})
+  })
+  await page.reload()
+  const title=page.locator('.heading h2')
+  const note=page.locator('.last-check')
+  const cards=page.locator('.eg-ticket')
+  const refresh=()=>page.getByRole('button',{name:'刷新记录',exact:true}).click()
+  const headline=async text=>assert.ok((await title.innerText()).includes(text))
+  const noFalseZero=async()=>{
+    assert.doesNotMatch(await title.innerText(),/暂无未读/)
+    assert.doesNotMatch(await cards.first().innerText(),/0 条回复|未发现回复/)
+    assert.doesNotMatch(await note.innerText(),/未发现回复/)
+  }
+  await note.getByText('尚未核查').waitFor()
+  await headline('1 条讨论待核实')
+  await noFalseZero()
+  await page.getByText('定时核查与浏览器复核',{exact:true}).click()
+  await page.getByText(/需本机 Codex 定时任务启用/).waitFor()
+  thread.checks=[{...unavailable,checked_at:date+'T08:00:00+08:00'}]
+  await refresh()
+  await note.getByText(/暂时无法核实/).waitFor()
+  await noFalseZero()
+  assert.equal(await note.getByRole('link').getAttribute('href'),post)
+  const ok={day:date,checked_at,status:'ok',source:'review',summary:''}
+  inbox.threads.push({...thread,id:'072',topic:'已核实的另一条讨论',checks:[ok]})
+  thread.checks=[{...ok,status:'partial',summary:'已核实一条选片建议。'}]
+  const reply={kind:'direct',url:comment('pick'),unread:true,key:'pick',posted_at:date+'T08:45:59+08:00',
+    summary:'把选片信息保存在清单里。',impact:'追加素材不会改变已选版本。',draft:'Do you verify the duration?'}
+  thread.replies=[reply]
+  inbox.unread_keys=[reply.key]
+  await refresh()
+  await note.getByText(/部分核实/).waitFor()
+  assert.equal(actions.length,0,'刷新本机记录不应写入或发起 Reddit 查询')
+  await headline('1 条未读回复')
+  await headline('1 条待核实')
+  await page.getByLabel('筛选跟踪状态').selectOption('pending')
+  assert.equal(await cards.count(),1)
+  const event=page.locator('section.event').filter({hasText:reply.summary})
+  await event.locator('.fresh').waitFor()
+  assert.equal(await event.getByRole('link').getAttribute('href'),reply.url)
+  assert.match(await event.innerText(),/追加素材/)
+  await event.locator('summary').click()
+  assert.equal(await event.getByLabel('英文追问草稿').inputValue(),reply.draft)
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:850})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1 &&
+      [...document.querySelectorAll('.last-check,.eg-panel,.event,.heading')].every(x=>x.scrollWidth<=x.clientWidth+1)), '讨论页面溢出 '+width)
+  }
+  await event.getByRole('button',{name:'标为已读',exact:true}).click()
+  await event.locator('.fresh').waitFor({state:'hidden'})
+  await headline('1 条讨论待核实')
+  await note.getByRole('button',{name:'检查 Reddit'}).click()
+  await note.getByText(/暂时无法核实/).waitFor()
+  assert.match(await note.innerText(),/09:00 复核摘要 · 已核实一条选片建议/)
+  assert.match(await note.innerText(),/手动检查 · 2026-12-13 10:00/)
+  assert.equal(await event.count(),1)
+  assert.deepEqual(actions,[{action:'read',id:thread.id,keys:[reply.key]},{action:'check',id:thread.id}])
+  await page.getByLabel('筛选跟踪状态').selectOption('all')
+  thread.checks=[ok]
+  await refresh()
+  await note.getByText(/已核实公开回复/).waitFor()
+  await headline('本机暂无未读回复')
+  assert.equal(await event.count(),1)
+  await cards.filter({hasText:'已核实的另一条讨论'}).click()
+  await note.getByText(/截至本次核查，未发现回复/).waitFor()
+  inbox.invalid=1
+  await refresh()
+  await page.getByText(/份跟踪记录无法读取/).waitFor()
+  await headline('本机记录不完整')
+}
+
+if(require.main===module) (async()=>{
+  const {origin,mock,date}=require('./test_workbench.cjs')
+  const browser=await require('playwright').chromium.launch({args:['--disable-background-networking']})
+  try { await module.exports(browser,{origin,mock,date,previous:'2026-12-12'}) }
+  finally { await browser.close() }
+})().catch(error=>{console.error(error);process.exitCode=1})

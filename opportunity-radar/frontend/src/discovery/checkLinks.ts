@@ -1,4 +1,6 @@
 // Shared by the notebook importer and the workbench. Keep this module free of storage side effects.
+import { validPlan, type ExperimentPlan } from './experimentPlan'
+
 export const phases = ['待调查', '验证中', '准备开发', '开发中', '推广中', '有成交', '已搁置'] as const
 
 export interface Evidence {
@@ -18,6 +20,7 @@ export interface Opportunity extends Reference {
 }
 export interface Experiment extends Reference {
   url: string
+  plan?: ExperimentPlan
   domain?: string
   phase: typeof phases[number]
   trial?: string
@@ -49,6 +52,7 @@ export function validLinks(value: unknown): boolean {
 }
 export function validExperiment(value: unknown): boolean {
   return object(value) && reference(value) && text(value.url) && phases.some(stage => value.phase === stage) &&
+    (value.plan === undefined || validPlan(value.plan)) &&
     [value.trial, value.feedback, value.channel, value.sales, value.domain, value.origin].every(optionalText) &&
     (value.evidence === undefined || evidence(value.evidence)) &&
     (value.opportunities === undefined || (Array.isArray(value.opportunities) && value.opportunities.every(reference) &&

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Glyph from './Glyph.vue'
+import SourceCoverage from './SourceCoverage.vue'
+import type { Coverage } from './coverage'
 import { domain } from '../domains'
 import { actions, api, explain, localTime, providerLabel, type Run, type Status } from '../api'
 
 const props = defineProps<{ status?: Status; refresh: number }>()
 const labels = { running: '运行中', ok: '成功', partial: '部分成功', error: '失败' }
 const runs = ref<Run[]>([])
+const coverage = ref<Coverage>()
 const error = ref('')
 const loading = ref(false)
 const filter = ref('all')
@@ -25,6 +28,7 @@ async function load() {
     const result = await api.runs()
     if (id === seq) {
       runs.value = result.items
+      coverage.value = result.coverage
       error.value = ''
     }
   } catch (cause) {
@@ -39,6 +43,8 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
 <template>
   <div class="activity">
     <section class="surface detail-pad">
+      <SourceCoverage v-if="coverage" :data="coverage" :today="status?.today" :stale="!!error"/>
+      <template v-else>
       <div class="between"><h2>最近采集</h2><small>全局台账 · 每个来源最近一次采集</small></div>
       <div class="sources">
         <div v-for="s in status?.sources" :key="s.source" class="source-stat">
@@ -54,6 +60,7 @@ watch([() => props.refresh, () => props.status?.last_run?.summary], load, { imme
         </div>
       </div>
       <p v-if="!status?.sources.length" class="muted">还没有采集记录。</p>
+      </template>
       <div v-if="status" class="model">
         <strong><Glyph name="magic"/>模型初筛 · {{providerLabel(status.ai)}}</strong>
         <template v-if="status.ai.provider === 'custom' && status.ai.draft">

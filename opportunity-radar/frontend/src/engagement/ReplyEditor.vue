@@ -171,7 +171,7 @@ async function save() {
       <footer>
         <p v-if="error" role="alert" class="problem">{{error}}</p>
         <div class="dialog-actions">
-          <p><Glyph name="clock"/>{{mode==='continue' && !extending?'仅记录，不发帖或延期':'每天 09:00 核查 · 北京时间'}}</p>
+          <p><Glyph name="clock"/>{{mode==='continue' && !extending?'仅记录，不发帖或延期':'计划核查 09:00 · 北京时间'}}</p>
           <button type="button" class="btn" :disabled="!!busy" @click="close">取消</button>
           <button class="btn primary" :disabled="!!busy">{{busy?'正在保存…':submitLabel}}</button>
         </div>

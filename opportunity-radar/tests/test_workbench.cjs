@@ -8,7 +8,7 @@ const dist = path.resolve(__dirname, '../frontend/dist')
 const now = '2026-12-13T01:00:00Z'
 const date = now.slice(0, 10)
 const previous = '2026-12-12'
-const menuIds = ['review','brief','runs','settings','income','repos','ideas','research','validation','outreach','followup']
+const menuIds = ['overview','monitor','review','brief','runs','settings','income','repos','ideas','research','validation','outreach','followup']
 const safety = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'"
 
 function mock() {
@@ -145,7 +145,7 @@ function mock() {
     if (pathname === '/api/status') {
       const reviewed = item.reviews.user?.stage === 'research' ? 1 : 0
       return json({
-        today: date, running: state.running, focus_domain: state.focus || 'all',
+        today: date, running: state.running, focus_domain: state.focus || 'all', collect_domains: state.collectDomains,
         domain_counts: state.domainCounts || {'视频与剪辑':30, '文档与数据':1, '未分类':0},
         ai: modelStatus(),
         counts: {total: 31, pending: 31 - reviewed, watch: 0, research: reviewed, ignored: 0, ready: 1, failed: 1},
@@ -260,7 +260,7 @@ async function check(browser, width) {
   const rows = page.locator('.observation')
   const detail = page.locator('article.evidence')
   const note = page.getByLabel('审阅笔记')
-  await page.goto(origin + '/app/')
+  await page.goto(origin + '/app/#review')
   await rows.first().waitFor()
   const sidebar = page.locator('#navigation')
   const original = await sidebar.elementHandle()
@@ -605,6 +605,14 @@ if (require.main===module) (async () => {
   assert.ok(fs.existsSync(path.join(dist, 'index.html')), '请先在 frontend 中执行 pnpm build')
   const browser = await chromium.launch({args: ['--disable-background-networking']})
   try {
+    await require('./overview.cjs')(browser,{origin,mock,date})
+    await require('./digest.cjs')(browser,{origin,mock,date})
+    await require('./monitor.cjs')(browser,{origin,mock,date})
+    await require('./experiment_plan.cjs')(browser,{origin,mock,date})
+    await require('./coverage.cjs')(browser,{origin,mock,date})
+    await require('./forum_sources.cjs')(browser,{origin,mock,date})
+    await require('./public_queries.cjs')(browser,{origin,mock,date})
+    await require('./comparison.cjs')(browser,{origin,mock,date})
     await require('./scope_header.cjs')(browser,{origin,mock,date})
     await require('./daily_refresh.cjs')(browser,{origin,mock,date})
     await require('./linkage.cjs')(browser,{origin,mock,date})

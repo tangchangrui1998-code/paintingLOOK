@@ -3,7 +3,7 @@ from datetime import date
 import json
 import re
 
-from . import database
+from . import database, monitor
 from .store.evidence import fingerprint
 
 MAX_REQUEST = 12 * 1024 * 1024
@@ -12,6 +12,7 @@ MAX_CONTENT = 10 * 1024 * 1024
 EMPTY = {
     "experiments": [], "ideas": {}, "interviews": [], "outreach": {},
     "posts": {"selected": "", "drafts": []}, "replies": {}, "followup": [], "opportunities": {},
+    "monitors": [],
 }
 PHASES = ("待调查", "验证中", "准备开发", "开发中", "推广中", "有成交", "已搁置")
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,160}")
@@ -85,8 +86,46 @@ def _bind_evidence(db, book, value):
 
 def _experiment(row):
     return (_link(row) and _strings(row, "url") and row.get("phase") in PHASES
+            and ("plan" not in row or _plan(row["plan"]))
             and all(isinstance(row.get(k, ""), str) for k in ("trial", "feedback", "channel", "sales", "domain", "origin"))
             and _evidence(row.get("evidence", [])) and _rows(row.get("opportunities", []), _link))
+
+
+def _plan(plan):
+    """Validate the optional manual results ledger. Old experiments have no plan."""
+    def note(value, limit):
+        return (isinstance(value, str) and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", value)
+                and len(value.encode("utf-16-le")) <= 2 * limit)
+
+    if (not isinstance(plan, dict) or plan.keys() - {"metric", "target", "due", "entries", "review"}
+            or plan.get("metric") not in ("有效访谈人数", "确认损失人数", "实际试用人数", "接受试价人数", "实付订单数")
+            or not _positive(plan.get("target")) or plan["target"] > 1000000
+            or not _strings(plan, "due") or not _day(plan["due"]) or not isinstance(plan.get("entries"), list)):
+        return False
+    # Strict chronological order keeps each day's results unique, even after restore.
+    last = ""
+    for row in plan["entries"]:
+        if (not _strings(row, "date") or len(row) != 3 or not _day(row["date"]) or row["date"] <= last
+                or type(row.get("count")) is not int or not 0 <= row["count"] <= 1000000
+                or not note(row.get("note"), 200)):
+            return False
+        last = row["date"]
+    if "review" not in plan:
+        return True
+    review = plan["review"]
+    return (_strings(review, "date") and len(review) == 3 and _day(review["date"]) and review["date"] >= last
+            and review.get("decision") in ("继续验证", "调整方案", "停止验证")
+            and note(review.get("note"), 800) and bool(re.search(r"[^\s\ufeff]", review["note"])))
+
+
+def _monitor(row):
+    # Names and read history belong only to the notebook, never to the query.
+    seen = row.get("seen")
+    query = {k: v for k, v in row.items() if k not in ("name", "seen")}
+    return (monitor.valid_rule(query) and monitor.valid_text(row.get("name"), 60)
+            and isinstance(seen, list) and len(seen) <= 3000
+            and all(isinstance(s, str) and re.fullmatch(r"[0-9a-f]{64}", s) for s in seen)
+            and len(set(seen)) == len(seen))
 
 
 def _draft(row):
@@ -125,6 +164,8 @@ def _valid(book, value):
                      all(type(r.get(k, False)) is bool for k in ("qualified", "loss", "trial", "accepted")))
     if book == "followup":
         return _rows(value, _follow)
+    if book == "monitors":
+        return isinstance(value, list) and len(value) <= 30 and _rows(value, _monitor)
     if not isinstance(value, dict):
         return False
     if book == "posts":
@@ -155,8 +196,8 @@ def _read(db, previous):
         if book not in EMPTY:
             continue
         value = json.loads(payload)
-        if book in ("experiments", "opportunities") and not _valid(book, value):
-            raise ValueError("invalid stored evidence")
+        if book in ("experiments", "opportunities", "monitors") and not _valid(book, value):
+            raise ValueError("invalid stored notebook")
         entries[book] = dict(revision=rev, value=_bind_evidence(db, book, value))
     return entries
 

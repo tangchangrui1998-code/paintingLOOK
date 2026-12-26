@@ -85,6 +85,10 @@ def _reply(item, post, own):
                 impact=_text(item.get("impact", "")))
 
 
+def _source(value):
+    return "manual" if value == "manual" else "review"
+
+
 def _project(data, today):
     """Allowlist every returned field. A collector seeing a reply does not mark it read."""
     # Existing tracking files predate cross-domain support and belong to ReelPreflight.
@@ -108,16 +112,18 @@ def _project(data, today):
     own = {url, *(x["url"] for x in mine)}
     checks, found = [], {}
 
-    def include(reply, detected):
+    def include(reply, detected, source="review"):
         link = reply["url"]
         if link in own or link == parent:
             return
         if link not in found:
             key = hashlib.sha256(link.encode()).hexdigest()[:32]
-            found[link] = dict(reply, key=key, detected=detected)
+            found[link] = dict(reply, key=key, detected=detected, source=source)
         else:
             old = found[link]
-            old.update({k: v for k, v in reply.items() if v and v != "unknown"})
+            if reply["summary"]:
+                old["source"] = source
+            old.update({k: v for k, v in reply.items() if v and (k != "kind" or v != "unknown")})
             if detected and not old["detected"]:
                 old["detected"] = detected
 
@@ -127,13 +133,18 @@ def _project(data, today):
         status = check.get("status", "unavailable")
         if status not in STATES:
             status = "unavailable"
-        checks.append(dict(day=when, checked_at=checked, status=status,
-                           summary=_text(check.get("summary", "")),
-                           source="manual" if check.get("source") == "manual" else "review"))
+        source = _source(check.get("source"))
+        entry = dict(day=when, checked_at=checked, status=status, source=source,
+                     summary=_text(check.get("summary", "")))
+        if entry["summary"]:
+            entry.update(summary_at=_time(check["summary_at"]) if check.get("summary_at") else checked,
+                         summary_source=_source(check.get("summary_source", source)))
+        checks.append(entry)
         for item in _rows(check.get("replies", [])):
-            include(_reply(item, post, own), checked or when)
+            detected = _time(item["detected"]) if item.get("detected") else checked or when
+            include(_reply(item, post, own), detected, _source(item.get("source", source)))
         for link in _rows(check.get("reply_urls", [])):
-            include(_reply({"url": link}, post, own), checked or when)
+            include(_reply({"url": link}, post, own), checked or when, source)
     for link in _rows(data.get("seen_reply_urls", [])):
         include(_reply({"url": link}, post, own), "")
     checks.sort(key=lambda c: c["checked_at"] or c["day"], reverse=True)
@@ -235,10 +246,18 @@ def record(root, ident, report, *, manual=False):
     with _writer(root):
         path, data = _get(root, ident)
         before = _project(data, now.date())
-        if not before["active"]:
-            raise ValueError("tracking inactive")
         own = {before["comment_url"], *(m["url"] for m in before["mine"])}
         incoming = [_reply(x, before["post_url"], own) for x in report["replies"]]
+        known = {r["url"]: r for r in before["replies"]}
+        if not before["active"]:
+            # A scan may find the last replies at the same time it learns the
+            # thread is locked. Allow their review without reopening the watch.
+            if (manual or before["paused"] or not before["posted_day_bjt"] <= day <= before["until"]
+                    or not before["checks"] or before["checks"][0]["status"] != "locked"
+                    or status not in ("ok", "partial", "locked")
+                    or not incoming or any(row["url"] not in known for row in incoming)):
+                raise ValueError("tracking inactive")
+            status = "locked"
         if status == "unavailable" and incoming:
             raise ValueError("unverified results")
         checks = data.setdefault("checks", [])
@@ -246,22 +265,50 @@ def record(root, ident, report, *, manual=False):
         if current is None:
             current = {"day": day, "replies": []}
             checks.append(current)
+        checked = now.isoformat(timespec="seconds")
+        source = "manual" if manual else "review"
+        # Older records used the last check's time and source for every reply.
+        # Preserve those defaults before replacing the day's latest attempt.
+        prior = current.get("checked_at") or checked
+        origin = _source(current.get("source"))
+        rows = {permalink(row["url"]): row for row in current.get("replies", [])}
+        for row in rows.values():
+            row.setdefault("detected", prior)
+            row.setdefault("source", origin)
         summary = _text(report.get("summary", ""))
-        current.update(status=status, checked_at=now.isoformat(timespec="seconds"),
-                       source="manual" if manual else "review", summary=summary)
-        # Keep summaries from earlier passes even if a later metadata-only check fails.
-        known = {permalink(row["url"]): row for row in current.get("replies", [])}
+        if summary and (status != "unavailable" or not current.get("summary")):
+            current.update(summary=summary, summary_at=checked, summary_source=source)
+        elif current.get("summary"):
+            current.setdefault("summary_at", prior)
+            current.setdefault("summary_source", origin)
+        current.update(status=status, checked_at=checked, source=source)
+
+        # Write only newly verified fields. The same permalink can be returned
+        # by the API, browser and daily review in any order, even across days.
         for row in incoming:
-            if row["url"] not in own and row["url"] != before["parent_url"]:
-                known.setdefault(row["url"], {}).update({k: v for k, v in row.items() if v})
-        current["replies"] = list(known.values())
+            url = row["url"]
+            if url in own or url == before["parent_url"]:
+                continue
+            old = known.setdefault(url, {})
+            extra = {k: v for k, v in row.items() if v and not old.get(k)}
+            if old.get("kind") == "unknown" and row["kind"] != "unknown":
+                extra["kind"] = row["kind"]
+            if not extra:
+                continue
+            saved = rows.setdefault(url, dict(url=url, detected=checked, source=source))
+            saved.update(extra)
+            if "summary" in extra:
+                saved["source"] = source
+            old.update(extra)
+        current["replies"] = list(rows.values())
         after = _project(data, now.date())
         data["seen_reply_urls"] = [r["url"] for r in after["replies"]]
         _save(path, data)
         return len(after["replies"]) - len(before["replies"])
 
 
-def _check(root, ident):
+def check(root, ident, *, manual=True):
+    """Run a single metadata lookup for a manual or scheduled check."""
     if not CHECK_LOCK.acquire(False):
         raise BlockingIOError()
     try:
@@ -275,7 +322,7 @@ def _check(root, ident):
             raise Cooldown("too soon")
         # Only the stored, normalized permalink can be checked. Do not hold the file lock here.
         report = reddit_replies.fetch_replies(obj["comment_url"])
-        record(root, ident, report, manual=True)
+        record(root, ident, report, manual=manual)
     finally:
         CHECK_LOCK.release()
 
@@ -301,7 +348,7 @@ def change(root, payload, *, parent_url=""):
     ident = payload.get("id")
     draft_id = _draft_id(payload["draft_id"]) if "draft_id" in payload else None
     if op == "check":
-        _check(root, ident)
+        check(root, ident)
     else:
         today = datetime.now(TZ).date()
         with _writer(root):

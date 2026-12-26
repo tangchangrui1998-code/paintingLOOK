@@ -31,6 +31,11 @@ def experiment(identifier):
     return dict(link(identifier), phase="待调查", url="https://sample.invalid/post")
 
 
+def monitor(identifier):
+    return dict(link(identifier), domain="all", topic="", include=["batch", "自动化"],
+                exclude=["release"], seen=["a"*64])
+
+
 class NotebookTests(TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -66,7 +71,8 @@ class NotebookTests(TestCase):
                         {"Origin": "http://127.0.0.1:5678"}, {"Transfer-Encoding": "chunked"}):
             self.assertEqual(self.request({"action": "read"}, **headers)[0], 403)
         marker = "private-synthetic-test-value"
-        self.assertEqual(self.save(replies=entry({"thread": marker}))[0], 200)
+        self.assertEqual(self.save(replies=entry({"thread": marker}),
+                                   monitors=entry([dict(monitor("one"), include=[marker])]))[0], 200)
         (self.root / "dashboard.html.in").write_text("<html>__DATA__</html>")
         now = datetime(2026, 1, 1, tzinfo=TZ)
         (self.root / "reviews").mkdir()
@@ -113,12 +119,49 @@ class NotebookTests(TestCase):
             "replies": {"thread": "draft"},
             "followup": [dict(id="test", title="question", note="done", action="wait", due="",
                               noted="2026-01-01", next="wait", why="follow", draft="")],
+            "monitors": [monitor("custom"), dict(monitor("topic"), domain="视频与剪辑", include=[],
+                                                exclude=[], topic="视频与剪辑/retired-topic")],
         }
         self.assertEqual(self.read(), {})
         self.assertEqual(self.save(**{k: entry(v) for k, v in data.items()}),
                          (200, {"revisions": dict.fromkeys(data, 1)}))
         self.assertEqual(self.read(), {k: entry(v, 1) for k, v in data.items()})
         self.assertFalse(self.read("previous"))
+
+    def test_monitor_backup_undo_and_stale_read_receipts(self):
+        original = [monitor("one")]
+        self.assertEqual(self.save("restore", monitors=entry(original))[0], 200)
+        self.assertEqual(self.read("previous"), {"monitors": entry([])})
+        updated = [dict(original[0], seen=["a"*64, "b"*64])]
+        self.assertEqual(self.save(monitors=entry(updated, 1))[0], 200)
+        self.assertEqual(self.save(monitors=entry([], 1))[0], 409)
+        self.assertEqual(self.save("restore", interviews=entry([]))[0], 200)
+        self.assertEqual(self.read()["monitors"], entry(updated, 2))
+        self.assertEqual(self.save("restore", monitors=entry(original, 2))[0], 200)
+        self.assertEqual(self.read("previous"), {"monitors": entry(updated, 2)})
+        self.assertEqual(self.save("restore", monitors=entry(updated, 3))[0], 200)
+        self.assertEqual(self.read()["monitors"], entry(updated, 4))
+
+    def test_monitor_limits_and_bad_restore_roll_back_all_books(self):
+        seen = [f"{i:064x}" for i in range(3000)]
+        rule = dict(monitor("a"*80), name="🍵"*30, include=["🍵"*24], seen=seen)
+        rules = [rule, *(monitor(str(i)) for i in range(29))]
+        self.assertEqual(self.save(monitors=entry(rules))[0], 200)
+        for values in (rules+[monitor("extra")], [monitor("one")]*2, {}, [None]):
+            self.assertEqual(self.save(monitors=entry(values, 1))[0], 400)
+        for changes in [
+            dict(id="__proto__"), dict(id="a"*81), dict(name=" leading"), dict(name="trailing\uFEFF"),
+            dict(name="a\u0080b"), dict(name="🍵"*30+"x"), dict(domain="other"), dict(extra=True),
+            dict(include=[]), dict(include=["🍵"*24+"x"]), dict(exclude=["x"]*13), dict(include=["a\nb"]),
+            dict(seen=["A"*64]), dict(seen=["a"*64]*2), dict(seen=[*seen,"a"*64]), dict(seen=[{}]),
+            dict(topic="视频与剪辑/batch", domain="视频与剪辑"),
+            dict(topic="视频与剪辑/batch", domain="音频与语音", include=[], exclude=[]),
+        ]:
+            with self.subTest(field=next(iter(changes))):
+                invalid = dict(monitor("one"), **changes)
+                self.assertEqual(self.save("restore", monitors=entry([invalid], 1), interviews=entry([]))[0], 400)
+        self.assertFalse(self.read("previous"))
+        self.assertEqual(self.read(), {"monitors": entry(rules, 1)})
 
     def test_restore_evidence_resolves_by_identity_and_version_in_both_notebooks(self):
         repo = dict(id=1, day="2026-12-01", name="demo/one", intro="old excerpt")

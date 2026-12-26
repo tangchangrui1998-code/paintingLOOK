@@ -5,8 +5,10 @@ import { editExperiment, scopeExperiments as experiments, exportExperiments, jum
 import { domain, domainNames } from '../domains'
 import { bookLocked, saving, bookError } from '../notebooks'
 import { sourceUrl } from '../market/types'
+import ExperimentTracker from './ExperimentTracker.vue'
+import { completion, experimentDue, planStatus } from './experimentPlan'
 
-defineProps<{ day: string }>()
+const props = defineProps<{ day: string }>()
 const locked = bookLocked('experiments')
 const storageError = bookError('experiments')
 const fields = [
@@ -16,6 +18,8 @@ const fields = [
   ['sales', '实际成交与复盘', '付费单数、实收金额及币种、退款、维护工时和下次决定'],
 ] as const
 const filter = ref('')
+const schedule = ref('')
+const dueCount = computed(() => experiments.value.filter(row => experimentDue(row,props.day)).length)
 const query = ref('')
 const opened = ref<string | undefined>(experiments.value[0]?.id)
 const saved = ref(false)
@@ -23,13 +27,17 @@ const records = ref<HTMLElement>()
 const filtered = computed(() => {
   const keyword = query.value.trim().toLowerCase()
   return experiments.value.filter(row => (!filter.value || filter.value === row.phase)
-    && (!keyword || [row.name, ...fields.map(([key]) => row[key]), ...(row.opportunities || []).map(o => o.name),
+    && (!schedule.value || (schedule.value==='due' ? experimentDue(row,props.day)
+      : schedule.value==='open' ? row.plan && !row.plan.review
+      : schedule.value==='reviewed' ? !!row.plan?.review : !row.plan))
+    && (!keyword || [row.name, row.plan?.metric, row.plan?.review?.decision, row.plan?.review?.note,
+      ...(row.plan?.entries.map(e=>e.note) || []), ...fields.map(([key]) => row[key]), ...(row.opportunities || []).map(o => o.name),
       ...sources(row).flatMap(e => [e.title, e.url])].join(' ').toLowerCase().includes(keyword)))
 })
 
 function findSaved() {
   if (!jumpTo.value) return
-  query.value = filter.value = ''
+  query.value = filter.value = schedule.value = ''
   opened.value = jumpTo.value
   jumpTo.value = ''
   void nextTick(() => requestAnimationFrame(() => {
@@ -41,7 +49,12 @@ onActivated(findSaved)
 function filterChanged() {
   opened.value = filtered.value[0]?.id
 }
-watch([query, filter, domain], filterChanged, {flush: 'sync'})
+watch([query, filter, schedule, domain], filterChanged, {flush: 'sync'})
+
+function planSaved(id: string, ok: boolean) {
+  saved.value = ok
+  if (ok && !filtered.value.some(row=>row.id===id)) filterChanged()
+}
 
 function assign(row:Experiment,event:Event) {
   const el=event.target as HTMLSelectElement
@@ -80,7 +93,15 @@ function writeNote(id: string, key: typeof fields[number][0], event: Event) {
         <option value="">全部阶段</option>
         <option v-for="phase of phases" :key="phase">{{phase}}</option>
       </select>
+      <select v-model="schedule" aria-label="复盘筛选">
+        <option value="">全部计划</option>
+        <option value="due">已到复盘日</option>
+        <option value="open">尚未复盘</option>
+        <option value="reviewed">已复盘</option>
+        <option value="none">未设计划</option>
+      </select>
       <small role="status">{{filtered.length}} 项实验</small>
+      <button v-if="dueCount" class="badge partial" @click="query='';filter='';schedule='due'">需复盘 {{dueCount}} 项</button>
       <button class="btn export" @click="exportExperiments(day)">{{domain==='all'?'导出实验 JSON':'导出本领域实验 JSON'}}</button>
     </div>
     <section v-if="filtered.length" ref="records" aria-label="实验列表" class="surface records">
@@ -90,7 +111,13 @@ function writeNote(id: string, key: typeof fields[number][0], event: Event) {
                   @click="opened = opened===row.id ? undefined : row.id">
             <Glyph name="right"/>
             <span class="badge" :class="{ready:row.phase==='有成交',research:row.phase==='验证中'}">{{row.phase}}</span>
-            <span>{{row.name}}</span>
+            <span class="name">{{row.name}}</span>
+            <span v-if="row.plan" class="plan">
+              <small>{{row.plan.metric}} · {{completion(row.plan)}}</small>
+              <span class="badge" :class="{partial:experimentDue(row,day),ready:!!row.plan.review}">
+                {{planStatus(row,day)}}{{row.plan.review ? '' : ' · '+row.plan.due}}
+              </span>
+            </span>
           </button>
         </h3>
         <div v-if="opened===row.id" class="record">
@@ -106,6 +133,7 @@ function writeNote(id: string, key: typeof fields[number][0], event: Event) {
               </select>
             </label>
           </div>
+          <ExperimentTracker :row="row" :day="day" :locked="locked" @persisted="planSaved(row.id,$event)"/>
           <div class="trail" v-if="row.opportunities?.length || sources(row).length">
             <div v-if="row.opportunities?.length" class="trail-row">
               <small>产品机会</small>
@@ -137,7 +165,7 @@ function writeNote(id: string, key: typeof fields[number][0], event: Event) {
     <section v-else class="surface empty">
       <template v-if="experiments.length">
         <h3>没有符合筛选条件的实验</h3>
-        <button class="btn" @click="query=''; filter=''">清除筛选</button>
+        <button class="btn" @click="query=''; filter='';schedule=''">清除筛选</button>
       </template>
       <template v-else>
         <Glyph name="verify"/>
@@ -155,6 +183,8 @@ function writeNote(id: string, key: typeof fields[number][0], event: Event) {
 article + article{border-top:1px solid var(--edge)}
 .row-title{scroll-margin-top:calc(var(--bar,84px) + 12px);display:flex;align-items:center;gap:10px;padding:17px 20px;text-align:left;width:100%;font-weight:600;overflow-wrap:anywhere}
 .row-title:hover{color:var(--green)}
+.name{min-width:0}
+.plan{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin-left:auto;font-weight:400}
 .row-title .glyph{color:var(--green)}
 .row-title[aria-expanded=true] .glyph{transform:rotate(90deg)}
 .record{padding:0 22px 24px}
@@ -169,7 +199,9 @@ textarea{display:block;background:#fafcfb;border-radius:9px;border:1px solid var
 textarea::placeholder{color:var(--mute)}
 @media(max-width:720px){
   .fields{grid-template-columns:minmax(0,1fr)}
-  .row-title{padding:14px;gap:6px}
+  .row-title{padding:14px;gap:6px;flex-wrap:wrap}
+  .name{flex:1 1 0}
+  .plan{flex-basis:100%;margin-left:24px}
   .record{padding:0 14px 16px}
 }
 </style>

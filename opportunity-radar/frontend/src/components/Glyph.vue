@@ -1,5 +1,9 @@
 <script setup lang="ts">
 const paths = {
+  monitor: 'M3 4h18v13H3zM8 21h8M12 17v4M6 11h3l2-4 3 7 2-4h2',
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  plus: 'M5 12h14M12 5v14',
+  overview: 'M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z',
   translate: 'M3 5h12M9 2v3m3 0C11 11 7 15 3 17M5 9c1 2 3 4 6 6m1 6 5-12 5 12m-8-4h6',
   rail: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 3v18M16 9l-3 3 3 3',
   calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1M12 14h1M16 14h1M8 17h1M12 17h1',

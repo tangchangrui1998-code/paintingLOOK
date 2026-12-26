@@ -125,9 +125,17 @@ class PublicCommentTests(unittest.TestCase):
         for change in [dict(selftext="[deleted]"), dict(removed_by_category="moderator")]:
             self.assertEqual(self.read(post_tree(**change), POST), {"status": "deleted", "replies": []})
         for change in [dict(locked=True), dict(archived=True)]:
-            self.assertEqual(self.read(post_tree(**change), POST), {"status": "locked", "replies": []})
+            self.assertEqual(self.read(post_tree(num_comments=0, **change), POST), {"status": "locked", "replies": []})
         self.response.status = 403
         self.assertEqual(self.read(post_tree(), POST), FAIL)
+
+    def test_missing_or_invalid_total_does_not_prove_an_empty_post(self):
+        for change in ({}, dict(num_comments=False), dict(num_comments=None), dict(num_comments="0"),
+                       dict(num_comments=-1), dict(locked=True)):
+            self.assertEqual(self.read(post_tree(**change), POST), {"status": "partial", "replies": []})
+        result = self.read(post_tree(direct("first")), POST)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual([r["url"] for r in result["replies"]], [POST_COMMENTS + "first/"])
 
     def test_only_public_metadata_and_not_my_own_turns(self):
         final = comment("followup", "mine", created_utc=1730000020)

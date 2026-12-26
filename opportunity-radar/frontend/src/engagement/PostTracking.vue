@@ -4,7 +4,7 @@ import { explain } from '../api'
 import Glyph from '../components/Glyph.vue'
 import { postLink } from './commentLink'
 import { validDate, privateText } from './follow'
-import type { ReplyInbox, Thread } from './inbox'
+import { checkLabel, recordedReplies, unreadCount, type ReplyInbox, type Thread } from './inbox'
 import { communityName, compatible, watchTopic, type Draft } from './postDrafts'
 
 const props = defineProps<{draft:Draft; inbox:ReplyInbox; association?:Thread; suggestion?:Thread; locked:boolean}>()
@@ -59,7 +59,7 @@ async function attach() {
   <section class="tracker">
     <div v-if="association && thread" class="between eg-soft" role="status">
       <div><b>已登记主帖 · {{thread.active?'跟踪至 '+thread.until:'跟踪已暂停或结束'}}</b>
-        <p>{{thread.replies.length}} 条回复 · {{thread.replies.filter(r=>r.unread).length}} 条未读</p>
+        <p>{{checkLabel(thread)}}<template v-if="recordedReplies(thread)"> · {{recordedReplies(thread)}}</template><template v-if="unreadCount(thread)"> · {{unreadCount(thread)}} 条未读</template></p>
       </div>
       <a :href="'#replies?thread='+thread.id" class="btn primary">查看讨论跟进 <Glyph name="right"/></a>
       <div v-if="!draft.published">
@@ -89,7 +89,7 @@ async function attach() {
         <p v-else-if="address && problem" class="eg-err">{{problem}}
           <a v-if="link.share" :href="link.share" target="_blank" rel="noopener noreferrer">打开短链 ↗</a>
         </p>
-        <p v-else>请确认是你已发布的主帖。登记仅保存跟踪信息，随本机日报核查公开回复。</p>
+        <p v-else>请确认是你已发布的主帖。登记仅保存跟踪信息，可在讨论跟进页检查公开回复。</p>
       </div>
       <p v-if="failure" role="alert" class="eg-err">{{failure}}</p>
     </template>

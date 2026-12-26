@@ -7,11 +7,13 @@ import time
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
-from .. import ai, collection, database, handoff, notebooks, pipeline, repo_cases, store, watches
+from .. import ai, collection, coverage, database, handoff, monitor, notebooks, pipeline, repo_cases, store, watches
+from ..collectors import forums, public_queries
 from ..collectors.domain_queries import COLLECTION_DOMAINS
-from ..common import UTC
+from ..common import TZ, UTC
 from ..reports import domains, snapshot
 from ..store.categories import DOMAINS
+from ..store import comparison, overview
 from . import model_settings
 
 REVIEW_PATH = re.compile(r"/api/observations/([1-9][0-9]{0,18})/review")
@@ -42,7 +44,7 @@ def get(root, path):
             settings = dict(collection.defaults(), invalid=True)
         except OSError:
             return _error("无法读取采集设置，请检查文件权限。", 503)
-        return 200, dict(settings, available=collection.defaults()["sources"], domains=COLLECTION_DOMAINS)
+        return 200, dict(settings, domains=COLLECTION_DOMAINS, **collection.options())
     if path == "/api/outreach":
         try:
             return 200, handoff.feed(root)
@@ -64,7 +66,36 @@ def get(root, path):
                 db.execute("BEGIN")
                 return 200, dict(pipeline.status(db, root), domain_counts=store.domain_counts(db, root=root))
             if path == "/api/runs":
-                return 200, {"items": pipeline.runs(db)}
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                return 200, {"items": pipeline.runs(db), "coverage": coverage.read(db, root)}
+            if url.path == "/api/comparison":
+                query = parse_qs(url.query, keep_blank_values=True, max_num_fields=2, strict_parsing=True) if url.query else {}
+                if set(query) - {"domain", "observation"} or any(len(v) != 1 for v in query.values()):
+                    return _error("竞品对照筛选参数无效")
+                domain = query.get("domain", ["all"])[0]
+                if domain not in ("all", *DOMAINS):
+                    return _error("竞品对照领域无效")
+                target = query.get("observation", [None])[0]
+                if target is not None and (not re.fullmatch(r"[1-9][0-9]{0,18}", target) or int(target) >= 2**63):
+                    return _error("竞品对照观察编号无效")
+                try:
+                    db.execute("PRAGMA query_only=ON")
+                    db.execute("BEGIN")
+                    return 200, comparison.read(db, datetime.now(TZ).date(), domain, root=root,
+                                                observation=int(target) if target else None)
+                except (OSError, ValueError, LookupError, RecursionError, TypeError):
+                    return _error("无法读取竞品资料，请检查本机快照。", 503)
+            if url.path == "/api/overview":
+                query = parse_qs(url.query, keep_blank_values=True, max_num_fields=2, strict_parsing=True) if url.query else {}
+                if set(query) - {"domain", "days"} or any(len(v) != 1 for v in query.values()):
+                    return _error("总览筛选参数无效")
+                days = query.get("days", ["30"])[0]
+                if days not in ("7", "30", "90"):
+                    return _error("请选择近 7、30 或 90 天")
+                db.execute("BEGIN")
+                return 200, overview.read(db, datetime.now(TZ).date(), query.get("domain", ["all"])[0],
+                                          int(days), root=root)
             if url.path == "/api/workspace":
                 query = parse_qs(url.query, keep_blank_values=True, max_num_fields=1, strict_parsing=True) if url.query else {}
                 domain = query.get("domain", ["all"])[0]
@@ -75,6 +106,8 @@ def get(root, path):
                 try:
                     db.execute("BEGIN")
                     data = snapshot.workspace(db, datetime.now(UTC), root)
+                    if query:
+                        data["forum_sources"] = list(forums.FORUMS)
                     if domain == "all":
                         if query:
                             data["experiment_domains"] = domains.labels(db, data, root=root)
@@ -124,7 +157,7 @@ def _notebook_object(pairs):
 
 def _body(request):
     notebook = request.path == "/api/notebooks"
-    limit = notebooks.MAX_REQUEST if notebook else 24576
+    limit = {"/api/notebooks": notebooks.MAX_REQUEST, "/api/monitor": monitor.MAX_REQUEST}.get(request.path, 24576)
     lengths = request.headers.get_all("Content-Length") or []
     if (len(lengths) != 1 or not re.fullmatch(r"[1-9][0-9]{0,7}", lengths[0])
             or int(lengths[0]) > limit or request.headers.get_content_type() != "application/json"):
@@ -153,7 +186,33 @@ def _start(server, root, action, *, domain=None):
 
 
 def post(request, root):
+    if request.path == "/api/settings/queries":
+        try:
+            return 200, public_queries.handle(root, _body(request))
+        except public_queries.Conflict:
+            return _error("公开采集规则已变化，请重新读取后核对。", 409)
+        except BlockingIOError:
+            return _error("有任务正在运行，请稍后保存公开采集规则。", 409)
+        except (public_queries.InvalidRule, collection.InvalidSettings) as exc:
+            return _error(str(exc))
+        except (ValueError, RecursionError):
+            return _error("公开采集规则请求无效。")
+        except OSError:
+            return _error("无法读写公开采集规则，请检查本机文件权限。", 503)
+
     # Private records, including reads and undo snapshots, use the POST guard.
+    if request.path == "/api/monitor":
+        try:
+            data = _body(request)
+            with database.session(root) as db:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+                return 200, monitor.read(db, datetime.now(TZ).date(), data, root=root)
+        except (ValueError, RecursionError):
+            return _error("请检查监测领域、日期范围和关键词格式。")
+        except (OSError, sqlite3.Error):
+            return _error("暂时无法查询本机监测记录，请重试。", 503)
+
     if request.path == "/api/notebooks":
         try:
             return 200, notebooks.handle(root, _body(request))
@@ -175,7 +234,9 @@ def post(request, root):
                     return 200, model_settings.read(root)
                 return model_settings.change(root, data)
             settings = collection.save(root, data)
-            return 200, dict(settings, available=collection.defaults()["sources"], domains=COLLECTION_DOMAINS)
+            return 200, dict(settings, domains=COLLECTION_DOMAINS, **collection.options())
+        except collection.InvalidSettings as exc:
+            return _error(str(exc))
         except (ValueError, RecursionError):
             return _error("设置格式无效，请检查输入。")
         except BlockingIOError:

@@ -13,7 +13,7 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 import validation
-from backend import config, database, pipeline
+from backend import config, database, pipeline, store
 from backend.ai import deepseek
 from backend.collectors import feeds, reddit_replies
 from backend.common import ROOT, TZ, UTC, stamp, write
@@ -206,7 +206,7 @@ class WorkflowTest(unittest.TestCase):
             thread = Thread(target=server.serve_forever, args=(.02,), daemon=True)
             thread.start()
             try:
-                self.assertEqual(self.request("/health")["api"], 10)
+                self.assertEqual(self.request("/health")["api"], 13)
                 self.assertEqual(self.request("/api/repo-cases")["items"], [])
                 self.request("/api/repo-cases", {"action": "flag", "id": 404}, 404)
                 self.assertEqual(self.request("/api/outreach")["tracked"][0]["id"], "001")
@@ -258,9 +258,18 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--browser"]:
         if not (ROOT / "frontend/dist/index.html").is_file():
             raise SystemExit("请先在 frontend 目录运行 pnpm build")
-        with sandbox() as (server, _):
+        def disabled_forum(*args, **kwargs):
+            raise AssertionError("browser tests must not run a network job")
+
+        with sandbox() as (server, _), patch.dict(feeds.SOURCES, {"Shotcut": disabled_forum}):
             now = datetime.now(TZ)
             day = now.date().isoformat()
+            with database.session(server.root) as db:
+                row = ("https://forum.shotcut.org/t/123", stamp(now-timedelta(hours=1)),
+                       "Synthetic subtitle export issue", "How can I keep the timing?", "")
+                feeds.store(db, "Shotcut", [row], now-timedelta(days=1), now,
+                            "RSS 单页 · 检查 30 条 · 异常 0 条", domain="视频与剪辑")
+                store.sync(db, {}, {})
             write(server.root / f"data/scout/{day}.json", json.dumps(dict(repos=[
                 dict(id=101, name="demo/clip", day=day, pool="高星", created=day, language="Go",
                      intro="Video export for teams", stars=1380, forks=37, license="MIT")])))

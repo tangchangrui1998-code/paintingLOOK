@@ -38,23 +38,31 @@ const submitLocked = computed(() => mode.value === 'idea' ? ideasLocked.value : 
 const name = ref('')
 const target = ref('')
 const candidates = computed(() => experiments.value.filter(row => canAttach(row, source.value)))
+// An observation may be opened outside the global filter, e.g. via a monitor.
+const ideaScope = computed(() => props.domain || domain.value)
 const choices = computed(() => [...new Set([
-  ...opportunities.value.filter(o => inScope(o.domain)).map(o => o.name),
+  ...opportunities.value.filter(o => inScope(o.domain, ideaScope.value)).map(o => o.name),
   ...catalog.value.map(idea => idea.name),
 ])].filter(title => !related.value.some(o => o.name === title)))
 const manual = computed(() => mode.value === 'new' || (mode.value === 'idea' && !target.value))
 
 function close() { dialog.value?.close() }
 onDeactivated(close)
-watch(() => [props.observation, props.title, props.url, props.origin], close)
+watch(() => [props.observation, props.title, props.url, props.origin, ideaScope.value], close)
+let requestId = 0
 async function prepare() {
+  const request = ++requestId
+  catalog.value = []
   loading.value = true
   error.value = ''
   try {
-    const data = await api.workspace(domain.value)
-    if (!data.mirror) catalog.value = data.ideas
-  } catch { error.value = '暂时无法读取机会库，仍可关联已有的本机记录。' }
-  finally { loading.value = false }
+    const data = await api.workspace(ideaScope.value)
+    if (request === requestId && !data.mirror) catalog.value = data.ideas
+  } catch {
+    if (request === requestId) error.value = '暂时无法读取机会库，仍可关联已有的本机记录。'
+  } finally {
+    if (request === requestId) loading.value = false
+  }
 }
 async function open() {
   show.value = true

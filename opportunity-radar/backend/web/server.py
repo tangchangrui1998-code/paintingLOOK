@@ -16,7 +16,7 @@ from . import api
 
 STATS_LOCK = threading.Lock()
 PORT = 8769
-HEALTH = {"app": "opportunity-radar", "api": 10}
+HEALTH = {"app": "opportunity-radar", "api": 13}
 ASSET = re.compile(r"/app/assets/([a-zA-Z0-9_-]+\.(js|css))")
 
 
@@ -51,8 +51,13 @@ class Dashboard(BaseHTTPRequestHandler):
             policy += "img-src 'self'" if self.path.startswith("/research/") else "connect-src 'self'"
         self.send_header("Content-Security-Policy", policy)
         self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            # Navigating away or cancelling a filter can abort a pending read.
+            # Never rerun a handler, particularly after a successful write.
+            self.close_connection = True
 
     def local(self):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"

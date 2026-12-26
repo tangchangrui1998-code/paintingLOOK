@@ -4,7 +4,7 @@ import { sections } from '../navigation'
 import { providerLabel, type Status } from '../api'
 import Glyph from './Glyph.vue'
 
-const props = defineProps<{ active: string; status?: Status; open: boolean; compact: boolean; offline: boolean; unread:number; unavailable:boolean }>()
+const props = defineProps<{ active: string; status?: Status; open: boolean; compact: boolean; offline: boolean; unread:number; unavailable:boolean; monitorUnread:number; monitorDays:number }>()
 const emit = defineEmits<{ close: []; toggle: [] }>()
 const panel = ref<HTMLElement>()
 const drawer = window.matchMedia('(max-width: 920px)')
@@ -69,9 +69,12 @@ onUnmounted(() => {
       <nav v-for="section in sections" :key="section.title" :aria-label="section.title">
         <h2>{{section.title}}</h2>
         <a v-for="page in section.items" :key="page.id" :href="'#'+page.id" :title="page.name" :aria-label="page.name"
-          :aria-current="page.id===active?'page':undefined" :aria-description="page.id==='followup' && unread ? unread+' 条未读回复' : undefined" @click="close">
+          :aria-current="page.id===active?'page':undefined" :aria-description="page.id==='followup' && unread ? unread+' 条未读回复'
+            : page.id==='monitor' && monitorUnread ? '近 '+monitorDays+' 天有 '+monitorUnread+' 条未读匹配' : undefined" @click="close">
           <Glyph :name="page.icon"/><span class="rail-text">{{page.name}}</span>
           <span v-if="page.id==='review' && status?.counts.pending" class="rail-text badge-count">{{ status.counts.pending.toLocaleString() }}</span>
+          <span v-else-if="page.id==='monitor' && monitorUnread" class="reply-badge monitor-count"
+                :title="'近 '+monitorDays+' 天未读匹配 '+monitorUnread+' 条，按规则累计'">{{monitorUnread>99?'99+':monitorUnread}}</span>
           <i v-else-if="page.id==='runs' && status?.running" class="dot"></i>
           <span v-else-if="page.id==='followup' && unread" class="reply-badge">{{unread>99?'99+':unread}}</span>
           <span v-else-if="page.id==='followup' && unavailable" class="reply-badge warn" title="跟踪记录读取不完整">!</span>
@@ -113,6 +116,7 @@ nav a[aria-current]::before{content:'';height:16px;width:3px;position:absolute;l
 nav .dot{margin-left:auto}
 .reply-badge{margin-left:auto}
 .reply-badge.warn{color:#6e4000;background:#ffd792}
+.monitor-count{color:#123d31;background:#a2e5c7;font-weight:650}
 aside.narrow nav .reply-badge{position:absolute;right:-3px;top:-1px;line-height:16px;padding:0 4px;min-width:16px;font-size:10px}
 .veil,.mobile-toggle{display:none}
 @media(min-width:741px){

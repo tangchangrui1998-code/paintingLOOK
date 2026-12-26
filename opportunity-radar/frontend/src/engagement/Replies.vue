@@ -3,7 +3,7 @@ import { computed, nextTick, onActivated, ref, watch } from 'vue'
 import { explain } from '../api'
 import Glyph from '../components/Glyph.vue'
 import { autosave, bjTime, revealTicket, useNotice } from './shared'
-import type { Change, ReplyInbox, Thread } from './inbox'
+import { checkLabel, checkLabels, lastCheck as last, recordedReplies, unreadCount as count, type Change, type Check, type ReplyInbox, type Thread } from './inbox'
 import ReplyEditor from './ReplyEditor.vue'
 import DraftBox from './DraftBox.vue'
 
@@ -13,24 +13,38 @@ const {notice, flash} = useNotice()
 const {records:drafts, warning, locked} = autosave<Record<string,string>>('replies', {})
 const editor = ref<InstanceType<typeof ReplyEditor>>()
 const selected = ref('')
-const filter = ref<'all'|'unread'|'active'|'ended'>('all')
+const filter = ref<'all'|'unread'|'pending'|'active'|'ended'>('all')
 const list = ref<HTMLElement>()
 const query = ref('')
 const scope = ref('')
 const failure = ref('')
-const labels = {ok:'已检查公开回复', partial:'只查到部分内容', unavailable:'暂时无法核实', locked:'讨论已锁定', deleted:'评论已删除'}
 const kinds = {direct:'直接回复',nested:'后续讨论',unknown:'收到回复'}
-const count = (t:Thread)=>t.replies.filter(r=>r.unread).length
-const last = (t:Thread)=>t.checks[0]
 const closed = (t:Thread)=>['locked','deleted'].includes(last(t)?.status)
-const state = (t:Thread)=>closed(t) ? labels[last(t).status] : t.paused?'已暂停':t.active?'跟踪中':'已到期'
+const state = (t:Thread)=>closed(t) ? checkLabel(t) : t.paused?'已暂停':t.active?'跟踪中':'已到期'
+const incomplete = (t:Thread)=>['partial','unavailable'].includes(last(t)?.status)
+const pending = (t:Thread)=>t.active && (!last(t) || incomplete(t))
 const time = (stamp:string)=>stamp.length>10 ? bjTime(stamp) : stamp
+const source = (kind:Check['source'])=>kind==='manual'?'手动检查':'复核'
+function summary(c:Check) {
+  if (c.summary && c.summary_at && (c.summary_at!==c.checked_at || (c.summary_source && c.summary_source!==c.source))) {
+    return time(c.summary_at)+' '+source(c.summary_source || c.source)+'摘要 · '+c.summary
+  }
+  return c.summary
+}
 const community = (t:Thread)=>'r/'+t.post_url.split('/')[4]
 const matchesSearch = (t:Thread)=>(t.topic+' '+community(t)).toLowerCase().includes(query.value.trim().toLowerCase())
 const threads = computed(() => data.value?.threads || [])
 const active = computed(() => threads.value.filter(t=>t.active).length)
+const pendingCount = computed(()=>threads.value.filter(pending).length)
+const headline = computed(()=>{
+  if (unread.value) return unread.value+' 条未读回复'
+  if (error.value || data.value?.invalid) return '本机记录不完整'
+  if (pendingCount.value) return pendingCount.value+' 条讨论待核实'
+  return threads.value.length ? '本机暂无未读回复' : '跟踪公开讨论'
+})
 const shown = computed(() => threads.value.filter(t => (!scope.value || t.domain===scope.value) && (
   filter.value==='all' || (filter.value==='active' && t.active) ||
+  (filter.value==='pending' && pending(t)) ||
   (filter.value==='ended' && !t.active) || (filter.value==='unread' && count(t))
 ) && matchesSearch(t))
 .sort((a,b)=>Number(!!count(b))-Number(!!count(a)) || Number(b.active)-Number(a.active) ||
@@ -77,7 +91,7 @@ async function act(action:Change){
   try {
     const next = await change(action)
     const item = next.threads.find(t=>t.id===id)
-    if(action.action==='check' && item) flash(labels[last(item).status])
+    if(action.action==='check' && item) flash(checkLabel(item))
     else if(action.action==='read') flash('已标为已读')
     else flash('跟踪设置已更新')
     await nextTick()
@@ -97,8 +111,12 @@ async function act(action:Change){
       <template v-if="data">
         <div class="between heading">
           <div>
-            <h2>{{unread ? unread + ' 条未读回复' : '暂无未读回复'}}<small>{{active}} 条讨论跟踪中</small></h2>
-            <p class="eg-caption">每日 09:00 随本机日报核查公开回复，时间均为北京时间。工作台每分钟读取本机记录。</p>
+            <h2>{{headline}}<small>{{active}} 条讨论跟踪中<span v-if="unread && pendingCount"> · {{pendingCount}} 条待核实</span></small></h2>
+            <p class="eg-caption">「刷新记录」只读本机，每分钟自动刷新。「检查 Reddit」匿名查询当前讨论并保存结果。</p>
+            <details class="eg-caption">
+              <summary>定时核查与浏览器复核</summary>
+              <p>每日 09:00（北京时间）为计划核查时间，需本机 Codex 定时任务启用、电脑运行且联网。匿名查询受限时，Codex 可在浏览器中复核。实际结果见下方检查记录。</p>
+            </details>
           </div>
           <div class="eg-flex">
             <button class="text-btn" :disabled="!!busy || loading" @click="refresh"><Glyph name="sync"/>刷新记录</button>
@@ -115,6 +133,7 @@ async function act(action:Change){
           <select v-model="filter" aria-label="筛选跟踪状态">
             <option value="all">全部讨论</option>
             <option value="unread">有未读回复</option>
+            <option value="pending">待核实</option>
             <option value="active">跟踪中</option>
             <option value="ended">已暂停或结束</option>
           </select>
@@ -131,9 +150,9 @@ async function act(action:Change){
               <strong>{{t.topic}}</strong><small>{{t.domain}}</small>
               <span class="between">
                 <span class="badge" :class="{watch:t.active}">{{state(t)}}</span>
-                <small>{{t.replies.length}} 条回复</small>
+                <small v-if="recordedReplies(t)">{{recordedReplies(t)}}</small>
               </span>
-              <small>{{last(t) ? labels[last(t).status]+' · '+last(t).day : '尚未复查'}}</small>
+              <small :class="{pending:pending(t)}">{{checkLabel(t)}}<template v-if="last(t)"> · {{last(t).day}}</template></small>
             </button>
           </div>
           <article class="eg-panel" :key="current.id">
@@ -152,17 +171,22 @@ async function act(action:Change){
               <a v-if="current.kind!=='post'" :href="current.post_url" target="_blank" rel="noopener noreferrer">原帖</a>
               <button class="text-btn" :disabled="!!busy" @click="editor?.open('continue', current)">＋ 记录我的追问</button>
             </div>
-            <div class="eg-soft between last-check">
+            <div class="between last-check" :class="incomplete(current) ? 'eg-warn' : 'eg-soft'">
               <div>
-                <b v-if="current.checks.length">{{labels[last(current).status]}} · {{time(last(current).checked_at || last(current).day)}}</b>
-                <b v-else>尚未复查<span v-if="current.verified_at"> · 首次核对 {{time(current.verified_at)}}</span></b>
-                <p v-if="['partial','unavailable'].includes(last(current)?.status)">暂不能确认是否还有新回复，已保留历史。可打开评论手动核对。</p>
-                <p v-else-if="last(current)?.summary">{{last(current).summary}}</p>
-                <p v-else-if="!current.checks.length">{{current.baseline || '等待首次核查，登记链接不会触发联网。'}}</p>
+                <b v-if="last(current)">{{checkLabel(current)}} · {{source(last(current).source)}} · {{time(last(current).checked_at || last(current).day)}}</b>
+                <b v-else>尚未核查<span v-if="current.verified_at"> · 首次核对 {{time(current.verified_at)}}</span></b>
+                <p v-if="incomplete(current)">
+                  {{last(current).status==='partial'?'仅核实了部分内容，可能还有其他回复。':'本次未能确认是否有新回复。'}}
+                  <template v-if="current.replies.length">已保留 {{current.replies.length}} 条已记录的回复。</template>
+                  <a :href="current.comment_url" target="_blank" rel="noopener noreferrer">在浏览器中核对 ↗</a>
+                </p>
+                <p v-else-if="last(current)?.status==='ok' && !current.replies.length">截至本次核查，未发现回复。</p>
+                <p v-else-if="!last(current)">{{current.baseline || '等待首次核查，登记链接不会触发联网。'}}</p>
+                <p v-if="last(current)?.summary">{{summary(last(current))}}</p>
                 <p v-if="!current.checks.length && current.visibility">{{current.visibility}}</p>
               </div>
               <button v-if="current.active" class="btn" :disabled="!!busy"
-                title="向 Reddit 公开页面发起一次只读检查，不登录、不发帖"
+                title="匿名查询 Reddit 公开接口，核实的回复和检查状态会保存在本机"
                 @click="act({action:'check',id:current.id})"><Glyph name="sync" :class="{spin:busy==='check'}"/>{{busy==='check'?'正在检查…':'检查 Reddit'}}</button>
             </div>
             <div class="between eg-gap">
@@ -198,8 +222,8 @@ async function act(action:Change){
             <details class="eg-row" v-if="current.checks.length">
               <summary>检查记录 · {{current.checks.length}} 天</summary>
               <div v-for="c in current.checks" :key="c.day" class="log">
-                <small>{{time(c.checked_at || c.day)}} · {{c.source==='manual'?'手动':'日报'}} · {{labels[c.status]}}</small>
-                <p v-if="c.summary">{{c.summary}}</p>
+                <small>{{time(c.checked_at || c.day)}} · {{source(c.source)}} · {{checkLabels[c.status]}}</small>
+                <p v-if="c.summary">{{summary(c)}}</p>
               </div>
             </details>
           </article>
@@ -217,6 +241,10 @@ async function act(action:Change){
 <style scoped>
 .heading h2 small{margin-left:14px;font-weight:400}
 .heading p,.event p,.log{margin-top:6px}
+.heading details{margin-top:6px;max-width:48em}
+.heading summary,.last-check a{color:var(--green)}
+.last-check a{text-decoration:underline;text-underline-offset:2px}
+.eg-ticket .pending{color:#834e11}
 .heading .btn,.last-check .btn,.links{font-size:13px}
 .heading .glyph,.links .glyph,.last-check .glyph,.event .glyph{width:15px;height:15px}
 .controls input{width:min(100%,280px)}

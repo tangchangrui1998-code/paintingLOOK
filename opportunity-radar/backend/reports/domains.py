@@ -1,6 +1,7 @@
 """Scope the local workspace without altering the shared ledger or exported reports."""
 from .. import store
 from ..collectors import feeds
+from ..collectors.forums import canonical_topic
 from ..store import categories
 
 
@@ -9,6 +10,7 @@ def _known(lookup, url):
     # (HN story IDs) or fragments, which can identify different evidence.
     if not url or "?" in url or "#" in url:
         return lookup.get(url)
+    url = canonical_topic(url) or url
     return lookup.get(url) or lookup.get(url[:-1] if url.endswith("/") else url + "/")
 
 

@@ -1,5 +1,6 @@
 """Read only public feeds. A result is a lead for review, not a validated need."""
 import html
+from functools import partial
 import json
 import re
 from time import monotonic
@@ -8,7 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .domain_queries import selected
+from . import forums
+from .domain_queries import SAMPLES, issue_query, selected
 from ..ai.policy import AnalysisError, public_fields
 from ..store import categories
 
@@ -93,8 +95,7 @@ def _sample(since, queries, search):
 
 
 def _issues(since, sample, term):
-    repos = " ".join("repo:" + repo for repo in sample.repos)
-    params = {"q": f"is:issue {repos} created:>={since.date()} {term} in:title,body",
+    params = {"q": issue_query(since.date(), sample.repos, term),
               "sort": "created", "order": "desc", "per_page": sample.limit}
     result = fetch("https://api.github.com/search/issues?" + urlencode(params))
     items = []
@@ -106,8 +107,18 @@ def _issues(since, sample, term):
     return items, result["incomplete_results"] or result["total_count"] > min(len(result["items"]), sample.limit)
 
 
-def github(since, domain="all"):
-    return _sample(since, [(sample, sample.issue) for sample in selected(domain)], _issues)
+def github(since, domain="all", *, samples=SAMPLES):
+    return _sample(since, [(sample, sample.issue) for sample in selected(domain, samples)], _issues)
+
+
+def _comment_pattern(sample, term):
+    if sample.comments == selected(sample.domain)[0].comments:
+        return _VIDEO if sample.domain == "视频与剪辑" else re.compile(r"\b" + re.escape(term) + r"s?\b", re.I)
+    # A custom video query may be about editing or subtitles. Do not
+    # discard it just because it is outside the stock generative-AI filter.
+    left = r"(?<!\w)" if term[0].isascii() else ""
+    right = r"s?(?!\w)" if term[-1].isascii() and term[-1].isalnum() else ""
+    return re.compile(left + re.escape(term) + right, re.I | re.ASCII)
 
 
 def _comments(since, sample, term):
@@ -115,11 +126,10 @@ def _comments(since, sample, term):
               "numericFilters": f"created_at_i>{int(since.timestamp())}"}
     result = fetch("https://hn.algolia.com/api/v1/search_by_date?" + urlencode(params))
     items = []
+    pattern = _comment_pattern(sample, term)
     for row in result["hits"][:sample.limit]:
         body = _excerpt(row.get("comment_text"))
-        relevant = (_VIDEO.search(body) if sample.domain == "视频与剪辑"
-                    else re.search(r"\b" + re.escape(term) + r"s?\b", body, re.I))
-        if not relevant or not re.fullmatch(r"[0-9]+", str(row["objectID"])):
+        if not pattern.search(body) or not re.fullmatch(r"[0-9]+", str(row["objectID"])):
             continue
         title, body = _safe("Hacker News", "公开讨论", row.get("story_title") or body[:90], body)
         items.append(("https://news.ycombinator.com/item?id=" + str(row["objectID"]),
@@ -127,8 +137,8 @@ def _comments(since, sample, term):
     return items, result.get("nbHits", len(result["hits"])) > sample.limit
 
 
-def hn(since, domain="all"):
-    queries = [(sample, term) for sample in selected(domain) for term in sample.comments]
+def hn(since, domain="all", *, samples=SAMPLES):
+    queries = [(sample, term) for sample in selected(domain, samples) for term in sample.comments]
     return _sample(since, queries, _comments)
 
 
@@ -150,3 +160,4 @@ def producthunt(since, domain="all"):
 
 
 SOURCES = {"GitHub": github, "Hacker News": hn, "Product Hunt": producthunt}
+SOURCES.update({name: partial(forums.read, name) for name in forums.FORUMS})

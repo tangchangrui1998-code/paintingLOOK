@@ -105,6 +105,11 @@ export function matches(row: Experiment, source: Source) {
   const first = source.evidence[0]
   const idea = source.idea && byName.value.get(source.idea)
   if (idea && row.opportunities?.some(o => o.id === idea.id)) return true
+  // A single reviewed observation may already be in a different experiment.
+  // Mark the group as saved only when every displayed revision is attached.
+  if (source.origin?.startsWith('overview/')) {
+    return source.evidence.length > 0 && source.evidence.every(ref => row.evidence?.some(e => sameEvidence(e, ref)))
+  }
   if (first?.observation && !source.idea) return !!row.evidence?.some(e => sameEvidence(e,first))
   // Old browser exports have no origin or IDs for their sources. Never match by URL alone.
   return row.origin ? row.origin === origin(source) :

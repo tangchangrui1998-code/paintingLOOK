@@ -2,6 +2,10 @@ import { computed, nextTick, onMounted, onUnmounted, shallowRef } from 'vue'
 
 export const sections = [
   { title: '工作台', items: [
+    { id: 'overview', name: '商机总览', icon: 'overview', tabs: [
+      ['overview', '主题排行'], ['digest', '商机速报'], ['payments', '费用线索'],
+    ] },
+    { id: 'monitor', name: '需求监测', icon: 'monitor', tabs: [] },
     { id: 'review', name: '审阅中心', icon: 'inbox', tabs: [] },
     { id: 'brief', name: '今日精选', icon: 'today', tabs: [
       ['brief', '每日研判'], ['weekly', '每周分析'], ['raw', '原始记录'],
@@ -10,7 +14,7 @@ export const sections = [
     { id: 'settings', name: '采集与模型设置', icon: 'settings', tabs: [] },
   ] },
   { title: '发现与研究', items: [
-    { id: 'income', name: '案例库', icon: 'chart', tabs: [['income', '赚钱案例'], ['products', '竞品监控'], ['repo-cases', '开源案例']] },
+    { id: 'income', name: '案例库', icon: 'chart', tabs: [['income', '赚钱案例'], ['products', '竞品监控'], ['compare','竞品对照'], ['repo-cases', '开源案例']] },
     { id: 'repos', name: '开源发现', icon: 'code', tabs: [
       ['repos', '仓库观察'], ['signals', '需求线索'], ['trends', '增长趋势'],
     ] },
@@ -46,7 +50,7 @@ for (const section of sections) {
 
 function readRoute() {
   const [fragment, search] = location.hash.slice(1).split('?', 2)
-  const tab = pages.has(fragment) ? fragment : 'review'
+  const tab = !fragment ? 'overview' : pages.has(fragment) ? fragment : 'review'
   const page = pages.get(tab)!
   const child = page.tabs.find(([id]) => id === tab)?.[1]
   return {tab, page, child, params: new URLSearchParams(search)}
