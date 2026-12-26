@@ -1,0 +1,14 @@
+{
+  "name": "media-bench-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.13"},
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "bench": "node cli.mjs run",
+    "stress": "node cli.mjs run --sizes 100,500,1000",
+    "generate": "node cli.mjs generate"
+  },
+  "devDependencies": {"playwright": "1.62.1"}
+}

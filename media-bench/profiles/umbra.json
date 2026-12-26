@@ -1,0 +1,5 @@
+[
+  {"id":"moon-a","file":"../../takepilot/public/umbra/moon-a.mp4","seconds":4,"sha256":"b4e0e3359d940b09b734630fc5278209fbb5582a68d55c289dda1dd38b88e7e8"},
+  {"id":"moon-b","file":"../../takepilot/public/umbra/moon-b.mp4","seconds":4,"sha256":"51daed440250bf12851f017f97ecfea58f4dd4c01e278a763fbc01986787b23c"},
+  {"id":"umbra","file":"../../takepilot/public/umbra/umbra.mp4","seconds":20,"sha256":"85cbbb2f7aeadeccd9d705834896ef1145ff90541bc1f204ae9e45e758be1929"}
+]
